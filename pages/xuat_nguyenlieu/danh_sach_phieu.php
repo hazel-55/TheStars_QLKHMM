@@ -63,7 +63,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=4', ENT_QUOTES, 'UTF-8') ?>">
+    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=5', ENT_QUOTES, 'UTF-8') ?>">
 
 <div class="app-main">
     <main class="xnl-page">
@@ -192,11 +192,21 @@ renderSidebar(
                                         </td>
 
                                         <td>
-                                            <?= htmlspecialchars(
-                                                (string) ($phieu['trangthai'] ?? ''),
-                                                ENT_QUOTES,
-                                                'UTF-8'
-                                            ) ?>
+                                            <?php
+                                            $trangThai = $phieu['trangthai'] ?? '';
+
+                                            $classTrangThai = '';
+
+                                            if ($trangThai === 'Chờ xử lý') {
+                                                $classTrangThai = 'cho-xu-ly';
+                                            } elseif ($trangThai === 'Đã xử lý') {
+                                                $classTrangThai = 'da-xu-ly';
+                                            }
+                                            ?>
+
+                                            <span class="xnl-badge <?= $classTrangThai ?>">
+                                                <?= htmlspecialchars($trangThai, ENT_QUOTES, 'UTF-8') ?>
+                                            </span>
                                         </td>
 
                                         <td>

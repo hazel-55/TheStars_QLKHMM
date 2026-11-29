@@ -476,3 +476,32 @@
     width: 100%;
   }
 }
+/* ===== TRẠNG THÁI PHIẾU YÊU CẦU ===== */
+
+.xnl-page .xnl-badge.cho-xu-ly {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background-color: #fee2e2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fecaca;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.xnl-page .xnl-badge.da-xu-ly {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background-color: #dcfce7 !important;
+  color: #15803d !important;
+  border: 1px solid #bbf7d0;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}

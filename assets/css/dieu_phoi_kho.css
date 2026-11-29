@@ -1,0 +1,440 @@
+.dpk-page {
+  padding: 24px;
+  background: #f5f7fb;
+  min-height: calc(100vh - 70px);
+}
+
+.dpk-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+}
+
+.dpk-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.dpk-title {
+  font-size: 25px;
+  font-weight: 700;
+  color: #263449;
+  margin: 0 0 8px;
+}
+
+.dpk-description {
+  color: #7b8494;
+  margin: 0;
+  font-size: 14px;
+}
+
+.dpk-statistics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 30px;
+}
+
+.dpk-stat-box {
+  padding: 20px;
+  border: 1px solid #e8edf4;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.dpk-stat-label {
+  color: #778195;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.dpk-stat-number {
+  font-size: 28px;
+  font-weight: 700;
+  color: #315c91;
+}
+
+.dpk-section-heading {
+  margin-bottom: 18px;
+}
+
+.dpk-section-heading h2 {
+  font-size: 19px;
+  color: #263449;
+  margin: 0 0 6px;
+}
+
+.dpk-section-heading p {
+  color: #8992a1;
+  font-size: 13px;
+  margin: 0;
+}
+
+.dpk-filter {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.dpk-filter input,
+.dpk-filter select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #dce2eb;
+  border-radius: 7px;
+  outline: none;
+  background: #ffffff;
+  color: #354052;
+}
+
+.dpk-filter input {
+  min-width: 240px;
+  flex: 1;
+}
+
+.dpk-filter select {
+  min-width: 190px;
+}
+
+.dpk-filter input:focus,
+.dpk-filter select:focus {
+  border-color: #527fbd;
+}
+
+.dpk-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid #dce2eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #46546a;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.dpk-button:hover {
+  background: #f1f5fa;
+  color: #315c91;
+}
+
+.dpk-primary {
+  background: #315f99;
+  border-color: #315f99;
+  color: #ffffff;
+}
+
+.dpk-primary:hover {
+  background: #244b7c;
+  color: #ffffff;
+}
+
+.dpk-small {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.dpk-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dpk-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 850px;
+}
+
+.dpk-table th {
+  padding: 14px 12px;
+  background: #f3f6fa;
+  color: #526176;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.dpk-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #edf0f5;
+  color: #465267;
+  font-size: 13px;
+}
+
+.dpk-table tbody tr:hover {
+  background: #fafbfd;
+}
+
+.dpk-code {
+  color: #315f99 !important;
+  font-weight: 700;
+}
+
+.dpk-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #fff4dc;
+  color: #a66b12;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dpk-empty {
+  text-align: center;
+  padding: 35px !important;
+  color: #929baa !important;
+}
+
+.dpk-note {
+  margin-top: 20px;
+  padding: 13px 15px;
+  background: #f3f6fa;
+  border-radius: 7px;
+  color: #65738a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dpk-success {
+  padding: 12px 15px;
+  margin-bottom: 18px;
+  border-radius: 7px;
+  background: #e8f7ee;
+  color: #267343;
+}
+
+.dpk-error {
+  padding: 12px 15px;
+  margin-bottom: 18px;
+  border-radius: 7px;
+  background: #fdecec;
+  color: #b83232;
+}
+
+@media (max-width: 900px) {
+  .dpk-statistics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .dpk-page {
+    padding: 12px;
+  }
+
+  .dpk-card {
+    padding: 15px;
+  }
+
+  .dpk-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dpk-statistics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .dpk-filter {
+    flex-direction: column;
+  }
+
+  .dpk-filter input,
+  .dpk-filter select {
+    width: 100%;
+  }
+}
+
+/* Trang chi tiết yêu cầu */
+
+.dpk-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.dpk-detail-item {
+  padding: 16px;
+  background: #f7f9fc;
+  border: 1px solid #e8edf4;
+  border-radius: 8px;
+}
+
+.dpk-detail-item label {
+  display: block;
+  color: #7c8798;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.dpk-detail-item strong {
+  color: #35445a;
+  font-size: 14px;
+}
+
+.dpk-form {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid #e9edf3;
+}
+
+.dpk-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.dpk-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dpk-form-group label {
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dpk-form-group label span {
+  color: #dc3545;
+}
+
+.dpk-form-group input,
+.dpk-form-group select,
+.dpk-form-group textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #dce2eb;
+  border-radius: 7px;
+  font-size: 14px;
+  outline: none;
+  background: #ffffff;
+}
+
+.dpk-form-group textarea {
+  resize: vertical;
+}
+
+.dpk-form-group input:focus,
+.dpk-form-group select:focus,
+.dpk-form-group textarea:focus {
+  border-color: #527fbd;
+}
+
+.dpk-full {
+  grid-column: 1 / -1;
+}
+
+.dpk-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+@media (max-width: 768px) {
+  .dpk-detail-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dpk-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .dpk-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dpk-form-actions {
+    flex-direction: column;
+  }
+}
+.dpk-form-actions form {
+  margin: 0;
+}
+
+.dpk-form-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.dpk-form-actions button {
+  font-family: inherit;
+}
+
+.dpk-form-actions a,
+.dpk-form-actions button {
+  min-height: 38px;
+}
+/* Màu trạng thái lệnh điều phối */
+
+.dpk-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Chờ tiếp nhận */
+.dpk-status.dpk-status-cho-tiep-nhan {
+  background: #fff4dc;
+  color: #a66b12;
+  border: 1px solid #f5dfad;
+}
+
+/* Đã tiếp nhận */
+.dpk-status.dpk-status-da-tiep-nhan {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+/* Đang xử lý */
+.dpk-status.dpk-status-dang-xu-ly {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+/* Hoàn thành */
+.dpk-status.dpk-status-hoan-thanh {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+/* Đã hủy */
+.dpk-status.dpk-status-da-huy {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+/* Trạng thái mặc định */
+.dpk-status.dpk-status-default {
+  background: #e5e7eb;
+  color: #4b5563;
+  border: 1px solid #d1d5db;
+}
