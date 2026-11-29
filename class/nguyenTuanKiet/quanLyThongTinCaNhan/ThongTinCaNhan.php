@@ -10,16 +10,19 @@ class ThongTinCaNhan
         $this->conn = $conn;
     }
 
-    public function layThongTin(string $maTaiKhoan): ?array
+    // Lấy thông tin theo MaNguoiDung
+    public function layThongTin(string $maNguoiDung): ?array
     {
         $stmt = $this->conn->prepare(
-            'SELECT MaTaiKhoan, HoTen, Email, NgaySinh,
-                    SoDienThoai, VaiTro, BoPhan
+            'SELECT MaNguoiDung, HoTen, Email, NgaySinh,
+                    SoDienThoai, VaiTro, BoPhan, tenDangNhap,
+                    HoatDong, trangThai
              FROM nguoidung
-             WHERE MaTaiKhoan = ?'
+             WHERE MaNguoiDung = ?
+             LIMIT 1'
         );
 
-        $stmt->bind_param('s', $maTaiKhoan);
+        $stmt->bind_param('s', $maNguoiDung);
         $stmt->execute();
 
         $nguoiDung = $stmt->get_result()->fetch_assoc();
@@ -28,14 +31,13 @@ class ThongTinCaNhan
         return $nguoiDung ?: null;
     }
 
+    // Chuẩn hóa dữ liệu
     public function chuanHoaDuLieu(array $duLieu): array
     {
         $ketQua = [];
 
-        // Chỉ nhận những trường được phép chỉnh sửa.
         foreach (
-            ['HoTen', 'Email', 'NgaySinh', 'SoDienThoai']
-            as $ten
+            ['HoTen', 'Email', 'NgaySinh', 'SoDienThoai'] as $ten
         ) {
             $giaTri = $duLieu[$ten] ?? '';
 
@@ -47,6 +49,7 @@ class ThongTinCaNhan
         return $ketQua;
     }
 
+    // Kiểm tra dữ liệu
     public function kiemTraDuLieu(array $duLieu): array
     {
         $loi = [];
@@ -70,16 +73,15 @@ class ThongTinCaNhan
 
         if (
             $duLieu['SoDienThoai'] !== '' &&
-            !preg_match(
-                '/^\+?[0-9]{9,15}$/D',
-                $duLieu['SoDienThoai']
-            )
+            !preg_match('/^\+?[0-9]{9,15}$/D', $duLieu['SoDienThoai'])
         ) {
             $loi['SoDienThoai'] =
                 'Nhập 9–15 chữ số, có thể bắt đầu bằng +.';
         }
 
-        if ($duLieu['NgaySinh'] !== '') {
+        if (strpos($duLieu['NgaySinh'], "\0") !== false) {
+            $loi['NgaySinh'] = 'Ngày sinh không hợp lệ.';
+        } elseif ($duLieu['NgaySinh'] !== '') {
             $ngaySinh = DateTimeImmutable::createFromFormat(
                 '!Y-m-d',
                 $duLieu['NgaySinh']
@@ -103,8 +105,19 @@ class ThongTinCaNhan
         return $loi;
     }
 
+    // Kiểm tra trạng thái tài khoản.
+    public function taiKhoanHoatDong(array $nguoiDung): bool
+    {
+        return (int) $nguoiDung['HoatDong'] === 1 && in_array(
+            $nguoiDung['trangThai'],
+            [null, '', 'Hoạt động', 'Hoat dong', 'HOAT_DONG'],
+            true
+        );
+    }
+
+    // Cập nhật thông tin theo MaNguoiDung
     public function capNhat(
-        string $maTaiKhoan,
+        string $maNguoiDung,
         array $duLieu
     ): void {
         $hoTen = $duLieu['HoTen'];
@@ -115,14 +128,15 @@ class ThongTinCaNhan
             ? null
             : $duLieu['NgaySinh'];
 
-        // Không cập nhật vai trò, bộ phận hoặc mã tài khoản.
         $stmt = $this->conn->prepare(
             'UPDATE nguoidung
              SET HoTen = ?,
                  Email = ?,
                  NgaySinh = ?,
                  SoDienThoai = ?
-             WHERE MaTaiKhoan = ?'
+             WHERE MaNguoiDung = ?
+               AND HoatDong = 1
+               AND (trangThai IS NULL OR trangThai IN (\'\', \'Hoạt động\', \'Hoat dong\', \'HOAT_DONG\'))'
         );
 
         $stmt->bind_param(
@@ -131,13 +145,14 @@ class ThongTinCaNhan
             $email,
             $ngaySinh,
             $soDienThoai,
-            $maTaiKhoan
+            $maNguoiDung
         );
 
         $stmt->execute();
         $stmt->close();
     }
 
+    // Định dạng ngày sinh
     public function dinhDangNgay(?string $ngay): string
     {
         if (!$ngay) {

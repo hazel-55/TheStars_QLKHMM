@@ -1,15 +1,4 @@
-/* Bố cục trang */
-.personal-layout {
-    display: flex;
-    min-height: calc(100vh - 80px);
-}
-
-.personal-content {
-    flex: 1;
-    min-width: 0;
-    padding: 120px 36px 48px;
-}
-
+/* Nội dung trang */
 .personal-card {
     width: 100%;
     max-width: 840px;
@@ -264,14 +253,6 @@
 
 /* Màn hình nhỏ */
 @media (max-width: 700px) {
-    .personal-layout {
-        flex-direction: column;
-    }
-
-    .personal-content {
-        padding: 112px 16px 28px;
-    }
-
     .personal-card {
         padding: 24px 20px;
         border-radius: 14px;

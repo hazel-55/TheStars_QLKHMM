@@ -6,6 +6,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Trang chủ và trang xem không có form chỉnh sửa.
     if (!form) {
         return;
+
     }
 
     const hoTen = document.getElementById("HoTen");
@@ -53,6 +54,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (!form.reportValidity()) {
             event.preventDefault();
+            
             return;
         }
 
@@ -69,6 +71,7 @@ document.addEventListener("DOMContentLoaded", function () {
             daThayDoi &&
             !window.confirm("Bạn muốn hủy các thay đổi chưa lưu?")
         ) {
+            
             event.preventDefault();
         }
     });

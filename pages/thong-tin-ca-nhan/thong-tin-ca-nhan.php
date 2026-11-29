@@ -8,20 +8,36 @@ if (session_status() === PHP_SESSION_NONE) {
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 
-$rootPath = dirname(__DIR__, 2);
+require_once __DIR__ . '/../../class/common/connect.php';
 
-require_once $rootPath . '/class/common/connect.php';
+require_once __DIR__
+    . '/../../class/nguyenTuanKiet/quanLyThongTinCaNhan/ThongTinCaNhan.php';
 
-require_once $rootPath
-    . '/class/nguyenTuanKiet/quanLyThongTinCaNhan/ThongTinCaNhan.php';
+require_once __DIR__ . '/../../components/layout/header.php';
+require_once __DIR__ . '/../../components/layout/sidebar.php';
+require_once __DIR__ . '/../../components/layout/footer.php';
 
-$menuConfig = require $rootPath . '/class/common/menuconfig.php';
+$menuConfig = require __DIR__
+    . '/../../class/common/menuconfig.php';
 
-$quanLyCaNhan = new ThongTinCaNhan($conn);
+// Kiểm tra phiên đăng nhập.
+if (empty($_SESSION['daDangNhap']) || empty($_SESSION['maNguoiDung'])) {
+    header('Location: ../../index.php');
+    exit();
+}
 
-// Tài khoản mẫu đã đổi từ ND001 sang mã số 1.
-$maTaiKhoan = '1';
+$thoiGianHoatDong = $_SESSION['thoiGianHoatDong']
+    ?? $_SESSION['thoiGianDangNhap'] ?? 0;
 
+if (time() - $thoiGianHoatDong >= 1800) {
+    $_SESSION = [];
+    session_regenerate_id(true);
+    header('Location: ../../index.php?phienHetHan=1');
+    exit();
+}
+
+$_SESSION['thoiGianHoatDong'] = time();
+$maNguoiDung = (string) $_SESSION['maNguoiDung'];
 $baseUrl = rtrim($menuConfig['baseUrl'], '/');
 
 $pageUrl = $baseUrl
@@ -41,7 +57,7 @@ function caNhanEscape($value): string
 
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 
-$mode = $_GET['mode'] ?? 'home';
+$mode = $_GET['mode'] ?? 'view';
 
 if (
     !is_string($mode) ||
@@ -54,16 +70,23 @@ if ($isPost) {
     $mode = 'edit';
 }
 
+$quanLyCaNhan = new ThongTinCaNhan($conn);
+
 // Lấy thông tin qua class.
 try {
-    $nguoiDung = $quanLyCaNhan->layThongTin($maTaiKhoan);
+    $nguoiDung = $quanLyCaNhan->layThongTin($maNguoiDung);
 
-    if (!$nguoiDung) {
-        http_response_code(404);
-        exit('Không tìm thấy người dùng có mã 1.');
+    if (!$nguoiDung || !$quanLyCaNhan->taiKhoanHoatDong($nguoiDung)
+        || $nguoiDung['VaiTro'] !== ($_SESSION['vaiTro'] ?? '')) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        header('Location: ../../index.php');
+        exit();
     }
+
+    $_SESSION['hoTen'] = $nguoiDung['HoTen'];
 } catch (Throwable $e) {
-    error_log((string) $e);
+    error_log((string)$e);
 
     http_response_code(500);
     exit('Không thể tải thông tin cá nhân.');
@@ -100,7 +123,18 @@ if ($isPost) {
 
     if (!$loi) {
         try {
-            $quanLyCaNhan->capNhat($maTaiKhoan, $form);
+            $quanLyCaNhan->capNhat($maNguoiDung, $form);
+            $nguoiDungMoi = $quanLyCaNhan->layThongTin($maNguoiDung);
+
+            if (!$nguoiDungMoi || !$quanLyCaNhan->taiKhoanHoatDong($nguoiDungMoi)
+                || $nguoiDungMoi['VaiTro'] !== ($_SESSION['vaiTro'] ?? '')) {
+                $_SESSION = [];
+                session_regenerate_id(true);
+                header('Location: ../../index.php');
+                exit();
+            }
+
+            $_SESSION['hoTen'] = $nguoiDungMoi['HoTen'];
 
             $_SESSION['thong_bao_ca_nhan'] =
                 'Cập nhật thông tin cá nhân thành công.';
@@ -136,43 +170,36 @@ $tieuDe = [
     'edit' => 'Chỉnh sửa thông tin cá nhân',
 ][$mode];
 
-require_once $rootPath . '/components/layout/header.php';
-require_once $rootPath . '/components/layout/sidebar.php';
-require_once $rootPath . '/components/layout/footer.php';
-
 renderHeader(
     $tieuDe,
     (string) $nguoiDung['HoTen'],
     $roleName,
     $baseUrl
 );
+
+renderSidebar(
+    $roleConfig['items'] ?? [],
+    'thong-tin-ca-nhan',
+    $roleName,
+    $menuConfig['bottomItems'] ?? []
+);
 ?>
 
 <link
     rel="stylesheet"
     href="<?= caNhanEscape(
-        $baseUrl . '/assets/css/thong-tin-ca-nhan.css'
+        $baseUrl . '/assets/css/thong-tin-ca-nhan.css?v=3'
     ) ?>"
 >
 
 <script
     src="<?= caNhanEscape(
-        $baseUrl . '/assets/js/thong-tin-ca-nhan.js'
+        $baseUrl . '/assets/js/thong-tin-ca-nhan.js?v=3'
     ) ?>"
     defer
 ></script>
 
-<div class="personal-layout">
-    <?php
-    renderSidebar(
-        $roleConfig['items'] ?? [],
-        $mode === 'home' ? '' : 'thong-tin-ca-nhan',
-        $roleName,
-        $menuConfig['bottomItems'] ?? []
-    );
-    ?>
-
-    <main class="personal-content">
+<main class="app-main">
         <section class="personal-card" aria-labelledby="personal-title">
             <h1 id="personal-title">
                 <?= caNhanEscape($tieuDe) ?>
@@ -228,7 +255,8 @@ renderHeader(
 
                 <?php
                 $thongTin = [
-                    'Mã tài khoản' => $nguoiDung['MaTaiKhoan'],
+                    'Mã người dùng' => $nguoiDung['MaNguoiDung'],
+                    'Tên đăng nhập' => $nguoiDung['tenDangNhap'],
                     'Họ và tên' => $nguoiDung['HoTen'],
                     'Email' => $nguoiDung['Email'],
                     'Ngày sinh' => $quanLyCaNhan->dinhDangNgay(
@@ -266,7 +294,7 @@ renderHeader(
 
                     <a
                         class="personal-cancel"
-                        href="<?= caNhanEscape($pageUrl) ?>"
+                        href="<?= caNhanEscape($baseUrl . '/index.php') ?>"
                     >
                         Về trang chủ
                     </a>
@@ -295,14 +323,14 @@ renderHeader(
                     >
 
                     <div class="personal-field">
-                        <label for="MaTaiKhoan">Mã tài khoản</label>
+                        <label for="MaNguoiDung">Mã người dùng</label>
 
                         <input
-                            id="MaTaiKhoan"
+                            id="MaNguoiDung"
                             type="text"
                             readonly
                             value="<?= caNhanEscape(
-                                $nguoiDung['MaTaiKhoan']
+                                $nguoiDung['MaNguoiDung']
                             ) ?>"
                         >
                     </div>
@@ -436,7 +464,6 @@ renderHeader(
 
             <?php endif; ?>
         </section>
-    </main>
-</div>
+</main>
 
 <?php renderFooter(); ?>

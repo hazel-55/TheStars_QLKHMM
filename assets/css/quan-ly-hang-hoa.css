@@ -1,0 +1,349 @@
+.hh-page {
+    width: 100%;
+    color: #1e293b;
+}
+
+.hh-page h1 {
+    margin: 0 0 10px;
+    font-size: 25px;
+}
+
+.hh-muted {
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 24px;
+}
+
+.hh-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.hh-card h2 {
+    font-size: 20px;
+    margin: 0 0 20px;
+}
+
+.hh-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.hh-toolbar h2 {
+    margin: 0;
+}
+
+/* Bộ lọc hàng hóa */
+
+.hh-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.hh-filters input,
+.hh-filters select {
+    min-width: 180px;
+    max-width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 14px;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+.hh-filters input {
+    flex: 1;
+}
+
+/* Bảng hàng hóa */
+
+.hh-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.hh-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.hh-table th {
+    padding: 14px 12px;
+    background: #f1f5f9;
+    color: #475569;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.hh-table td {
+    padding: 14px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: middle;
+}
+
+.hh-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.hh-actions {
+    white-space: nowrap;
+}
+
+.hh-actions a {
+    margin-right: 5px;
+}
+
+/* Nút thao tác */
+
+.hh-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 15px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 14px;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.hh-button:hover {
+    background: #f1f5f9;
+}
+
+.hh-primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+.hh-primary:hover {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+.hh-edit {
+    background: #eff6ff;
+    color: #2563eb;
+    border-color: #bfdbfe;
+}
+
+.hh-edit:hover {
+    background: #dbeafe;
+}
+
+.hh-danger {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fecaca;
+}
+
+.hh-danger:hover {
+    background: #fee2e2;
+}
+
+.hh-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Chi tiết hàng hóa */
+
+.hh-details {
+    margin: 0;
+}
+
+.hh-detail {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 20px;
+    padding: 15px 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.hh-detail:nth-child(odd) {
+    background: #f8fafc;
+}
+
+.hh-detail dt {
+    color: #475569;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.hh-detail dd {
+    margin: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+/* Biểu mẫu thêm và sửa */
+
+.hh-form {
+    margin-top: 20px;
+}
+
+.hh-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.hh-field {
+    min-width: 0;
+}
+
+.hh-field label {
+    display: block;
+    margin-bottom: 8px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.hh-field input,
+.hh-field select,
+.hh-field textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 14px;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+.hh-field input:focus,
+.hh-field select:focus,
+.hh-field textarea:focus,
+.hh-filters input:focus,
+.hh-filters select:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.hh-field input[readonly] {
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+.hh-field textarea {
+    resize: vertical;
+}
+
+.hh-full {
+    grid-column: 1 / -1;
+}
+
+.hh-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+/* Chỉnh sửa biến thể */
+
+.hh-variant {
+    margin-top: 15px;
+    padding: 15px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+}
+
+.hh-variant summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: #2563eb;
+}
+
+.hh-variant button {
+    margin-top: 20px;
+}
+
+/* Thông báo */
+
+.hh-success {
+    padding: 14px;
+    margin-bottom: 20px;
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.hh-error {
+    padding: 14px;
+    margin-bottom: 20px;
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+@media (max-width: 768px) {
+    .hh-card {
+        padding: 16px;
+    }
+
+    .hh-page h1 {
+        font-size: 21px;
+    }
+
+    .hh-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .hh-detail {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .hh-table {
+        min-width: 650px;
+    }
+
+    .hh-filters input,
+    .hh-filters select {
+        width: 100%;
+    }
+}
+.hh-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.hh-page-header h1 {
+    margin: 0;
+}
