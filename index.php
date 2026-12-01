@@ -32,39 +32,34 @@ $danhSachVaiTro = [
 
 // Danh sách chức năng theo vai trò
 $danhSachChucNang = [
-
     'BGD' => [
-
-    'Quản lý danh mục kho và hàng hóa' =>
-        'pages/quan-ly-danh-muc/index.php',
-
-    'Phê duyệt kế hoạch sản xuất' => '',
-
-    'Phê duyệt kết quả kiểm kê' => '',
-
-    'Phê duyệt xử lý hàng lỗi' => '',
-
-],
+        'Quản lý danh mục kho và hàng hóa' =>
+            'pages/quan-ly-danh-muc/index.php',
+        'Phê duyệt kế hoạch sản xuất' => '',
+        'Phê duyệt kết quả kiểm kê' => '',
+        'Phê duyệt xử lý hàng lỗi' => ''
+    ],
 
     'QUAN_LY_KHO' => [
-        'Quản lý hàng hóa' => 'pages/quan-ly-hang-hoa/index.php',
+        'Quản lý hàng hóa' =>
+            'pages/quan-ly-hang-hoa/index.php',
         'Điều phối nhập kho' => '',
         'Điều phối xuất kho' => '',
         'Xử lý hàng hoàn trả' => '',
         'Xử lý hàng lỗi' => '',
         'Chuyển kho' => 'pages/chuyen-kho/index.php'
-],
+    ],
 
     'NHAN_VIEN_KHO' => [
-        'Xem thông tin hàng hóa' => 'pages/quan-ly-hang-hoa/index.php',
+        'Xem thông tin hàng hóa' =>
+            'pages/quan-ly-hang-hoa/index.php',
         'Lập phiếu nhập kho' => '',
         'Lập phiếu xuất kho' => ''
-],
+    ],
 
     'QUAN_LY_XUONG' => [
         'Yêu cầu xuất nguyên liệu' =>
             'pages/xuat_nguyenlieu/index.php',
-
         'Yêu cầu nhập thành phẩm' =>
             'pages/nhap-thanh-pham/index.php'
     ],
@@ -140,7 +135,6 @@ if (!empty($_SESSION['daDangNhap'])) {
         time() - $thoiGianHoatDong
         >= $thoiGianHetHan
     ) {
-
         $_SESSION = [];
 
         session_regenerate_id(true);
@@ -157,10 +151,8 @@ if (
     isset($_GET['phienHetHan']) &&
     empty($_SESSION['daDangNhap'])
 ) {
-
     $thongBao =
         "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-
 }
 
 // Thông báo đăng xuất thành công
@@ -168,18 +160,14 @@ if (
     isset($_GET['dangXuatThanhCong']) &&
     empty($_SESSION['daDangNhap'])
 ) {
-
     $thongBaoThanhCong =
         "Đăng xuất thành công.";
-
 }
 
 // Khởi tạo CSRF Token
 if (empty($_SESSION['csrf_token'])) {
-
     $_SESSION['csrf_token'] =
         bin2hex(random_bytes(32));
-
 }
 
 // ========================================
@@ -189,7 +177,6 @@ if (empty($_SESSION['csrf_token'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $hanhDong = $_POST['hanhDong'] ?? '';
-
     $token = $_POST['csrf_token'] ?? '';
 
     // Kiểm tra phiên đăng nhập khi đăng xuất
@@ -197,9 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hanhDong === 'dangXuat' &&
         empty($_SESSION['daDangNhap'])
     ) {
-
         chuyenTrang("index.php?phienHetHan=1");
-
     }
 
     // Kiểm tra CSRF Token
@@ -207,10 +192,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         !is_string($token) ||
         !hash_equals($_SESSION['csrf_token'], $token)
     ) {
-
         $thongBao =
             "Yêu cầu không hợp lệ. Vui lòng thử lại.";
-
     }
 
     // ========================================
@@ -221,7 +204,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hanhDong === 'dangNhap' &&
         empty($_SESSION['daDangNhap'])
     ) {
-
         $tenDangNhap =
             is_string($_POST['tenDangNhap'] ?? null)
             ? trim($_POST['tenDangNhap'])
@@ -379,17 +361,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // KHỞI TẠO LẠI SESSION VÀ CSRF TOKEN
 // ========================================
 
-// Khắc phục lỗi Session bị hủy sau đăng xuất
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
-// Đảm bảo CSRF Token luôn tồn tại
 if (empty($_SESSION['csrf_token'])) {
-
     $_SESSION['csrf_token'] =
         bin2hex(random_bytes(32));
-
 }
 
 // ========================================
@@ -421,6 +399,11 @@ if ($daDangNhap) {
 
 }
 
+// ========================================
+// GIAO DIỆN ĐĂNG NHẬP
+// ========================================
+
+if (!$daDangNhap):
 ?>
 
 <!DOCTYPE html>
@@ -434,8 +417,6 @@ if ($daDangNhap) {
           content="width=device-width, initial-scale=1.0">
 
     <title>Hệ thống quản lý kho may mặc</title>
-
-    <!-- Liên kết CSS -->
 
     <link rel="stylesheet"
           href="assets/css/dang-nhap.css">
@@ -453,347 +434,361 @@ if ($daDangNhap) {
 
     </header>
 
-    <?php if (!$daDangNhap): ?>
+    <div class="login-container">
 
-        <!-- ================================= -->
-        <!-- GIAO DIỆN ĐĂNG NHẬP -->
-        <!-- ================================= -->
+        <h2>ĐĂNG NHẬP</h2>
 
-        <div class="login-container">
+        <!-- Thông báo lỗi -->
 
-            <h2>ĐĂNG NHẬP</h2>
+        <?php if ($thongBao !== ""): ?>
 
-            <!-- Thông báo lỗi -->
+            <div class="error" role="alert">
 
-            <?php if ($thongBao !== ""): ?>
-
-                <div class="error" role="alert">
-
-                    <?= hienThi($thongBao) ?>
-
-                </div>
-
-            <?php endif; ?>
-
-            <!-- Thông báo đăng xuất thành công -->
-
-            <?php if ($thongBaoThanhCong !== ""): ?>
-
-                <div class="success-message">
-
-                    <?= hienThi($thongBaoThanhCong) ?>
-
-                </div>
-
-            <?php endif; ?>
-
-            <!-- Biểu mẫu đăng nhập -->
-
-            <form action="index.php" method="POST">
-
-                <input type="hidden"
-                       name="hanhDong"
-                       value="dangNhap">
-
-                <input type="hidden"
-                       name="csrf_token"
-                       value="<?= hienThi($csrfToken) ?>">
-
-                <div class="form-group">
-
-                    <label for="tenDangNhap">
-                        Tên đăng nhập
-                    </label>
-
-                    <input type="text"
-                           id="tenDangNhap"
-                           name="tenDangNhap"
-                           placeholder="Nhập tên đăng nhập"
-                           value="<?= hienThi($tenDangNhap) ?>"
-                           autocomplete="username"
-                           maxlength="50"
-                           required>
-
-                </div>
-
-                <div class="form-group">
-
-                    <label for="matKhau">
-                        Mật khẩu
-                    </label>
-
-                    <input type="password"
-                           id="matKhau"
-                           name="matKhau"
-                           placeholder="Nhập mật khẩu"
-                           autocomplete="current-password"
-                           required>
-
-                </div>
-
-                <!-- Hiện và ẩn mật khẩu -->
-
-                <div class="show-password">
-
-                    <input type="checkbox"
-                           id="hienMatKhau">
-
-                    <label for="hienMatKhau">
-                        Hiện mật khẩu
-                    </label>
-
-                </div>
-
-                <button type="submit"
-                        class="btn-login">
-
-                    Đăng nhập
-
-                </button>
-
-            </form>
-
-            <div class="footer-login">
-
-                Hệ thống quản lý kho may mặc - TheStars
+                <?= hienThi($thongBao) ?>
 
             </div>
 
-        </div>
+        <?php endif; ?>
 
-    <?php else: ?>
+        <!-- Thông báo đăng xuất thành công -->
 
-        <!-- ================================= -->
-        <!-- GIAO DIỆN TRANG CHỦ -->
-        <!-- ================================= -->
+        <?php if ($thongBaoThanhCong !== ""): ?>
 
-        <div class="dashboard">
+            <div class="success-message">
 
-            <!-- Thanh menu bên trái -->
-
-            <aside class="sidebar">
-
-                <h3><?= hienThi($tenVaiTro) ?></h3>
-
-                <a href="index.php">
-
-                    Trang chủ
-
-                </a>
-
-                <!-- Hiển thị chức năng theo vai trò -->
-
-                <?php foreach ($chucNang as $ten => $url): ?>
-
-                    <?php if (kiemTraLienKet($url)): ?>
-
-                        <a href="<?= hienThi($url) ?>">
-
-                            <?= hienThi($ten) ?>
-
-                        </a>
-
-                    <?php else: ?>
-
-                        <span class="disabled-link">
-
-                            <?= hienThi($ten) ?>
-
-                        </span>
-
-                    <?php endif; ?>
-
-                <?php endforeach; ?>
-
-                <!-- Nút đăng xuất -->
-
-                <button type="button"
-                        id="btnDangXuat"
-                        class="btn-logout">
-
-                    Đăng xuất
-
-                </button>
-
-            </aside>
-
-            <!-- Nội dung trang chủ -->
-
-            <main class="content">
-
-                <div class="welcome">
-
-                    <h2>
-
-                        Trang chủ - <?= hienThi($tenVaiTro) ?>
-
-                    </h2>
-
-                    <p>
-
-                        Xin chào:
-
-                        <strong>
-
-                            <?= hienThi($hoTen) ?>
-
-                        </strong>
-
-                    </p>
-
-                    <p>
-
-                        Mã người dùng:
-
-                        <?= hienThi($maNguoiDung) ?>
-
-                    </p>
-
-                    <p>
-
-                        Vai trò:
-
-                        <?= hienThi($tenVaiTro) ?>
-
-                    </p>
-
-                    <p class="success">
-
-                        Đăng nhập thành công.
-
-                    </p>
-
-                    <!-- Thông báo lỗi đăng xuất -->
-
-                    <?php if ($thongBao !== ""): ?>
-
-                        <div class="error">
-
-                            <?= hienThi($thongBao) ?>
-
-                        </div>
-
-                    <?php endif; ?>
-
-                </div>
-
-                <h3>Danh sách chức năng</h3>
-
-                <div class="function-list">
-
-                    <?php foreach ($chucNang as $ten => $url): ?>
-
-                        <?php if (kiemTraLienKet($url)): ?>
-
-                            <a class="function-card"
-                               href="<?= hienThi($url) ?>">
-
-                                <h4>
-
-                                    <?= hienThi($ten) ?>
-
-                                </h4>
-
-                                <p>Truy cập chức năng</p>
-
-                            </a>
-
-                        <?php else: ?>
-
-                            <div class="function-card">
-
-                                <h4>
-
-                                    <?= hienThi($ten) ?>
-
-                                </h4>
-
-                                <p>Chưa tích hợp chức năng</p>
-
-                            </div>
-
-                        <?php endif; ?>
-
-                    <?php endforeach; ?>
-
-                </div>
-
-            </main>
-
-        </div>
-
-        <!-- ================================= -->
-        <!-- HỘP THOẠI XÁC NHẬN ĐĂNG XUẤT -->
-        <!-- ================================= -->
-
-        <div id="modalDangXuat"
-             class="modal-dang-xuat">
-
-            <div class="modal-content-dang-xuat"
-                 role="dialog"
-                 aria-modal="true"
-                 aria-labelledby="tieuDeDangXuat">
-
-                <h2 id="tieuDeDangXuat">
-
-                    Xác nhận đăng xuất
-
-                </h2>
-
-                <p>
-
-                    Bạn có chắc chắn muốn đăng xuất
-                    khỏi hệ thống không?
-
-                </p>
-
-                <form action="index.php" method="POST">
-
-                    <input type="hidden"
-                           name="hanhDong"
-                           value="dangXuat">
-
-                    <input type="hidden"
-                           name="csrf_token"
-                           value="<?= hienThi($csrfToken) ?>">
-
-                    <div class="modal-buttons">
-
-                        <!-- Hủy đăng xuất -->
-
-                        <button type="button"
-                                id="btnHuyDangXuat"
-                                class="btn-huy-dang-xuat">
-
-                            Hủy
-
-                        </button>
-
-                        <!-- Xác nhận đăng xuất -->
-
-                        <button type="submit"
-                                class="btn-xac-nhan-dang-xuat">
-
-                            Xác nhận
-
-                        </button>
-
-                    </div>
-
-                </form>
+                <?= hienThi($thongBaoThanhCong) ?>
 
             </div>
 
+        <?php endif; ?>
+
+        <!-- Biểu mẫu đăng nhập -->
+
+        <form action="index.php" method="POST">
+
+            <input type="hidden"
+                   name="hanhDong"
+                   value="dangNhap">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="<?= hienThi($csrfToken) ?>">
+
+            <div class="form-group">
+
+                <label for="tenDangNhap">
+                    Tên đăng nhập
+                </label>
+
+                <input type="text"
+                       id="tenDangNhap"
+                       name="tenDangNhap"
+                       placeholder="Nhập tên đăng nhập"
+                       value="<?= hienThi($tenDangNhap) ?>"
+                       autocomplete="username"
+                       maxlength="50"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="matKhau">
+                    Mật khẩu
+                </label>
+
+                <input type="password"
+                       id="matKhau"
+                       name="matKhau"
+                       placeholder="Nhập mật khẩu"
+                       autocomplete="current-password"
+                       required>
+
+            </div>
+
+            <!-- Hiện và ẩn mật khẩu -->
+
+            <div class="show-password">
+
+                <input type="checkbox"
+                       id="hienMatKhau">
+
+                <label for="hienMatKhau">
+                    Hiện mật khẩu
+                </label>
+
+            </div>
+
+            <button type="submit"
+                    class="btn-login">
+
+                Đăng nhập
+
+            </button>
+
+        </form>
+
+        <div class="footer-login">
+
+            Hệ thống quản lý kho may mặc - TheStars
+
         </div>
 
-    <?php endif; ?>
-
-    <!-- Liên kết JavaScript -->
+    </div>
 
     <script src="assets/js/dang-nhap.js"></script>
-
-    <script src="assets/js/dang-xuat.js"></script>
 
 </body>
 
 </html>
+
+<?php else:
+
+// ========================================
+// GỌI GIAO DIỆN CHUNG
+// ========================================
+
+require_once __DIR__
+    . '/components/layout/header.php';
+
+require_once __DIR__
+    . '/components/layout/sidebar.php';
+
+require_once __DIR__
+    . '/components/layout/footer.php';
+
+$menuConfig = require __DIR__
+    . '/class/common/menuconfig.php';
+
+$roleConfig = $menuConfig['roles'][$vaiTro] ?? [
+    'roleName' => $tenVaiTro,
+    'items' => [],
+];
+
+renderHeader(
+    'Trang chủ',
+    $hoTen,
+    $roleConfig['roleName'],
+    $menuConfig['baseUrl']
+);
+
+renderSidebar(
+    $roleConfig['items'],
+    'trang-chu',
+    $roleConfig['roleName'],
+    $menuConfig['bottomItems'] ?? []
+);
+
+?>
+
+<link rel="stylesheet"
+      href="assets/css/dang-nhap.css">
+
+<link rel="stylesheet"
+      href="assets/css/dang-xuat.css">
+
+<!-- ================================= -->
+<!-- NÚT ĐĂNG XUẤT -->
+<!-- ================================= -->
+
+<button type="button"
+        id="btnDangXuat"
+        class="btn-logout">
+
+    Đăng xuất
+
+</button>
+
+<script>
+    const nutDangXuat =
+        document.getElementById('btnDangXuat');
+
+    const menuTaiKhoan =
+        document.querySelector('.app-sidebar .app-menu-bottom');
+
+    if (menuTaiKhoan && nutDangXuat) {
+        menuTaiKhoan.insertBefore(
+            nutDangXuat,
+            menuTaiKhoan.querySelector('.app-sidebar-role')
+        );
+    }
+</script>
+
+<!-- ================================= -->
+<!-- GIAO DIỆN TRANG CHỦ -->
+<!-- ================================= -->
+
+<main class="app-main">
+
+    <div class="welcome">
+
+        <h2>
+
+            Trang chủ - <?= hienThi($tenVaiTro) ?>
+
+        </h2>
+
+        <p>
+
+            Xin chào:
+
+            <strong>
+
+                <?= hienThi($hoTen) ?>
+
+            </strong>
+
+        </p>
+
+        <p>
+
+            Mã người dùng:
+
+            <?= hienThi($maNguoiDung) ?>
+
+        </p>
+
+        <p>
+
+            Vai trò:
+
+            <?= hienThi($tenVaiTro) ?>
+
+        </p>
+
+        <p class="success">
+
+            Đăng nhập thành công.
+
+        </p>
+
+        <!-- Thông báo lỗi đăng xuất -->
+
+        <?php if ($thongBao !== ""): ?>
+
+            <div class="error">
+
+                <?= hienThi($thongBao) ?>
+
+            </div>
+
+        <?php endif; ?>
+
+    </div>
+
+    <h3>Danh sách chức năng</h3>
+
+    <div class="function-list">
+
+        <?php foreach ($chucNang as $ten => $url): ?>
+
+            <?php if (kiemTraLienKet($url)): ?>
+
+                <a class="function-card"
+                   href="<?= hienThi($url) ?>">
+
+                    <h4>
+
+                        <?= hienThi($ten) ?>
+
+                    </h4>
+
+                    <p>Truy cập chức năng</p>
+
+                </a>
+
+            <?php else: ?>
+
+                <div class="function-card">
+
+                    <h4>
+
+                        <?= hienThi($ten) ?>
+
+                    </h4>
+
+                    <p>Chưa tích hợp chức năng</p>
+
+                </div>
+
+            <?php endif; ?>
+
+        <?php endforeach; ?>
+
+    </div>
+
+</main>
+
+<!-- ================================= -->
+<!-- HỘP THOẠI XÁC NHẬN ĐĂNG XUẤT -->
+<!-- ================================= -->
+
+<div id="modalDangXuat"
+     class="modal-dang-xuat">
+
+    <div class="modal-content-dang-xuat"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="tieuDeDangXuat">
+
+        <h2 id="tieuDeDangXuat">
+
+            Xác nhận đăng xuất
+
+        </h2>
+
+        <p>
+
+            Bạn có chắc chắn muốn đăng xuất
+            khỏi hệ thống không?
+
+        </p>
+
+        <form action="index.php" method="POST">
+
+            <input type="hidden"
+                   name="hanhDong"
+                   value="dangXuat">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="<?= hienThi($csrfToken) ?>">
+
+            <div class="modal-buttons">
+
+                <!-- Hủy đăng xuất -->
+
+                <button type="button"
+                        id="btnHuyDangXuat"
+                        class="btn-huy-dang-xuat">
+
+                    Hủy
+
+                </button>
+
+                <!-- Xác nhận đăng xuất -->
+
+                <button type="submit"
+                        class="btn-xac-nhan-dang-xuat">
+
+                    Xác nhận
+
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+<script src="assets/js/dang-xuat.js"></script>
+
+<?php
+
+renderFooter();
+
+endif;
+
+?>
