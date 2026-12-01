@@ -1,0 +1,17 @@
+.bc-kho { max-width:1380px; margin:auto; color:#183743; }
+.bc-kho h1 { font-size:clamp(24px,3vw,34px); margin:0 0 20px; }
+.bc-kho h2 { margin:0 0 12px; font-size:20px; }
+.bc-kho form,.bc-kho section { padding:20px; margin:0 0 18px; background:#fff; border:1px solid #d5e2e4; border-radius:12px; }
+.bc-kho form { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); align-items:end; gap:14px; }
+.bc-kho label { display:grid; gap:6px; font-size:14px; font-weight:600; }
+.bc-kho :is(input,select,button) { box-sizing:border-box; min-width:0; width:100%; padding:10px; font:inherit; border:1px solid #a9bdc0; border-radius:6px; background:#fff; }
+.bc-kho button { background:#16645b; color:#fff; cursor:pointer; font-weight:600; }
+.bc-kho :focus-visible { outline:3px solid #37928c; outline-offset:2px; }
+.bc-kho .bc-scroll { overflow-x:auto; }
+.bc-kho table { width:100%; border-collapse:collapse; font-size:14px; }
+.bc-kho th,.bc-kho td { padding:11px 12px; border-bottom:1px solid #e2e9eb; text-align:left; }
+.bc-kho thead th { background:#eff6f5; white-space:nowrap; }
+.bc-kho .num { text-align:right; font-variant-numeric:tabular-nums; }
+.bc-kho small { display:block; color:#50666e; margin-top:4px; }
+.bc-kho p { line-height:1.5; }
+.bc-kho .bc-note { padding:10px 14px; background:#fff5d9; color:#644a12; border-radius:6px; }
