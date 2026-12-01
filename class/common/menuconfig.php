@@ -61,6 +61,7 @@ return [
         'QUAN_LY_XUONG' => [
             'roleName' => 'Quản lý xưởng',
             'items' => [
+<<<<<<< HEAD
                 [
                     'key' => 'trang-chu',
                     'label' => 'Trang chủ',
@@ -81,6 +82,10 @@ return [
             'items' => [
                 ['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => $baseUrl . '/pages/trang-chu/index.php', 'icon' => '⌂'],
                 ['key' => 'xuat-thanh-pham', 'label' => 'Lập yêu cầu xuất thành phẩm', 'url' => $baseUrl . '/pages/xuat-thanh-pham/index.php', 'icon' => '▤'],
+=======
+                ['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => $baseUrl . '/pages/trang-chu/index.php', 'icon' => '⌂'],
+                ['key' => 'xuat-nguyen-lieu', 'label' => 'Lập yêu cầu xuất nguyên liệu', 'url' => $baseUrl . '/pages/xuat_nguyenlieu/index.php', 'icon' => '▤'],
+>>>>>>> origin/Duong
             ],
         ],
     ],
