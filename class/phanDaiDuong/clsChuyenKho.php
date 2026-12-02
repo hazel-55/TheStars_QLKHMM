@@ -1,40 +1,8 @@
 <?php
 /** UC Lập yêu cầu chuyển kho - tất cả xử lý trong một file cls. */
 
-// ===== ChuyenKhoRepository.php =====
-/** Kết quả truy vấn: giữ API fetch()/fetchAll() trên kết nối mysqli dùng chung. */
-class ChuyenKhoResult
-{
-    private $result;
-    public function __construct($result)
-    {
-        $this->result = $result;
-    }
-    public function fetch()
-    {
-        return $this->result ? ($this->result->fetch_assoc() ?: false) : false;
-    }
-    public function fetchAll()
-    {
-        return $this->result ? $this->result->fetch_all(MYSQLI_ASSOC) : [];
-    }
-}
-
-/** Truy vấn tham số hóa trên $conn (mysqli) từ class/common/connect.php. */
-class ChuyenKhoRepository
-{
-    public static function query(mysqli $db, $sql, $params = array())
-    {
-        $stmt = $db->prepare($sql);
-        if ($params) {
-            $stmt->bind_param(str_repeat('s', count($params)), ...array_values($params));
-        }
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $stmt->close();
-        return new ChuyenKhoResult($result);
-    }
-}
+require_once __DIR__ . '/ChuyenKhoRepository.php';
+require_once __DIR__ . '/clsHangTrongKho.php';
 
 // ===== ChuyenKhoValidator.php =====
 /** UC rules: stock availability, warehouse state, valid positive quantities. */
@@ -65,27 +33,38 @@ class ChuyenKhoValidator
     }
     public static function validateRequest($db, $form, $rows)
     {
+        if ($form['maKhoXuat'] === '' || $form['maKhoNhap'] === '')
+            throw new RuntimeException('Chọn kho xuất và kho nhập.');
         if ($form['maKhoXuat'] === $form['maKhoNhap'])
             throw new RuntimeException('Kho xuất và kho nhập phải khác nhau.');
-        foreach (['maKhoXuat', 'maKhoNhap'] as $key) {
-            if (!ChuyenKhoRepository::query($db, "SELECT maKho FROM Kho WHERE maKho=? AND trangThai='HOAT_DONG'", [$form[$key]])->fetch())
-                throw new RuntimeException('Kho không tồn tại hoặc đã ngừng hoạt động.');
-        }
+        $khoXuat = HangTrongKho::kho($db, $form['maKhoXuat']);
+        $khoNhap = HangTrongKho::kho($db, $form['maKhoNhap']);
+        if (!$khoXuat || !$khoNhap)
+            throw new RuntimeException('Kho không tồn tại hoặc đã ngừng hoạt động.');
+        // Chỉ chuyển giữa các kho cùng loại (thành phẩm -> thành phẩm, nguyên liệu -> nguyên liệu...).
+        if (!HangTrongKho::cungLoai($khoXuat['loaiKho'], $khoNhap['loaiKho']))
+            throw new RuntimeException('Kho xuất (' . $khoXuat['loaiKho'] . ') và kho nhập (' . $khoNhap['loaiKho'] . ') phải cùng loại kho.');
         if (trim($form['lyDoChuyen']) === '' || mb_strlen($form['lyDoChuyen']) > 500)
             throw new RuntimeException('Nhập lý do chuyển kho, tối đa 500 ký tự.');
         $rows = self::validateLines($rows);
-        // Khoa dong ton trong transaction de kiem tra nhat quan; khong giu cho/tru ton.
+        // Khóa dòng tồn trong transaction để kiểm tra nhất quán; lập yêu cầu KHÔNG trừ tồn.
         usort($rows, fn($a, $b) => strcmp($a['maBienThe'], $b['maBienThe']));
         foreach ($rows as $r) {
-            $p = ChuyenKhoRepository::query($db, "SELECT hh.TenHang AS tenHangHoa, hh.DonViTinh AS donViTinh FROM BienTheHangHoa bt JOIN HangHoa hh ON hh.MaHang=bt.maHangHoa WHERE bt.maBienThe=? AND hh.trangThai='HOAT_DONG' AND bt.trangThai='HOAT_DONG'", [$r['maBienThe']])->fetch();
-            if (!$p)
-                throw new RuntimeException('Hàng hóa không tồn tại hoặc ngừng hoạt động.');
+            // Hàng phải đang có trong kho xuất; khả dụng = soLuongTon (không dùng soLuongGiuCho).
+            $p = ChuyenKhoRepository::query($db,
+                'SELECT hh.TenHang AS tenHangHoa, hh.DonViTinh AS donViTinh, tk.soLuongTon AS available
+                 FROM tonkho tk
+                 JOIN bienthehanghoa bt ON bt.maBienThe = tk.maBienThe
+                 JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa
+                 WHERE tk.maKho=? AND tk.maBienThe=? AND ' . HangTrongKho::HANG_HOAT_DONG . ' FOR UPDATE',
+                [$form['maKhoXuat'], $r['maBienThe']])->fetch();
+            if (!$p || (float) $p['available'] <= 0)
+                throw new RuntimeException($r['maBienThe'] . ' không có trong kho xuất ' . $khoXuat['tenKho'] . ' hoặc đã ngừng hoạt động.');
             if ($p['donViTinh'] === 'Cái' && floor((float) $r['soLuongChuyen']) != (float) $r['soLuongChuyen'])
                 throw new RuntimeException('Hàng có đơn vị Cái phải nhập số nguyên.');
-            $s = ChuyenKhoRepository::query($db, 'SELECT soLuongTon-soLuongGiuCho AS available FROM TonKho WHERE maKho=? AND maBienThe=? FOR UPDATE', [$form['maKhoXuat'], $r['maBienThe']])->fetch();
-            $available = $s ? (float) $s['available'] : 0;
+            $available = (float) $p['available'];
             if ((float) $r['soLuongChuyen'] > $available)
-                throw new RuntimeException($r['maBienThe'] . ' chỉ còn ' . $available . ' khả dụng tại kho xuất.');
+                throw new RuntimeException($r['maBienThe'] . ' chỉ còn tồn ' . $available . ' tại kho xuất.');
         }
         return $rows;
     }
@@ -111,13 +90,12 @@ $db = $conn;
 $inTx = false;
 $user = null;
 $warehouses = [];
-$products = [];
-$stock = [];
 $list = [];
 $edit = null;
 $details = [];
-$form = ['maKhoXuat' => 'KHO01', 'maKhoNhap' => 'KHO02', 'lyDoChuyen' => ''];
-$inputRows = [['maBienThe' => '', 'soLuongChuyen' => '', 'ghiChu' => '']];
+$form = ['maKhoXuat' => '', 'maKhoNhap' => '', 'lyDoChuyen' => ''];
+$inputRows = [];
+$lineRows = [];
 try {
     // Người lập phiếu demo chỉ thuộc UC chuyển kho; không đọc/sửa bảng NguoiDung của module Kiểm định.
     $user = $demoUser;
@@ -175,9 +153,7 @@ try {
                 $error = $e->getMessage();
         }
     }
-    $warehouses = ChuyenKhoRepository::query($db, "SELECT MaKho AS maKho, TenKho AS tenKho FROM Kho WHERE trangThai='HOAT_DONG' ORDER BY MaKho")->fetchAll();
-    $products = ChuyenKhoRepository::query($db, "SELECT bt.*,hh.TenHang AS tenHangHoa,hh.DonViTinh AS donViTinh FROM BienTheHangHoa bt JOIN HangHoa hh ON hh.MaHang=bt.maHangHoa WHERE hh.trangThai='HOAT_DONG' AND bt.trangThai='HOAT_DONG' ORDER BY bt.maBienThe")->fetchAll();
-    $stock = ChuyenKhoRepository::query($db, 'SELECT maKho,maBienThe,soLuongTon-soLuongGiuCho AS available FROM TonKho')->fetchAll();
+    $warehouses = HangTrongKho::danhSachKho($db);
     $view = trim((string)($_GET['id'] ?? $_GET['view'] ?? ''));
     if ($view !== '') {
         $edit = ChuyenKhoRepository::query($db, 'SELECT yc.*, yc.lyDoChuyen FROM YeuCauChuyenKho yc WHERE maYeuCau=? AND maNguoiLap=?', [$view, $user['maNguoiDung']])->fetch();
@@ -188,6 +164,22 @@ try {
             $form = $edit;
             $inputRows = $details;
         }
+    }
+    // Mặc định khi tạo mới: kho đầu tiên + một kho khác cùng loại.
+    if ($form['maKhoXuat'] === '' && $warehouses) {
+        $form['maKhoXuat'] = $warehouses[0]['maKho'];
+    }
+    // Bổ sung tên hàng, ĐVT, tồn tại kho xuất cho các dòng đã chọn (hiển thị lại khi sửa/xem/lỗi).
+    $info = HangTrongKho::thongTin($db, $form['maKhoXuat'], array_column($inputRows, 'maBienThe'));
+    $lineRows = [];
+    foreach ($inputRows as $r) {
+        if (!is_array($r) || (string) ($r['maBienThe'] ?? '') === '')
+            continue;
+        $id = (string) $r['maBienThe'];
+        $lineRows[] = ($info[$id] ?? ['maBienThe' => $id, 'tenHangHoa' => '(không tìm thấy)', 'mauSac' => '', 'kichThuoc' => '', 'donViTinh' => '', 'available' => 0]) + [
+            'soLuongChuyen' => (string) ($r['soLuongChuyen'] ?? ''),
+            'ghiChu' => (string) ($r['ghiChu'] ?? ''),
+        ];
     }
     $list = ChuyenKhoRepository::query($db, 'SELECT yc.*,kx.tenKho AS khoXuat,kn.tenKho AS khoNhap FROM YeuCauChuyenKho yc JOIN Kho kx ON kx.maKho=yc.maKhoXuat JOIN Kho kn ON kn.maKho=yc.maKhoNhap WHERE yc.maNguoiLap=? ORDER BY yc.ngayLap DESC, yc.maYeuCau DESC', [$user['maNguoiDung']])->fetchAll();
 } catch (Throwable $e) {

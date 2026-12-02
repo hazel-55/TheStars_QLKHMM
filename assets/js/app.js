@@ -1,258 +1,376 @@
-
+/* UC Lập yêu cầu chuyển kho
+ * - Kho nhập chỉ được chọn kho CÙNG LOẠI với kho xuất và khác kho xuất.
+ * - Bảng chọn hàng chỉ lấy hàng đang có tồn trong kho xuất (tìm kiếm + phân trang phía server).
+ * - Tồn kho xuất = soLuongTon (không dùng soLuongGiuCho).
+ */
 const body = document.querySelector('#lines'),
-    source = document.querySelector('#source');
+    source = document.querySelector('#source'),
+    destination = document.querySelector('#destination');
 
 let serial = 0;
 
 function make(tag, text, cls) {
     const el = document.createElement(tag);
-    if (text !== undefined) el.textContent = text;
+    if (text !== undefined && text !== null) el.textContent = text;
     if (cls) el.className = cls;
     return el;
+}
+
+const fmt = n => Number(n ?? 0).toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+const variantText = p => [p.mauSac, p.kichThuoc].filter(Boolean).join(' / ') || '—';
+
+/* ---------- Ràng buộc kho xuất / kho nhập ---------- */
+function syncDestination() {
+    if (!source || !destination) return;
+    const src = source.selectedOptions[0];
+    const loai = src?.dataset.loai ?? '';
+    let firstValid = null;
+
+    for (const opt of destination.options) {
+        if (!opt.value) continue;
+        const ok = opt.value !== source.value && opt.dataset.loai === loai;
+        opt.disabled = !ok;
+        opt.hidden = !ok;
+        if (ok && !firstValid) firstValid = opt;
+    }
+
+    const cur = destination.selectedOptions[0];
+    if (!CK.readonly && (!cur || !cur.value || cur.disabled)) {
+        destination.value = firstValid ? firstValid.value : '';
+    }
+
+    const name = document.querySelector('#srcName');
+    if (name) name.textContent = src ? src.textContent.trim() : '';
+}
+
+/* ---------- Bảng hàng đã chọn ---------- */
+function selectedIds() {
+    return body ? [...body.querySelectorAll('input[data-role=id]')].map(x => x.value) : [];
 }
 
 function refresh() {
     if (!body) return;
 
-    let count = 0;
-
     for (const row of body.rows) {
-        const p = CK.products.find(
-            p => p.maBienThe === row.querySelector('select').value
-        );
-
-        const s = CK.stock.find(
-            s => s.maKho === source.value &&
-                 s.maBienThe === p?.maBienThe
-        );
-
-        const available = Number(s?.available ?? 0);
         const qty = row.querySelector('input[type=number]');
-        const isPiece = p?.donViTinh === 'Cái';
+        if (!qty) continue;
+        const available = Number(row.dataset.available ?? 0);
+        const isPiece = row.dataset.unit === 'Cái';
 
-        row.querySelector('.unit').textContent =
-            p?.donViTinh ?? '—';
-
-        row.querySelector('.available').textContent =
-            p ? available.toLocaleString('vi-VN') : '—';
-
-        // Đơn vị Cái nhập số nguyên, Mét/Kg nhập được số thập phân
         qty.min = isPiece ? '1' : '0.001';
         qty.step = isPiece ? '1' : '0.001';
 
+        let error = '';
         if (!CK.readonly) {
             const value = Number(qty.value);
-            let error = '';
-
-            if (qty.value !== '') {
-                if (value <= 0) {
-                    error = 'Số lượng phải lớn hơn 0.';
-                } else if (isPiece && !Number.isInteger(value)) {
-                    error = 'Hàng có đơn vị Cái phải nhập số nguyên.';
-                } else if (value > available) {
-                    error = 'Số lượng vượt tồn khả dụng.';
-                }
+            if (available <= 0) {
+                error = 'Hàng này không còn trong kho xuất.';
+            } else if (qty.value !== '') {
+                if (value <= 0) error = 'Số lượng phải lớn hơn 0.';
+                else if (isPiece && !Number.isInteger(value)) error = 'Hàng có đơn vị Cái phải nhập số nguyên.';
+                else if (value > available) error = 'Số lượng vượt tồn kho xuất.';
             }
-
             qty.max = String(available);
             qty.setCustomValidity(error);
         }
-
-        row.classList.toggle(
-            'over',
-            !CK.readonly &&
-            qty.value !== '' &&
-            Number(qty.value) > available
-        );
-
-        if (p) count++;
+        row.classList.toggle('over', !CK.readonly && error !== '');
     }
 
+    const count = body.rows.length;
     const summary = document.querySelector('#summary');
-    if (summary) summary.textContent = count + ' dòng hàng';
+    if (summary) summary.textContent = count;
+
+    const hint = document.querySelector('#emptyHint');
+    if (hint) {
+        hint.textContent = count
+            ? count + ' dòng hàng'
+            : (CK.readonly ? 'Phiếu không có dòng hàng.' : 'Chưa chọn hàng — tìm và bấm “+ Chọn” ở bảng phía trên.');
+    }
+
+    markPicked();
 }
 
-function addLine(data = {}) {
+function addLine(p, focus = false) {
+    if (!body) return;
+    if (selectedIds().includes(p.maBienThe)) return;
+    if (body.rows.length >= 100) {
+        alert('Mỗi phiếu tối đa 100 dòng hàng.');
+        return;
+    }
+
     const n = serial++,
-        tr = make('tr'),
-        sel = make('select');
+        tr = make('tr');
+    tr.dataset.available = p.available ?? 0;
+    tr.dataset.unit = p.donViTinh ?? '';
 
-    sel.name = `rows[${n}][maBienThe]`;
-    sel.required = true;
-    sel.disabled = CK.readonly;
-    sel.setAttribute('aria-label', 'Hàng hóa');
+    const idCell = make('td', p.maBienThe, 'code'),
+        hid = make('input');
+    hid.type = 'hidden';
+    hid.name = `rows[${n}][maBienThe]`;
+    hid.value = p.maBienThe;
+    hid.dataset.role = 'id';
+    hid.disabled = CK.readonly;
+    idCell.append(hid);
 
-    sel.append(new Option('Chọn hàng hóa / biến thể', ''));
-
-    for (const p of CK.products) {
-        sel.append(new Option(
-            `${p.maBienThe} · ${p.tenHangHoa} / ${p.mauSac} / ${p.kichThuoc}`,
-            p.maBienThe
-        ));
-    }
-
-    if (
-        data.maBienThe &&
-        !CK.products.some(p => p.maBienThe === data.maBienThe)
-    ) {
-        sel.append(new Option(
-            data.maBienThe + ' (ngừng hoạt động)',
-            data.maBienThe
-        ));
-    }
-
-    sel.value = data.maBienThe ?? '';
-
-    const td = make('td');
-    td.append(sel);
+    const nameCell = make('td');
+    nameCell.append(make('div', p.tenHangHoa ?? '', 'name'));
+    if (p.maHang) nameCell.append(make('small', p.maHang, 'muted'));
 
     tr.append(
-        td,
-        make('td', '—', 'unit'),
-        make('td', '—', 'available')
+        idCell,
+        nameCell,
+        make('td', variantText(p)),
+        make('td', p.donViTinh || '—'),
+        make('td', fmt(p.available), 'num available')
     );
 
     const qt = make('td'),
         qty = make('input');
-
     qty.type = 'number';
-
-    // Đồng bộ tên trường với database mới
     qty.name = `rows[${n}][soLuongChuyen]`;
-
-    qty.min = '0.001';
-    qty.step = '0.001';
     qty.required = true;
-
-    qty.value = data.soLuongChuyen ??
-                data.soLuongYeuCau ?? '';
-
+    qty.value = p.soLuongChuyen ?? '';
     qty.disabled = CK.readonly;
-    qty.setAttribute('aria-label', 'Số lượng chuyển');
-
+    qty.placeholder = 'SL';
+    qty.setAttribute('aria-label', 'Số lượng chuyển ' + p.maBienThe);
+    qty.oninput = refresh;
     qt.append(qty);
-    tr.append(qt);
 
     const nt = make('td'),
         note = make('input');
-
     note.name = `rows[${n}][ghiChu]`;
-    note.value = data.ghiChu ?? '';
+    note.value = p.ghiChu ?? '';
     note.maxLength = 255;
     note.placeholder = 'Ghi chú';
     note.disabled = CK.readonly;
-    note.setAttribute('aria-label', 'Ghi chú hàng hóa');
-
+    note.setAttribute('aria-label', 'Ghi chú ' + p.maBienThe);
     nt.append(note);
-    tr.append(nt);
 
     const dt = make('td');
-
     if (!CK.readonly) {
         const del = make('button', '×', 'remove');
-
         del.type = 'button';
-        del.setAttribute('aria-label', 'Xóa dòng hàng');
-
+        del.title = 'Bỏ dòng này';
+        del.setAttribute('aria-label', 'Xóa dòng ' + p.maBienThe);
         del.onclick = () => {
             tr.remove();
             refresh();
         };
-
         dt.append(del);
     }
 
-    tr.append(dt);
+    tr.append(qt, nt, dt);
     body.append(tr);
-
-    sel.onchange = refresh;
-    qty.oninput = refresh;
-
     refresh();
+    if (focus) qty.focus();
 }
 
-if (body) {
-    for (const r of CK.rows) addLine(r);
+/* ---------- Bảng chọn hàng trong kho xuất ---------- */
+const picker = {
+    body: document.querySelector('#pickBody'),
+    search: document.querySelector('#pickSearch'),
+    info: document.querySelector('#pickInfo'),
+    pageLabel: document.querySelector('#pickPage'),
+    prev: document.querySelector('#pickPrev'),
+    next: document.querySelector('#pickNext'),
+    page: 1,
+    pageSize: 10,
+    total: 0,
+    items: [],
+    seq: 0,
+    timer: null
+};
 
-    if (source) source.onchange = refresh;
-
-    document.querySelector('#addRow')?.addEventListener(
-        'click',
-        () => {
-            if (body.rows.length < 100) addLine();
-        }
-    );
-
-    document.querySelector('#requestForm')?.addEventListener(
-        'submit',
-        e => {
-            if (e.submitter?.value === 'cancel') {
-                if (!confirm(
-                    'Hủy phiếu nháp này? Phiếu sẽ được giữ lại với trạng thái Đã hủy.'
-                )) {
-                    e.preventDefault();
-                }
-                return;
-            }
-
-            const ids = [
-                ...body.querySelectorAll('select')
-            ].map(x => x.value);
-
-            let message = '';
-
-            if (
-                source.value ===
-                document.querySelector('#destination').value
-            ) {
-                message = 'Kho xuất và kho nhập phải khác nhau.';
-            } else if (ids.length === 0) {
-                message = 'Hãy thêm ít nhất một dòng hàng.';
-            } else if (new Set(ids).size !== ids.length) {
-                message = 'Một biến thể chỉ xuất hiện một lần trong phiếu.';
-            }
-
-            if (message) {
-                e.preventDefault();
-                alert(message);
-                return;
-            }
-
-            if (
-                e.submitter?.value === 'send' &&
-                !confirm(
-                    'Gửi phê duyệt? Sau khi gửi, bạn không thể sửa hoặc hủy phiếu.'
-                )
-            ) {
-                e.preventDefault();
-            }
-        }
-    );
+function pickMessage(text) {
+    picker.body.replaceChildren();
+    const tr = make('tr'),
+        td = make('td', text, 'empty');
+    td.colSpan = 6;
+    tr.append(td);
+    picker.body.append(tr);
 }
 
-// Tìm kiếm yêu cầu chuyển kho
-document.querySelector('#search')?.addEventListener(
-    'input',
-    e => {
-        const q = e.target.value.toLocaleLowerCase('vi').trim();
-        const history = document.querySelector('#history');
-
-        if (!history) return;
-
-        let visible = 0;
-
-        for (const r of history.rows) {
-            r.hidden = !r.textContent
-                .toLocaleLowerCase('vi')
-                .includes(q);
-
-            if (!r.hidden) visible++;
-        }
-
-        const noResults = document.querySelector('#noResults');
-
-        if (noResults) {
-            noResults.hidden = visible > 0 || !q;
-        }
+function markPicked() {
+    if (!picker.body) return;
+    const ids = new Set(selectedIds());
+    for (const tr of picker.body.rows) {
+        const btn = tr.querySelector('button');
+        if (!btn) continue;
+        const picked = ids.has(tr.dataset.id);
+        btn.disabled = picked;
+        btn.textContent = picked ? '✓ Đã chọn' : '+ Chọn';
+        tr.classList.toggle('picked', picked);
     }
-);
+}
+
+function renderPicker() {
+    picker.body.replaceChildren();
+    if (!picker.items.length) {
+        pickMessage(picker.search.value.trim()
+            ? 'Không tìm thấy hàng phù hợp trong kho xuất.'
+            : 'Kho xuất hiện không có hàng tồn.');
+    }
+
+    for (const p of picker.items) {
+        const tr = make('tr');
+        tr.dataset.id = p.maBienThe;
+
+        const nameCell = make('td');
+        nameCell.append(make('div', p.tenHangHoa, 'name'), make('small', p.maHang, 'muted'));
+
+        const btnCell = make('td'),
+            btn = make('button', '+ Chọn', 'pick');
+        btn.type = 'button';
+        btn.onclick = e => {
+            e.stopPropagation();
+            addLine(p, true);
+        };
+        btnCell.append(btn);
+
+        tr.append(
+            make('td', p.maBienThe, 'code'),
+            nameCell,
+            make('td', variantText(p)),
+            make('td', p.donViTinh || '—'),
+            make('td', fmt(p.available), 'num available'),
+            btnCell
+        );
+        tr.onclick = () => addLine(p, true);
+        picker.body.append(tr);
+    }
+
+    const pages = Math.max(1, Math.ceil(picker.total / picker.pageSize));
+    picker.pageLabel.textContent = `Trang ${picker.page} / ${pages}`;
+    picker.prev.disabled = picker.page <= 1;
+    picker.next.disabled = picker.page >= pages;
+    picker.info.textContent = `${picker.total.toLocaleString('vi-VN')} biến thể có tồn`;
+    markPicked();
+}
+
+async function loadPicker(page = 1) {
+    if (!picker.body || !source?.value) return;
+    const seq = ++picker.seq;
+    picker.page = page;
+    picker.info.textContent = 'Đang tải…';
+
+    const params = new URLSearchParams({
+        maKho: source.value,
+        q: picker.search.value.trim(),
+        page,
+        pageSize: picker.pageSize
+    });
+
+    try {
+        const res = await fetch(CK.api + '?' + params, { credentials: 'same-origin' });
+        const data = await res.json();
+        if (seq !== picker.seq) return; // bỏ kết quả của lần gõ cũ
+        if (!res.ok) throw new Error(data.error || 'Lỗi tải dữ liệu');
+        picker.items = data.items;
+        picker.total = data.total;
+        picker.page = data.page;
+        renderPicker();
+    } catch (err) {
+        if (seq !== picker.seq) return;
+        picker.items = [];
+        picker.total = 0;
+        pickMessage(err.message || 'Không tải được danh sách hàng.');
+        picker.info.textContent = '';
+    }
+}
+
+/* ---------- Khởi tạo ---------- */
+if (body) {
+    syncDestination();
+    for (const r of CK.rows) addLine(r);
+    refresh();
+
+    if (source && !CK.readonly) {
+        let lastSource = source.value;
+        source.addEventListener('change', () => {
+            if (body.rows.length && !confirm(
+                'Đổi kho xuất sẽ xóa ' + body.rows.length + ' dòng hàng đã chọn (hàng thuộc kho cũ). Tiếp tục?'
+            )) {
+                source.value = lastSource;
+                return;
+            }
+            lastSource = source.value;
+            body.replaceChildren();
+            syncDestination();
+            if (picker.search) picker.search.value = '';
+            refresh();
+            loadPicker(1);
+        });
+    }
+
+    if (picker.body) {
+        picker.search.addEventListener('input', () => {
+            clearTimeout(picker.timer);
+            picker.timer = setTimeout(() => loadPicker(1), 300);
+        });
+        picker.search.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault(); // không submit form khi nhấn Enter trong ô tìm
+                clearTimeout(picker.timer);
+                loadPicker(1);
+            }
+        });
+        picker.prev.onclick = () => loadPicker(picker.page - 1);
+        picker.next.onclick = () => loadPicker(picker.page + 1);
+        loadPicker(1);
+    }
+
+    // Enter trong ô số lượng / ghi chú không được submit form (tránh bấm nhầm Hủy phiếu).
+    document.querySelector('#requestForm')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault();
+    });
+
+    document.querySelector('#requestForm')?.addEventListener('submit', e => {
+        if (e.submitter?.value === 'cancel') {
+            if (!confirm('Hủy phiếu nháp này? Phiếu sẽ được giữ lại với trạng thái Đã hủy.')) {
+                e.preventDefault();
+            }
+            return;
+        }
+
+        const srcOpt = source.selectedOptions[0],
+            dstOpt = destination.selectedOptions[0];
+        let message = '';
+
+        if (!destination.value) {
+            message = 'Chọn kho nhập cùng loại với kho xuất.';
+        } else if (source.value === destination.value) {
+            message = 'Kho xuất và kho nhập phải khác nhau.';
+        } else if (srcOpt?.dataset.loai !== dstOpt?.dataset.loai) {
+            message = 'Kho xuất và kho nhập phải cùng loại kho.';
+        } else if (body.rows.length === 0) {
+            message = 'Hãy chọn ít nhất một hàng hóa từ kho xuất.';
+        }
+
+        if (message) {
+            e.preventDefault();
+            alert(message);
+            return;
+        }
+
+        if (e.submitter?.value === 'send' &&
+            !confirm('Gửi phê duyệt? Sau khi gửi, bạn không thể sửa hoặc hủy phiếu.')) {
+            e.preventDefault();
+        }
+    });
+}
+
+// Tìm kiếm yêu cầu chuyển kho (trang danh sách)
+document.querySelector('#search')?.addEventListener('input', e => {
+    const q = e.target.value.toLocaleLowerCase('vi').trim();
+    const history = document.querySelector('#history');
+    if (!history) return;
+
+    let visible = 0;
+    for (const r of history.rows) {
+        r.hidden = !r.textContent.toLocaleLowerCase('vi').includes(q);
+        if (!r.hidden) visible++;
+    }
+
+    const noResults = document.querySelector('#noResults');
+    if (noResults) noResults.hidden = visible > 0 || !q;
+});

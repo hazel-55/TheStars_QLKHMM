@@ -1,11 +1,12 @@
 <?php
-
+/** UC Lập biên bản xử lý hàng lỗi / hoàn trả - Quản lý kho. (Phê duyệt: pages/phe-duyet-bien-ban/) */
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsBienBanHang.php';
+require_once __DIR__ . '/../../class/phanDaiDuong/menuPhanDaiDuong.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
@@ -15,12 +16,12 @@ function bbh($value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-$baseUrl = '/' . basename(dirname(__DIR__, 2));
+$menu = menuPhanDaiDuong('QUAN_LY_KHO');
+$baseUrl = $menu['baseUrl'];
 $sessionId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
 $local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-$demoBgd = $local && ($_GET['bgd'] ?? '') === '1'; // chỉ localhost, giống trang phê duyệt chuyển kho
 if ($sessionId === '' && $local) {
-    $sessionId = $demoBgd ? 'BGD001' : 'ND01';
+    $sessionId = 'ND01'; // tài khoản thử Quản lý kho (chỉ localhost)
 }
 $user = null;
 try {
@@ -30,8 +31,6 @@ try {
     http_response_code(500);
     exit('Không thể xác định tài khoản. Vui lòng thử lại.');
 }
-$bgd = ($user['VaiTro'] ?? '') === 'BGD';
-$mode = $bgd && $demoBgd ? '?bgd=1' : '';
 $labels = [
     'CHO_XU_LY' => 'Chờ xử lý', 'NHAP' => 'Nháp', 'CHO_PHE_DUYET' => 'Chờ phê duyệt',
     'CHO_KIEM_DINH' => 'Chờ kiểm định', 'DA_HUY' => 'Đã hủy',
@@ -39,7 +38,7 @@ $labels = [
 ];
 $types = ['HANG_LOI' => 'Hàng lỗi', 'HOAN_TRA' => 'Hàng hoàn trả'];
 $id = is_string($_GET['id'] ?? null) ? $_GET['id'] : '';
-$tao = !$bgd && ($_GET['tao'] ?? '') === '1' && $id === '';
+$tao = ($_GET['tao'] ?? '') === '1' && $id === '';
 $error = '';
 $flash = $_SESSION['bbh_flash'] ?? '';
 unset($_SESSION['bbh_flash']);
@@ -52,9 +51,9 @@ $loai = 'HANG_LOI';
 try {
     if (!$user) {
         http_response_code(403);
-        throw new DomainException('Vui lòng đăng nhập bằng tài khoản Quản lý kho hoặc Ban Giám đốc.');
+        throw new DomainException('Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
     }
-    $list = BienBanHang::danhSach($conn, $user['MaNguoiDung'], $bgd);
+    $list = BienBanHang::danhSach($conn, $user['MaNguoiDung']);
     if ($id !== '') {
         $record = array_column($list, null, 'MaBienBan')[$id] ?? null;
         if (!$record) {
@@ -64,7 +63,7 @@ try {
         $details = BienBanHang::chiTiet($conn, $id);
         $loai = $record['LoaiBienBan'];
     }
-    $editable = !$bgd && ($tao || ($record && in_array($record['TrangThai'], ['CHO_XU_LY', 'NHAP'], true)));
+    $editable = ($tao || ($record && in_array($record['TrangThai'], ['CHO_XU_LY', 'NHAP'], true)));
     if ($editable && $loai === 'HANG_LOI') {
         $stock = BienBanHang::khoLoi($conn);
         foreach ($details as $row) {
@@ -75,18 +74,6 @@ try {
         }
     } elseif ($editable) {
         $inspectors = BienBanHang::kiemDinhVien($conn);
-    }
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $bgd) {
-        if (!is_string($_POST['csrf'] ?? null) || !hash_equals($_SESSION['bbh_csrf'], $_POST['csrf'])) {
-            http_response_code(403);
-            throw new DomainException('Phiên thao tác không hợp lệ.');
-        }
-        $decision = is_string($_POST['decision'] ?? null) ? $_POST['decision'] : '';
-        BienBanHang::xuLy($conn, $id, $user['MaNguoiDung'], $decision, is_string($_POST['reason'] ?? null) ? $_POST['reason'] : '');
-        $_SESSION['bbh_flash'] = $decision === 'DA_DUYET' ? 'Phê duyệt biên bản thành công.' : 'Từ chối biên bản thành công.';
-        header('Location: index.php' . $mode, true, 303);
-        exit;
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -116,24 +103,19 @@ try {
         : 'Không thể tải hoặc lưu biên bản. Vui lòng thử lại.';
 }
 
-$title = $bgd ? 'Biên bản hàng lỗi chờ phê duyệt' : 'Lập biên bản xử lý hàng lỗi / hoàn trả';
-$roleName = $bgd ? 'Ban Giám đốc' : 'Quản lý kho';
-$menu = [
-    ['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => $baseUrl . '/index.php', 'icon' => '⌂'],
-    ['key' => 'bien-ban-hang', 'label' => 'Biên bản xử lý hàng', 'url' => $baseUrl . '/pages/bien-ban-hang/index.php' . $mode, 'icon' => '▤'],
-];
-renderHeader($title, $user['HoTen'] ?? 'Người dùng', $roleName, $baseUrl);
-renderSidebar($menu, 'bien-ban-hang', $roleName);
+$title = 'Lập biên bản xử lý hàng lỗi / hoàn trả';
+renderHeader($title, $user['HoTen'] ?? 'Quản lý kho', $menu['roleName'], $baseUrl);
+renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomItems']);
 ?>
-<link rel="stylesheet" href="<?= bbh($baseUrl) ?>/assets/css/style.css">
-<link rel="stylesheet" href="<?= bbh($baseUrl) ?>/assets/css/bien-ban-hang.css">
+<link rel="stylesheet" href="<?= bbh($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">
+<link rel="stylesheet" href="<?= bbh($baseUrl) ?>/assets/css/bien-ban-hang.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/bien-ban-hang.css') ?>">
 <main class="app-main">
 <div class="ck-page bbh-page">
     <div class="heading">
         <h1><?= bbh($title) ?></h1>
         <?php if ($tao || $id !== ''): ?>
-            <a class="button" href="index.php<?= bbh($mode) ?>">← Danh sách</a>
-        <?php elseif ($user && !$bgd): ?>
+            <a class="button" href="index.php">← Danh sách</a>
+        <?php elseif ($user): ?>
             <a class="button primary" href="?tao=1">+ Lập biên bản hàng lỗi</a>
         <?php endif; ?>
     </div>
@@ -141,16 +123,17 @@ renderSidebar($menu, 'bien-ban-hang', $roleName);
     <?php if ($flash): ?><p class="notice success" role="status"><?= bbh($flash) ?></p><?php endif; ?>
 
     <?php if ($user && !$tao && $id === '' && !$error): ?>
-        <?php if (!$bgd && $local && empty($_SESSION['MaNguoiDung']) && empty($_SESSION['maNguoiDung'])): ?>
-            <p><a href="?bgd=1">Xem danh sách chờ duyệt với Ban Giám đốc (demo)</a></p>
-        <?php endif; ?>
         <section class="card">
-            <div class="card-title"><h2><?= $bgd ? 'Chờ phê duyệt' : 'Hồ sơ hoàn trả và biên bản đã lập' ?></h2></div>
+            <div class="card-title"><h2>Hồ sơ hoàn trả và biên bản đã lập</h2></div>
             <div class="bbh-filters" data-bbh-filters="bbh-list">
                 <label>Tìm hồ sơ<input type="search" data-bbh-field="search" placeholder="Mã đơn hoặc khách hàng"></label>
                 <label>Loại<select data-bbh-field="loai"><option value="">Tất cả</option><?php foreach ($types as $key => $label): ?><option value="<?= bbh($key) ?>"><?= bbh($label) ?></option><?php endforeach; ?></select></label>
                 <label>Trạng thái<select data-bbh-field="trangthai"><option value="">Tất cả</option><?php foreach ($labels as $key => $label): ?><option value="<?= bbh($key) ?>"><?= bbh($label) ?></option><?php endforeach; ?></select></label>
                 <label>Ngày hoàn trả<input type="date" data-bbh-field="ngay"></label>
+                <div class="bbh-filter-actions">
+                    <button type="button" class="primary" data-bbh-search>Tìm</button>
+                    <button type="button" data-bbh-reset>Xóa lọc</button>
+                </div>
             </div>
             <div class="table-wrap"><table>
                 <thead><tr><th>Mã hồ sơ</th><th>Loại</th><th>Đơn hàng / Khách hàng</th><th>Ngày hoàn trả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
@@ -162,12 +145,12 @@ renderSidebar($menu, 'bien-ban-hang', $roleName);
                         <td><?= bbh($row['MaDonHang'] ?? '—') ?> / <?= bbh($row['KhachHang'] ?? '—') ?></td>
                         <td><?= bbh($row['NgayHoanTra'] ?? '—') ?></td>
                         <td><span class="badge <?= bbh($row['TrangThai']) ?>"><?= bbh($row['TrangThaiKD'] ?? $labels[$row['TrangThai']] ?? $row['TrangThai']) ?></span></td>
-                        <td><a href="?id=<?= rawurlencode($row['MaBienBan']) ?><?= $mode ? '&amp;bgd=1' : '' ?>"><?= $row['TrangThai'] === 'CHO_XU_LY' ? 'Lập biên bản' : 'Chi tiết' ?></a></td>
+                        <td><a href="?id=<?= rawurlencode($row['MaBienBan']) ?>"><?= $row['TrangThai'] === 'CHO_XU_LY' ? 'Lập biên bản' : 'Chi tiết' ?></a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table></div>
-            <p class="empty" data-bbh-empty="bbh-list" <?= $list ? 'hidden' : '' ?>>Không có hồ sơ phù hợp.</p>
+            <p class="empty" data-bbh-empty="bbh-list" <?= $list ? 'hidden' : '' ?>><?= $list ? 'Không có hồ sơ phù hợp.' : 'Chưa có hồ sơ hoàn trả nào chờ xử lý và bạn chưa lập biên bản nào.' ?></p>
         </section>
     <?php endif; ?>
 
@@ -227,9 +210,6 @@ renderSidebar($menu, 'bien-ban-hang', $roleName);
                 <?php if (!$details): ?><p class="empty">Chưa có dòng hàng.</p><?php endif; ?>
             <?php endif; ?>
         </section>
-        <?php if ($bgd && $record && $record['TrangThai'] === 'CHO_PHE_DUYET'): ?>
-            <?php require __DIR__ . '/phe-duyet.php'; ?>
-        <?php endif; ?>
         <?php if ($editable): ?>
                 <section class="card bbh-fields">
                     <?php if ($loai === 'HOAN_TRA'): ?>
@@ -255,5 +235,5 @@ renderSidebar($menu, 'bien-ban-hang', $roleName);
     <?php endif; ?>
 </div>
 </main>
-<script src="<?= bbh($baseUrl) ?>/assets/js/bien-ban-hang.js" defer></script>
+<script src="<?= bbh($baseUrl) ?>/assets/js/bien-ban-hang.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/bien-ban-hang.js') ?>" defer></script>
 <?php renderFooter(); ?>

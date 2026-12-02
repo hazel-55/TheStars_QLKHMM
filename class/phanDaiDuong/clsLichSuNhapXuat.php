@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/ChuyenKhoRepository.php';
+require_once __DIR__ . '/TruyVan.php';
 
 class LichSuNhapXuat
 {
@@ -28,13 +28,13 @@ class LichSuNhapXuat
 
     public static function nhanVien(mysqli $db, string $id)
     {
-        return ChuyenKhoRepository::query($db, "SELECT HoTen FROM nguoidung
+        return TruyVan::query($db, "SELECT HoTen FROM nguoidung
             WHERE MaNguoiDung = ? AND VaiTro = 'NHAN_VIEN_KHO' AND HoatDong = 1", [$id])->fetch();
     }
 
     public static function kho(mysqli $db): array
     {
-        return ChuyenKhoRepository::query($db, 'SELECT MaKho, TenKho FROM kho
+        return TruyVan::query($db, 'SELECT MaKho, TenKho FROM kho
             WHERE MaNguyenLieu IS NOT NULL ORDER BY TenKho, MaKho')->fetchAll();
     }
 
@@ -74,20 +74,20 @@ class LichSuNhapXuat
                  FROM ({$nguon['hang']}) d WHERE d.MaPhieu = p.Ma) AS Kho
                 FROM ({$nguon['phieu']}) p WHERE " . implode(' AND ', $where);
         }
-        return ChuyenKhoRepository::query($db, implode(' UNION ALL ', $selects)
+        return TruyVan::query($db, implode(' UNION ALL ', $selects)
             . ' ORDER BY NgayLap DESC, Ma DESC, Loai', $params)->fetchAll();
     }
 
     public static function phieu(mysqli $db, string $loai, string $id)
     {
         $sql = self::NGUON[$loai]['phieu'];
-        return ChuyenKhoRepository::query($db, "SELECT p.* FROM ($sql) p WHERE p.Ma = ?", [$id])->fetch();
+        return TruyVan::query($db, "SELECT p.* FROM ($sql) p WHERE p.Ma = ?", [$id])->fetch();
     }
 
     public static function hangHoa(mysqli $db, string $loai, string $id): array
     {
         $sql = self::NGUON[$loai]['hang'];
-        return ChuyenKhoRepository::query($db,
+        return TruyVan::query($db,
             "SELECT d.* FROM ($sql) d WHERE d.MaPhieu = ? ORDER BY d.MaHang, d.MaKho", [$id])->fetchAll();
     }
 }

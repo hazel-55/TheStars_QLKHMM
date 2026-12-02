@@ -3,6 +3,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Mở trang mà không có mã phiếu (gõ thẳng URL, F5 tab cũ...) -> quay về danh sách.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && trim((string) ($_GET['id'] ?? $_GET['view'] ?? '')) === '') {
+    header('Location: index.php', true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsChuyenKho.php';
 require_once __DIR__ . '/../../components/layout/header.php';
@@ -33,7 +39,7 @@ renderSidebar(
 );
 ?>
 <link rel="stylesheet"
-      href="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/style.css') ?>">
+      href="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/style.css') ?>?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">
 <main class="app-main">
     <div class="ck-page">
         <div class="heading">
@@ -61,12 +67,14 @@ renderSidebar(
                     <fieldset <?= $readonly ? 'disabled' : '' ?>>
                         <div class="grid"><label>Kho xuất <em>*</em><select name="maKhoXuat" id="source"
                                     required><?php foreach ($warehouses as $w): ?>
-                                        <option value="<?= h($w['maKho']) ?>" <?= $form['maKhoXuat'] === $w['maKho'] ? 'selected' : '' ?>>
-                                            <?= h($w['tenKho']) ?></option><?php endforeach ?>
-                                </select></label><label>Kho nhập <em>*</em><select name="maKhoNhap" id="destination"
-                                    required><?php foreach ($warehouses as $w): ?>
-                                        <option value="<?= h($w['maKho']) ?>" <?= $form['maKhoNhap'] === $w['maKho'] ? 'selected' : '' ?>>
-                                            <?= h($w['tenKho']) ?></option><?php endforeach ?>
+                                        <option value="<?= h($w['maKho']) ?>" data-loai="<?= h(HangTrongKho::chuanHoa($w['loaiKho'])) ?>"
+                                            <?= $form['maKhoXuat'] === $w['maKho'] ? 'selected' : '' ?>>
+                                            <?= h($w['tenKho']) ?> — <?= h($w['loaiKho']) ?></option><?php endforeach ?>
+                                </select></label><label>Kho nhập <em>*</em> <small class="hint">(cùng loại với kho xuất)</small><select name="maKhoNhap" id="destination"
+                                    required><option value="">— Chọn kho nhập —</option><?php foreach ($warehouses as $w): ?>
+                                        <option value="<?= h($w['maKho']) ?>" data-loai="<?= h(HangTrongKho::chuanHoa($w['loaiKho'])) ?>"
+                                            <?= $form['maKhoNhap'] === $w['maKho'] ? 'selected' : '' ?>>
+                                            <?= h($w['tenKho']) ?> — <?= h($w['loaiKho']) ?></option><?php endforeach ?>
                                 </select></label></div>
                         <label>Lý do chuyển kho <em>*</em><textarea name="lyDoChuyen" maxlength="500" rows="2" required
                                 placeholder="Nhập lý do điều chuyển hàng hóa…"><?= h($form['lyDoChuyen']) ?></textarea></label>
@@ -76,16 +84,46 @@ renderSidebar(
                     <div class="card-title">
                         <div>
                             <h2>Chi tiết hàng hóa</h2>
-                            <p>Số lượng khả dụng = tồn kho − số lượng đã giữ chỗ.</p>
-                        </div><?php if (!$readonly): ?><button type="button" id="addRow">+ Thêm hàng</button><?php endif ?>
+                            <p>Chỉ hiển thị hàng đang có tồn tại kho xuất <b id="srcName"></b>. Tồn kho xuất = số lượng tồn hiện tại.</p>
+                        </div>
                     </div>
+                    <?php if (!$readonly): ?>
+                        <div class="picker" id="picker">
+                            <div class="picker-bar">
+                                <input type="search" id="pickSearch" autocomplete="off"
+                                    placeholder="Tìm theo mã biến thể, mã / tên hàng, màu, kích thước…"
+                                    aria-label="Tìm hàng trong kho xuất">
+                                <span id="pickInfo" class="muted"></span>
+                            </div>
+                            <div class="table-wrap picker-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Mã biến thể</th>
+                                            <th>Hàng hóa</th>
+                                            <th>Màu / Kích thước</th>
+                                            <th>ĐVT</th>
+                                            <th class="num">Tồn kho xuất</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="pickBody"></tbody>
+                                </table>
+                            </div>
+                            <div class="pager"><button type="button" id="pickPrev">‹ Trước</button><span
+                                    id="pickPage"></span><button type="button" id="pickNext">Sau ›</button></div>
+                        </div>
+                    <?php endif ?>
+                    <h3 class="sub">Hàng đã chọn <span id="summary" class="badge"></span></h3>
                     <div class="table-wrap">
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Hàng hóa / Biến thể</th>
-                                    <th>Đơn vị</th>
-                                    <th>Khả dụng hiện tại</th>
+                                    <th>Mã biến thể</th>
+                                    <th>Hàng hóa</th>
+                                    <th>Màu / Kích thước</th>
+                                    <th>ĐVT</th>
+                                    <th class="num">Tồn kho xuất</th>
                                     <th>Số lượng chuyển</th>
                                     <th>Ghi chú</th>
                                     <th></th>
@@ -94,7 +132,7 @@ renderSidebar(
                             <tbody id="lines"></tbody>
                         </table>
                     </div>
-                    <div class="form-bottom"><span id="summary"></span><span>Lập yêu cầu chưa làm thay đổi tồn kho.</span>
+                    <div class="form-bottom"><span id="emptyHint"></span><span>Lập yêu cầu chưa làm thay đổi tồn kho.</span>
                     </div>
                 </section>
                 <?php if (!$readonly): ?>
@@ -107,8 +145,8 @@ renderSidebar(
                 <?php endif ?>
             </form>
         <?php endif; ?>
-        <script>const CK = <?= json_encode(['products' => $products, 'stock' => $stock, 'rows' => $inputRows, 'readonly' => (bool) $readonly], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
-        <script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js') ?>"></script>
+        <script>const CK = <?= json_encode(['rows' => $lineRows, 'readonly' => (bool) $readonly, 'api' => 'hang-trong-kho.php'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
+        <script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js') ?>?v=<?= @filemtime(__DIR__ . '/../../assets/js/app.js') ?>"></script>
     </div>
 </main>
 <?php renderFooter(); ?>

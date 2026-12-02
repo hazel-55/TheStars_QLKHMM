@@ -6,6 +6,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsLichSuNhapXuat.php';
+require_once __DIR__ . '/../../class/phanDaiDuong/menuPhanDaiDuong.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
@@ -72,15 +73,13 @@ try {
     $error = 'Không thể tải lịch sử phiếu. Vui lòng thử lại.';
 }
 
-$baseUrl = '/' . basename(dirname(__DIR__, 2));
+// Sidebar dùng renderSidebar() chung; mục menu lấy từ menuconfig.php (bổ sung mục còn thiếu, không trùng).
+$menu = menuPhanDaiDuong('NHAN_VIEN_KHO');
+$baseUrl = $menu['baseUrl'];
 $title = 'Lịch sử phiếu nhập / xuất';
-$role = 'Nhân viên kho';
-$menu = [
-    ['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => $baseUrl . '/index.php', 'icon' => '⌂'],
-    ['key' => 'lich-su-nhap-xuat', 'label' => $title, 'url' => $baseUrl . '/pages/lich-su-nhap-xuat/index.php', 'icon' => '▤'],
-];
+$role = $menu['roleName'];
 renderHeader($title, $user['HoTen'] ?? 'Người dùng', $role . ($demo && $user ? ' (demo)' : ''), $baseUrl);
-renderSidebar($menu, 'lich-su-nhap-xuat', $role);
+renderSidebar($menu['items'], 'lich-su-nhap-xuat', $role, $menu['bottomItems']);
 ?>
 <link rel="stylesheet" href="<?= lsH($baseUrl) ?>/assets/css/style.css">
 <link rel="stylesheet" href="<?= lsH($baseUrl) ?>/assets/css/lich-su-nhap-xuat.css">

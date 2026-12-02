@@ -79,3 +79,9 @@
 .bbh-page [hidden] {
     display: none;
 }
+
+.bbh-page .bbh-filter-actions {
+    display: flex;
+    gap: 8px;
+    align-items: end;
+}
