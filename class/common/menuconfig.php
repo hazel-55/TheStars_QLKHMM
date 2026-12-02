@@ -155,10 +155,10 @@ return [
                 ],
 
                 [
-                    'key' => 'ket-qua-kiem-ke',
+                    'key' => 'theo-doi-ket-qua-kiem-ke',
                     'label' => 'Theo dõi kết quả kiểm kê',
                     // Đường dẫn đề xuất, đối chiếu với trang hiện có trong dự án.
-                    'url' => $baseUrl . '/pages/ket-qua-kiem-ke/index.php',
+                    'url' => $baseUrl . '/pages/theo-doi-ket-qua-kiem-ke/index.php',
                     'icon' => '▤',
                 ],
 
@@ -328,10 +328,10 @@ return [
                 ],
 
                 [
-                    'key' => 'kiem-ke',
+                    'key' => 'lap-phieu-kiem-ke',
                     'label' => 'Lập phiếu kiểm kê',
                     // Đường dẫn đề xuất, đối chiếu với trang hiện có trong dự án.
-                    'url' => $baseUrl . '/pages/kiem-ke/index.php',
+                    'url' => $baseUrl . '/pages/lap-phieu-kiem-ke/index.php',
                     'icon' => '▤',
                 ],
 
