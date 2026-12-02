@@ -542,16 +542,13 @@ class DieuPhoiKho
                         k.TenKho,
                         k.MaNhanVienKho
                      FROM tonkho tk
-                     INNER JOIN Kho k
+                     JOIN Kho k
                         ON tk.maKho = k.MaKho
-                     INNER JOIN NguoiDung nd
+                     JOIN NguoiDung nd
                         ON k.MaNhanVienKho = nd.MaNguoiDung
                      WHERE tk.maBienThe = ?
                        AND tk.soLuongTon > tk.soLuongGiuCho
                        AND k.TrangThai = 'Hoạt động'
-                       AND k.MaKho IN (
-                            'K006', 'K007', 'K008', 'K009', 'K010'
-                       )
                        AND nd.VaiTro = 'NHAN_VIEN_KHO'
                        AND nd.HoatDong = 1
                      ORDER BY tk.maKho
@@ -559,6 +556,7 @@ class DieuPhoiKho
                         's',
                         [$maBienThe]
                     );
+
 
                     if (empty($danhSachKhoCoHang)) {
                         throw new RuntimeException(

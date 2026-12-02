@@ -36,6 +36,7 @@ class DangNhap
                 WHERE tenDangNhap = ?
                 LIMIT 1";
 
+
         $stmt = $this->conn->prepare($sql);
 
         $stmt->bind_param("s", $tenDangNhap);

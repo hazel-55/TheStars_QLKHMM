@@ -128,6 +128,12 @@
   color: #315c91;
 }
 
+.dpk-button:disabled {
+  background: #f5f7fb;
+  color: #a1aab8;
+  cursor: not-allowed;
+}
+
 .dpk-primary {
   background: #315f99;
   border-color: #315f99;
@@ -367,6 +373,7 @@
     flex-direction: column;
   }
 }
+
 .dpk-form-actions form {
   margin: 0;
 }
@@ -384,6 +391,7 @@
 .dpk-form-actions button {
   min-height: 38px;
 }
+
 /* Màu trạng thái lệnh điều phối */
 
 .dpk-status {
