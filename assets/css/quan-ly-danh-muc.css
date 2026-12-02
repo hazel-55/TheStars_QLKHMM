@@ -1,0 +1,320 @@
+/* Nội dung trang quản lý danh mục */
+
+.dm-page {
+    color: #1e293b;
+    width: 100%;
+}
+
+.dm-page h1 {
+    font-size: 25px;
+    margin: 0 0 10px;
+}
+
+.dm-muted {
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 24px;
+}
+
+/* Khung nội dung */
+
+.dm-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.dm-card h2 {
+    font-size: 20px;
+    margin: 0 0 20px;
+}
+
+/* Tab danh mục */
+
+.dm-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.dm-tabs a {
+    display: inline-block;
+    padding: 12px 20px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.dm-tabs a:hover {
+    background: #f1f5f9;
+}
+
+.dm-tabs a.active {
+    color: #ffffff;
+    background: #2563eb;
+    border-color: #2563eb;
+}
+
+/* Thanh công cụ */
+
+.dm-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.dm-toolbar h2 {
+    margin: 0;
+}
+
+/* Tìm kiếm */
+
+.dm-filters {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.dm-filters input {
+    width: 350px;
+    max-width: 100%;
+    padding: 11px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.dm-filters input:focus {
+    border-color: #2563eb;
+    outline: none;
+}
+
+/* Bảng dữ liệu */
+
+.dm-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.dm-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.dm-table th {
+    text-align: left;
+    padding: 14px 12px;
+    background: #f1f5f9;
+    color: #475569;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.dm-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: middle;
+    color: #334155;
+}
+
+.dm-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.dm-badge {
+    display: inline-block;
+    padding: 6px 10px;
+    background: #f1f5f9;
+    color: #475569;
+    border-radius: 20px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* Nút thao tác */
+
+.dm-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 15px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 14px;
+    text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+
+.dm-button:hover {
+    background: #f1f5f9;
+}
+
+.dm-primary {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+}
+
+.dm-primary:hover {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+.dm-edit {
+    color: #2563eb;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.dm-edit:hover {
+    background: #dbeafe;
+}
+
+.dm-danger {
+    color: #dc2626;
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.dm-danger:hover {
+    background: #fee2e2;
+}
+
+.dm-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.dm-actions {
+    white-space: nowrap;
+}
+
+.form-xoa {
+    display: inline-block;
+    margin-left: 5px;
+}
+
+/* Biểu mẫu */
+
+.dm-form {
+    max-width: 750px;
+    margin-top: 20px;
+}
+
+.dm-field {
+    margin-bottom: 20px;
+}
+
+.dm-field label {
+    display: block;
+    color: #334155;
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.dm-field input,
+.dm-field select,
+.dm-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 14px;
+    color: #334155;
+    background: #ffffff;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+.dm-field input:focus,
+.dm-field select:focus,
+.dm-field textarea:focus {
+    border-color: #2563eb;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.dm-field input[readonly] {
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+.dm-field textarea {
+    resize: vertical;
+}
+
+.dm-form-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+/* Thông báo lỗi */
+
+.dm-error {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+/* Thông báo thành công */
+
+.dm-success {
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+/* Giao diện màn hình nhỏ */
+
+@media (max-width: 768px) {
+
+    .dm-card {
+        padding: 15px;
+    }
+
+    .dm-page h1 {
+        font-size: 21px;
+    }
+
+    .dm-toolbar {
+        align-items: flex-start;
+    }
+
+    .dm-table {
+        min-width: 600px;
+    }
+
+    .dm-filters input {
+        width: 100%;
+    }
+
+}

@@ -18,13 +18,15 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 // Chỉ điều chỉnh đường dẫn tại trang chuyển kho; không thay đổi menu chung.
 $menuConfig['baseUrl'] = '/' . basename(dirname(__DIR__, 2));
 $roleConfig = $menuConfig['roles']['QUAN_LY_KHO'];
-// Thêm menu cục bộ, KHÔNG sửa menuconfig.php của main.
-$roleConfig['items'][] = [
-    'key' => 'chuyen-kho',
-    'label' => 'Lập yêu cầu chuyển kho',
-    'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/chuyen-kho/index.php',
-    'icon' => '⇄'
-];
+// Thêm menu cục bộ nếu menuconfig.php chưa có mục này (không sửa menu chung, không bị trùng).
+if (!in_array('chuyen-kho', array_column($roleConfig['items'], 'key'), true)) {
+    $roleConfig['items'][] = [
+        'key' => 'chuyen-kho',
+        'label' => 'Lập yêu cầu chuyển kho',
+        'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/chuyen-kho/index.php',
+        'icon' => '⇄'
+    ];
+}
 renderHeader(
     'Lập yêu cầu chuyển kho',
     $user['hoTen'] ?? 'Quản lý kho',

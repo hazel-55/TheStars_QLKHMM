@@ -1,0 +1,103 @@
+
+<?php
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+require_once __DIR__ . '/../../class/common/connect.php';
+require_once __DIR__ . '/../../class/leHoangYen/dieuPhoiKho/clsDieuPhoiKho.php';
+
+$dieuPhoi = new DieuPhoiKho($conn);
+
+function thongBaoDieuPhoi($noiDung, $loai = 'error', $maLenh = '')
+{
+    $_SESSION['thongbao_dieuphoi'] = $noiDung;
+    $_SESSION['loai_thongbao_dieuphoi'] = $loai;
+
+    if ($loai === 'success' && $maLenh !== '') {
+        header('Location: chi_tiet_lenh.php?maLenh=' . urlencode($maLenh));
+    } else {
+        header('Location: index.php');
+    }
+
+    exit;
+}
+
+if (
+    $_SERVER['REQUEST_METHOD'] !== 'POST'
+    || !isset($_POST['xacNhan'])
+) {
+    header('Location: index.php');
+    exit;
+}
+
+$maYeuCau = trim($_POST['maYeuCau'] ?? $_POST['maPhieu'] ?? '');
+$loaiNghiepVu = trim($_POST['loaiNghiepVu'] ?? '');
+$maKho = trim($_POST['maKho'] ?? '');
+$ghiChu = trim($_POST['ghiChu'] ?? '');
+
+if ($maYeuCau === '' || $loaiNghiepVu === '') {
+    thongBaoDieuPhoi('Vui lòng kiểm tra thông tin phiếu yêu cầu.');
+}
+
+$danhSachLoai = [
+    'Xuất thành phẩm',
+    'Xuất nguyên liệu',
+    'Nhập thành phẩm'
+];
+
+if (!in_array($loaiNghiepVu, $danhSachLoai, true)) {
+    thongBaoDieuPhoi('Loại nghiệp vụ không hợp lệ.');
+}
+
+/*
+ * Xuất thành phẩm:
+ * Không cần chọn kho vì class tự tìm kho qua bảng tonkho.
+ *
+ * Các nghiệp vụ còn lại:
+ * Vẫn cần chọn kho.
+ */
+if ($loaiNghiepVu !== 'Xuất thành phẩm' && $maKho === '') {
+    thongBaoDieuPhoi('Vui lòng chọn kho.');
+}
+
+$duLieu = [
+    'maYeuCau' => $maYeuCau,
+    'loaiNghiepVu' => $loaiNghiepVu,
+    'maKho' => $maKho,
+    'ghiChu' => $ghiChu
+];
+
+try {
+
+    $ketQua = $dieuPhoi->lapLenhDieuPhoi($duLieu);
+
+    if (
+        is_array($ketQua)
+        && !empty($ketQua['thanhCong'])
+        && !empty($ketQua['maLenh'])
+    ) {
+        $soLenh = (int)($ketQua['soLenh'] ?? 1);
+
+        $thongBao = $ketQua['thongBao']
+            ?? 'Lập lệnh điều phối thành công.';
+
+        thongBaoDieuPhoi(
+            $thongBao,
+            'success',
+            $ketQua['maLenh']
+        );
+    }
+
+    thongBaoDieuPhoi(
+        $ketQua['thongBao'] ?? 'Không thể lập lệnh điều phối.'
+    );
+} catch (Throwable $e) {
+
+    error_log('Lỗi lập lệnh điều phối: ' . $e->getMessage());
+
+    thongBaoDieuPhoi(
+        'Lỗi khi lưu lệnh điều phối: ' . $e->getMessage()
+    );
+}

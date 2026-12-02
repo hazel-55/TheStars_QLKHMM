@@ -97,8 +97,20 @@ $form = ['maKhoXuat' => '', 'maKhoNhap' => '', 'lyDoChuyen' => ''];
 $inputRows = [];
 $lineRows = [];
 try {
-    // Người lập phiếu demo chỉ thuộc UC chuyển kho; không đọc/sửa bảng NguoiDung của module Kiểm định.
-    $user = $demoUser;
+    // Lấy người dùng từ trang đăng nhập chung; chưa đăng nhập mà chạy localhost thì dùng tài khoản thử ND01.
+    $sessionId = (string) ($_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '');
+    if ($sessionId !== '') {
+        $nd = ChuyenKhoRepository::query($db, "SELECT MaNguoiDung, HoTen FROM nguoidung
+            WHERE MaNguoiDung = ? AND VaiTro = 'QUAN_LY_KHO' AND HoatDong = 1", [$sessionId])->fetch();
+        if (!$nd) {
+            throw new RuntimeException('Chức năng này dành cho Quản lý kho. Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
+        }
+        $user = ['maNguoiDung' => $nd['MaNguoiDung'], 'hoTen' => $nd['HoTen'], 'vaiTro' => 'QUAN_LY_KHO'];
+    } elseif (in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
+        $user = $demoUser;
+    } else {
+        throw new RuntimeException('Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = (string) ($_POST['action'] ?? '');
         $id = (string) ($_POST['id'] ?? '');

@@ -1,12 +1,11 @@
 <?php
-/** UC Lập biên bản xử lý hàng lỗi / hoàn trả - Quản lý kho. (Phê duyệt: pages/phe-duyet-bien-ban/) */
+/** UC Lập biên bản xử lý hàng lỗi / hoàn trả - Quản lý kho. (Phê duyệt: pages/phe-duyet-bien-ban-xu-ly/) */
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsBienBanHang.php';
-require_once __DIR__ . '/../../class/phanDaiDuong/menuPhanDaiDuong.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
@@ -16,8 +15,20 @@ function bbh($value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-$menu = menuPhanDaiDuong('QUAN_LY_KHO');
-$baseUrl = $menu['baseUrl'];
+$menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
+// Chỉ điều chỉnh đường dẫn tại trang này; không thay đổi menu chung.
+$menuConfig['baseUrl'] = '/' . basename(dirname(__DIR__, 2));
+$roleConfig = $menuConfig['roles']['QUAN_LY_KHO'];
+// Thêm menu cục bộ nếu menuconfig.php chưa có mục này (không sửa menu chung, không bị trùng).
+if (!in_array('bien-ban-xu-ly', array_column($roleConfig['items'], 'key'), true)) {
+    $roleConfig['items'][] = [
+        'key' => 'bien-ban-xu-ly',
+        'label' => 'Lập biên bản xử lý hàng lỗi/hoàn trả',
+        'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/bien-ban-xu-ly/index.php',
+        'icon' => '▤'
+    ];
+}
+$baseUrl = $menuConfig['baseUrl'];
 $sessionId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
 $local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
 if ($sessionId === '' && $local) {
@@ -46,7 +57,9 @@ $_SESSION['bbh_csrf'] ??= bin2hex(random_bytes(32));
 $list = $stock = $details = $saved = $inspectors = [];
 $record = null;
 $editable = false;
-$loai = 'HANG_LOI';
+// Lập mới: ?tao=1 (hàng lỗi) hoặc ?tao=1&loai=HOAN_TRA (hoàn trả).
+$loai = $tao && ($_GET['loai'] ?? '') === 'HOAN_TRA' ? 'HOAN_TRA' : 'HANG_LOI';
+$thanhPham = [];
 
 try {
     if (!$user) {
@@ -68,12 +81,13 @@ try {
         $stock = BienBanHang::khoLoi($conn);
         foreach ($details as $row) {
             $saved[$row['MaKho'] . ':' . $row['MaBienThe']] = [
-                'chon' => '1', 'sl' => $row['SoLuong'], 'phuongAn' => $row['PhuongAn'],
+                'chon' => '1', 'sl' => TruyVan::soLuongNhap($row['SoLuong']), 'phuongAn' => $row['PhuongAn'],
                 'lyDo' => $row['LyDoXuLy'], 'ghiChu' => $row['GhiChu'],
             ];
         }
     } elseif ($editable) {
         $inspectors = BienBanHang::kiemDinhVien($conn);
+        $thanhPham = BienBanHang::bienTheThanhPham($conn);
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -104,8 +118,8 @@ try {
 }
 
 $title = 'Lập biên bản xử lý hàng lỗi / hoàn trả';
-renderHeader($title, $user['HoTen'] ?? 'Quản lý kho', $menu['roleName'], $baseUrl);
-renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomItems']);
+renderHeader($title, $user['HoTen'] ?? 'Quản lý kho', $roleConfig['roleName'], $baseUrl);
+renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $menuConfig['bottomItems'] ?? []);
 ?>
 <link rel="stylesheet" href="<?= bbh($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">
 <link rel="stylesheet" href="<?= bbh($baseUrl) ?>/assets/css/bien-ban-hang.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/bien-ban-hang.css') ?>">
@@ -116,7 +130,10 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
         <?php if ($tao || $id !== ''): ?>
             <a class="button" href="index.php">← Danh sách</a>
         <?php elseif ($user): ?>
-            <a class="button primary" href="?tao=1">+ Lập biên bản hàng lỗi</a>
+            <div class="bbh-create">
+                <a class="button primary" href="?tao=1">+ Lập biên bản hàng lỗi</a>
+                <a class="button primary" href="?tao=1&amp;loai=HOAN_TRA">+ Lập biên bản hoàn trả</a>
+            </div>
         <?php endif; ?>
     </div>
     <?php if ($error): ?><p class="notice error" role="alert"><?= bbh($error) ?></p><?php endif; ?>
@@ -124,9 +141,9 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
 
     <?php if ($user && !$tao && $id === '' && !$error): ?>
         <section class="card">
-            <div class="card-title"><h2>Hồ sơ hoàn trả và biên bản đã lập</h2></div>
+            <div class="card-title"><h2>Danh sách biên bản xử lý hàng lỗi / hoàn trả</h2></div>
             <div class="bbh-filters" data-bbh-filters="bbh-list">
-                <label>Tìm hồ sơ<input type="search" data-bbh-field="search" placeholder="Mã đơn hoặc khách hàng"></label>
+                <label>Tìm biên bản<input type="search" data-bbh-field="search" placeholder="Mã biên bản, mã đơn, khách hàng"></label>
                 <label>Loại<select data-bbh-field="loai"><option value="">Tất cả</option><?php foreach ($types as $key => $label): ?><option value="<?= bbh($key) ?>"><?= bbh($label) ?></option><?php endforeach; ?></select></label>
                 <label>Trạng thái<select data-bbh-field="trangthai"><option value="">Tất cả</option><?php foreach ($labels as $key => $label): ?><option value="<?= bbh($key) ?>"><?= bbh($label) ?></option><?php endforeach; ?></select></label>
                 <label>Ngày hoàn trả<input type="date" data-bbh-field="ngay"></label>
@@ -136,7 +153,7 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
                 </div>
             </div>
             <div class="table-wrap"><table>
-                <thead><tr><th>Mã hồ sơ</th><th>Loại</th><th>Đơn hàng / Khách hàng</th><th>Ngày hoàn trả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th>Mã biên bản</th><th>Loại</th><th>Đơn hàng / Khách hàng</th><th>Ngày hoàn trả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody id="bbh-list">
                 <?php foreach ($list as $row): ?>
                     <tr data-loai="<?= bbh($row['LoaiBienBan']) ?>" data-trangthai="<?= bbh($row['TrangThai']) ?>" data-ngay="<?= bbh($row['NgayHoanTra']) ?>">
@@ -150,7 +167,7 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
                 <?php endforeach; ?>
                 </tbody>
             </table></div>
-            <p class="empty" data-bbh-empty="bbh-list" <?= $list ? 'hidden' : '' ?>><?= $list ? 'Không có hồ sơ phù hợp.' : 'Chưa có hồ sơ hoàn trả nào chờ xử lý và bạn chưa lập biên bản nào.' ?></p>
+            <p class="empty" data-bbh-empty="bbh-list" <?= $list ? 'hidden' : '' ?>><?= $list ? 'Không có biên bản phù hợp.' : 'Chưa có biên bản nào. Bấm “+ Lập biên bản hàng lỗi” hoặc “+ Lập biên bản hoàn trả” để bắt đầu.' ?></p>
         </section>
     <?php endif; ?>
 
@@ -162,7 +179,7 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
                     <span class="badge <?= bbh($record['TrangThai']) ?>"><?= bbh($record['TrangThaiKD'] ?? $labels[$record['TrangThai']] ?? $record['TrangThai']) ?></span>
                 </div>
                 <div class="bbh-meta">
-                    <?php if ($loai === 'HOAN_TRA'): ?>
+                    <?php if ($loai === 'HOAN_TRA' && !$editable): ?>
                         <p><b>Đơn hàng</b> <?= bbh($record['MaDonHang'] ?? '—') ?></p>
                         <p><b>Khách hàng</b> <?= bbh($record['KhachHang'] ?? '—') ?></p>
                         <p><b>Ngày hoàn trả</b> <?= bbh($record['NgayHoanTra'] ?? '—') ?></p>
@@ -185,9 +202,11 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
                 <input type="hidden" name="csrf" value="<?= bbh($_SESSION['bbh_csrf']) ?>">
         <?php endif; ?>
         <section class="card">
-            <div class="card-title"><h2><?= $editable && $loai === 'HANG_LOI' ? 'Hàng hóa trong kho lỗi' : 'Chi tiết hàng hóa' ?></h2></div>
+            <div class="card-title"><h2><?= $editable ? ($loai === 'HANG_LOI' ? 'Hàng hóa trong kho lỗi' : ($record ? 'Hồ sơ hoàn trả' : 'Lập biên bản hàng hoàn trả')) : 'Chi tiết hàng hóa' ?></h2></div>
             <?php if ($editable && $loai === 'HANG_LOI'): ?>
                 <?php require __DIR__ . '/kho-loi.php'; ?>
+            <?php elseif ($editable): ?>
+                <?php require __DIR__ . '/hoan-tra.php'; ?>
             <?php else: ?>
                 <div class="table-wrap"><table>
                     <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><?php if ($loai === 'HANG_LOI'): ?><th>Kho / Biến thể</th><th>Phương án</th><th>Lý do</th><th>Ghi chú</th><?php endif; ?></tr></thead>
@@ -196,7 +215,7 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
                         <tr>
                             <td><?= bbh($row['MaHang']) ?></td>
                             <td><?= bbh($row['TenHang']) ?></td>
-                            <td><?= bbh($row['SoLuong']) ?> <?= bbh($row['DonViTinh']) ?></td>
+                            <td><?= bbh(TruyVan::soLuong($row['SoLuong'])) ?> <?= bbh($row['DonViTinh']) ?></td>
                             <?php if ($loai === 'HANG_LOI'): ?>
                                 <td><?= bbh($row['MaKho']) ?> / <?= bbh($row['MaBienThe']) ?></td>
                                 <td><?= bbh(BienBanHang::PHUONG_AN[$row['PhuongAn']] ?? $row['PhuongAn']) ?></td>
@@ -213,7 +232,7 @@ renderSidebar($menu['items'], 'bien-ban-hang', $menu['roleName'], $menu['bottomI
         <?php if ($editable): ?>
                 <section class="card bbh-fields">
                     <?php if ($loai === 'HOAN_TRA'): ?>
-                        <label class="bbh-check"><input type="checkbox" name="xacNhan" value="1" <?= ($_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['xacNhan'] ?? '') === '1' : (bool) $record['XacNhanLyDo']) ? 'checked' : '' ?>> Tôi đã xác nhận lý do hoàn trả</label>
+                        <label class="bbh-check"><input type="checkbox" name="xacNhan" value="1" <?= ($_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['xacNhan'] ?? '') === '1' : (bool) ($record['XacNhanLyDo'] ?? false)) ? 'checked' : '' ?>> Tôi đã xác nhận lý do hoàn trả</label>
                         <label>Nhân viên kiểm định
                             <select name="kiemDinhVien">
                                 <option value="">Chọn nhân viên</option>

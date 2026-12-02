@@ -40,5 +40,29 @@ if (!class_exists('TruyVan')) {
             $stmt->close();
             return new TruyVanKetQua($result);
         }
+
+        /**
+         * Hiển thị số lượng kiểu Việt Nam. DB lưu decimal(…,3) nên "5.000" là 5 chứ không phải 5000.
+         * 5.000 -> "5", 1250.000 -> "1.250", 2.500 -> "2,5"
+         */
+        public static function soLuong($value): string
+        {
+            if ($value === null || $value === '') {
+                return '—';
+            }
+            $n = (float) $value;
+            $decimals = strlen(rtrim(substr(strrchr(number_format($n, 3, '.', ''), '.'), 1), '0'));
+            return number_format($n, $decimals, ',', '.');
+        }
+
+        /** Giá trị cho ô nhập số: 10.000 -> "10", 2.500 -> "2.5" (dấu chấm thập phân cho input). */
+        public static function soLuongNhap($value): string
+        {
+            if ($value === null || $value === '') {
+                return '';
+            }
+            $s = number_format((float) $value, 3, '.', '');
+            return rtrim(rtrim($s, '0'), '.');
+        }
     }
 }

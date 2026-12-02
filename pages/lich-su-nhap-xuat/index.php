@@ -6,7 +6,6 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsLichSuNhapXuat.php';
-require_once __DIR__ . '/../../class/phanDaiDuong/menuPhanDaiDuong.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
@@ -73,16 +72,30 @@ try {
     $error = 'Không thể tải lịch sử phiếu. Vui lòng thử lại.';
 }
 
-// Sidebar dùng renderSidebar() chung; mục menu lấy từ menuconfig.php (bổ sung mục còn thiếu, không trùng).
-$menu = menuPhanDaiDuong('NHAN_VIEN_KHO');
-$baseUrl = $menu['baseUrl'];
+$menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
+// Chỉ điều chỉnh đường dẫn tại trang này; không thay đổi menu chung.
+$menuConfig['baseUrl'] = '/' . basename(dirname(__DIR__, 2));
+$roleConfig = $menuConfig['roles']['NHAN_VIEN_KHO'] ?? [
+    'roleName' => 'Nhân viên kho',
+    'items' => [['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/trang-chu/index.php', 'icon' => '⌂']],
+];
+// Thêm menu cục bộ nếu menuconfig.php chưa có mục này (không sửa menu chung, không bị trùng).
+if (!in_array('lich-su-nhap-xuat', array_column($roleConfig['items'], 'key'), true)) {
+    $roleConfig['items'][] = [
+        'key' => 'lich-su-nhap-xuat',
+        'label' => 'Lịch sử phiếu nhập / xuất',
+        'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/lich-su-nhap-xuat/index.php',
+        'icon' => '▤'
+    ];
+}
+$baseUrl = $menuConfig['baseUrl'];
 $title = 'Lịch sử phiếu nhập / xuất';
-$role = $menu['roleName'];
+$role = $roleConfig['roleName'];
 renderHeader($title, $user['HoTen'] ?? 'Người dùng', $role . ($demo && $user ? ' (demo)' : ''), $baseUrl);
-renderSidebar($menu['items'], 'lich-su-nhap-xuat', $role, $menu['bottomItems']);
+renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bottomItems'] ?? []);
 ?>
-<link rel="stylesheet" href="<?= lsH($baseUrl) ?>/assets/css/style.css">
-<link rel="stylesheet" href="<?= lsH($baseUrl) ?>/assets/css/lich-su-nhap-xuat.css">
+<link rel="stylesheet" href="<?= lsH($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">
+<link rel="stylesheet" href="<?= lsH($baseUrl) ?>/assets/css/lich-su-nhap-xuat.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/lich-su-nhap-xuat.css') ?>">
 <main class="app-main">
 <div class="ck-page ls-page">
     <div class="heading">
@@ -103,7 +116,7 @@ renderSidebar($menu['items'], 'lich-su-nhap-xuat', $role, $menu['bottomItems']);
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label>Mã phiếu<input type="search" name="ma" maxlength="20" value="<?= lsH($loc['ma']) ?>"></label>
+                <label>Mã phiếu<input type="search" name="ma" maxlength="20" placeholder="VD: YCXNL003" value="<?= lsH($loc['ma']) ?>"></label>
                 <label>Từ ngày lập<input type="date" name="tu" value="<?= lsH($loc['tu']) ?>"></label>
                 <label>Đến ngày lập<input type="date" name="den" value="<?= lsH($loc['den']) ?>"></label>
                 <label>Kho nguyên liệu
@@ -172,7 +185,7 @@ renderSidebar($menu['items'], 'lich-su-nhap-xuat', $role, $menu['bottomItems']);
                         <tr>
                             <td><?= lsH($row['MaHang'] ?? '—') ?></td>
                             <td><?= lsH($row['TenHang'] ?? '—') ?></td>
-                            <td><?= lsH($row['SoLuong']) ?></td>
+                            <td><?= lsH(TruyVan::soLuong($row['SoLuong'])) ?></td>
                             <td><?= lsH($row['DonViTinh'] ?? '—') ?></td>
                             <td><?= lsH($row['TenKho'] ?? 'Chưa ghi nhận') ?></td>
                         </tr>

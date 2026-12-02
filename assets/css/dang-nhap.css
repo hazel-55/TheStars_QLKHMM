@@ -1,0 +1,223 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.main-header {
+    background: #1e3a5f;
+    color: white;
+    padding: 22px 30px;
+}
+
+.main-header h1 {
+    margin: 0;
+    font-size: 23px;
+}
+
+/* Giao diện đăng nhập */
+
+.login-container {
+    width: 420px;
+    max-width: 90%;
+    margin: 70px auto;
+    padding: 35px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 4px 15px #00000015;
+}
+
+.login-container h2 {
+    text-align: center;
+    color: #1e3a5f;
+    margin-top: 0;
+    margin-bottom: 30px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 15px;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: #2563eb;
+}
+
+.show-password {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+.btn-login {
+    width: 100%;
+    padding: 13px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.btn-login:hover {
+    background: #1d4ed8;
+}
+
+.error {
+    background: #fee2e2;
+    color: #b91c1c;
+    padding: 12px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+.success-message {
+    background: #dcfce7;
+    color: #15803d;
+    padding: 12px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+.footer-login {
+    text-align: center;
+    color: #64748b;
+    margin-top: 25px;
+    font-size: 13px;
+}
+
+/* Giao diện trang chủ */
+
+.dashboard {
+    display: flex;
+    min-height: calc(100vh - 70px);
+}
+
+.sidebar {
+    width: 270px;
+    flex-shrink: 0;
+    background: #1e293b;
+    color: white;
+    padding: 22px 15px;
+}
+
+.sidebar h3 {
+    font-size: 18px;
+    margin: 0 0 20px;
+    padding: 0 10px;
+}
+
+.sidebar a {
+    display: block;
+    padding: 13px 12px;
+    color: white;
+    text-decoration: none;
+    border-radius: 5px;
+    margin-bottom: 5px;
+}
+
+.sidebar a:hover {
+    background: #334155;
+}
+
+.disabled-link {
+    display: block;
+    padding: 13px 12px;
+    color: #94a3b8;
+    margin-bottom: 5px;
+}
+
+.content {
+    flex: 1;
+    min-width: 0;
+    padding: 30px;
+}
+
+.welcome {
+    background: white;
+    padding: 25px;
+    border-radius: 8px;
+    margin-bottom: 25px;
+}
+
+.welcome h2 {
+    margin-top: 0;
+    color: #1e3a5f;
+}
+
+.success {
+    color: #15803d;
+}
+
+.function-list {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(210px, 1fr));
+    gap: 20px;
+}
+
+.function-card {
+    display: block;
+    background: white;
+    padding: 22px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px #0000000a;
+    text-decoration: none;
+    color: #1e293b;
+    border: 1px solid #e2e8f0;
+}
+
+a.function-card:hover {
+    border-color: #2563eb;
+    color: #2563eb;
+}
+
+.function-card h4 {
+    margin: 0 0 12px;
+}
+
+.function-card p {
+    margin: 0;
+    font-size: 14px;
+    color: #64748b;
+}
+
+@media (max-width: 700px) {
+
+    .dashboard {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+    }
+
+    .content {
+        padding: 15px;
+    }
+
+}

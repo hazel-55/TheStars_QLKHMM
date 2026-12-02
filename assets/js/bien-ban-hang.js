@@ -4,7 +4,13 @@ document.querySelectorAll('[data-bbh-filters]').forEach((filters) => {
     const fields = Array.from(filters.querySelectorAll('[data-bbh-field]'));
     const empty = document.querySelector('[data-bbh-empty="' + tableId + '"]');
 
-    filters.addEventListener('input', () => {
+    // Lọc trên các dòng đang hiển thị trong bảng (lọc ngay khi gõ, hoặc bấm Tìm / Enter).
+    const apply = () => {
+        if (!rows.length) {
+            // Bảng không có dữ liệu: giữ nguyên thông báo "chưa có hồ sơ" do server in ra.
+            if (empty) empty.hidden = false;
+            return;
+        }
         let visible = 0;
         for (const row of rows) {
             row.hidden = !fields.every((field) => {
@@ -18,7 +24,23 @@ document.querySelectorAll('[data-bbh-filters]').forEach((filters) => {
                 visible++;
             }
         }
-        empty.hidden = visible > 0;
+        if (empty) {
+            empty.textContent = 'Không có biên bản phù hợp.';
+            empty.hidden = visible > 0;
+        }
+    };
+
+    filters.addEventListener('input', apply);
+    filters.querySelector('[data-bbh-search]')?.addEventListener('click', apply);
+    filters.querySelector('[data-bbh-reset]')?.addEventListener('click', () => {
+        fields.forEach((field) => { field.value = ''; });
+        apply();
+    });
+    filters.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.target.matches('input')) {
+            event.preventDefault();
+            apply();
+        }
     });
 });
 
@@ -40,3 +62,35 @@ document.querySelectorAll('#bbh-stock tr').forEach((row) => {
     checkbox.addEventListener('change', update);
     update();
 });
+
+// Biên bản hoàn trả: thêm / xóa dòng hàng, hiện tên hàng khi chọn mã.
+(() => {
+    const rows = document.getElementById('bbh-ht-rows');
+    const template = document.getElementById('bbh-ht-template');
+    if (!rows || !template) {
+        return;
+    }
+    const names = window.BBH_TEN_HANG || {};
+    let next = Number(rows.dataset.next || rows.rows.length);
+
+    rows.addEventListener('input', (event) => {
+        if (event.target.matches('input[list]')) {
+            const label = event.target.parentElement.querySelector('.bbh-ht-name');
+            if (label) {
+                label.textContent = names[event.target.value.trim()] || '';
+            }
+        }
+    });
+    rows.addEventListener('click', (event) => {
+        if (event.target.matches('[data-bbh-ht-remove]')) {
+            event.target.closest('tr').remove();
+            if (!rows.rows.length) {
+                document.getElementById('bbh-ht-add').click();
+            }
+        }
+    });
+    document.getElementById('bbh-ht-add').addEventListener('click', () => {
+        rows.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__i__', String(next++)));
+        rows.lastElementChild.querySelector('input').focus();
+    });
+})();

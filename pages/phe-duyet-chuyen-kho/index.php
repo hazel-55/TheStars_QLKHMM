@@ -18,7 +18,7 @@ $userId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
 if (strpos((string) $userId, 'BGD') !== 0) {
     $userId = ''; // Phiên không phải Ban Giám đốc: bỏ qua để dùng chế độ thử (BGD001).
 }
-$demo = $userId === ''
+$demo = $userId === '' && empty($_SESSION['daDangNhap'])
     && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
 
 $labels = [
@@ -84,33 +84,30 @@ try {
         : 'Không thể xử lý dữ liệu phê duyệt. Vui lòng thử lại.';
 }
 
-$menu = require __DIR__ . '/../../class/common/menuconfig.php';
-$baseUrl = '/' . basename(dirname(__DIR__, 2));
-$title = 'Phê duyệt phiếu yêu cầu chuyển kho';
-$roleName = $menu['roles']['BGD']['roleName'] ?? 'Ban Giám đốc';
-$menuItems = $menu['roles']['BGD']['items'] ?? [];
-$configBaseUrl = rtrim($menu['baseUrl'] ?? '', '/');
-
-if (!$menuItems) {
-    // Hỗ trợ bản menu chung chưa có cấu hình Ban Giám đốc.
-    $menuItems = [
-        ['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => $baseUrl . '/index.php', 'icon' => '⌂'],
-        ['key' => 'phe-duyet-chuyen-kho', 'label' => 'Phê duyệt yêu cầu chuyển kho', 'url' => $baseUrl . '/pages/phe-duyet-chuyen-kho/index.php', 'icon' => '⇄'],
+$menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
+// Chỉ điều chỉnh đường dẫn tại trang này; không thay đổi menu chung.
+$menuConfig['baseUrl'] = '/' . basename(dirname(__DIR__, 2));
+$roleConfig = $menuConfig['roles']['BGD'] ?? [
+    'roleName' => 'Ban Giám đốc',
+    'items' => [['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/trang-chu/index.php', 'icon' => '⌂']],
+];
+// Thêm menu cục bộ nếu menuconfig.php chưa có mục này (không sửa menu chung, không bị trùng).
+if (!in_array('phe-duyet-chuyen-kho', array_column($roleConfig['items'], 'key'), true)) {
+    $roleConfig['items'][] = [
+        'key' => 'phe-duyet-chuyen-kho',
+        'label' => 'Phê duyệt yêu cầu chuyển kho',
+        'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/phe-duyet-chuyen-kho/index.php',
+        'icon' => '⇄'
     ];
-} else {
-    foreach ($menuItems as &$item) {
-        if ($configBaseUrl !== '' && strpos($item['url'], $configBaseUrl . '/') === 0) {
-            $item['url'] = $baseUrl . substr($item['url'], strlen($configBaseUrl));
-        }
-    }
-    unset($item);
 }
-
-renderHeader($title, $user['HoTen'] ?? 'Người dùng', $roleName . ($demo ? ' (demo)' : ''), $baseUrl);
-renderSidebar($menuItems, 'phe-duyet-chuyen-kho', $roleName);
+$baseUrl = $menuConfig['baseUrl'];
+$title = 'Phê duyệt phiếu yêu cầu chuyển kho';
+$roleName = $roleConfig['roleName'];
+renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $roleName . ($demo ? ' (demo)' : ''), $baseUrl);
+renderSidebar($roleConfig['items'], 'phe-duyet-chuyen-kho', $roleName, $menuConfig['bottomItems'] ?? []);
 ?>
-<link rel="stylesheet" href="<?= pdckH($baseUrl) ?>/assets/css/style.css">
-<link rel="stylesheet" href="<?= pdckH($baseUrl) ?>/assets/css/phe-duyet-chuyen-kho.css">
+<link rel="stylesheet" href="<?= pdckH($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">
+<link rel="stylesheet" href="<?= pdckH($baseUrl) ?>/assets/css/phe-duyet-chuyen-kho.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/phe-duyet-chuyen-kho.css') ?>">
 <main class="app-main">
     <div class="ck-page pdck-page">
         <div class="heading">
@@ -186,7 +183,7 @@ renderSidebar($menuItems, 'phe-duyet-chuyen-kho', $roleName);
                                     <td><?= pdckH($row['maBienThe']) ?></td>
                                     <td><?= pdckH($row['TenHang']) ?></td>
                                     <td><?= pdckH($row['mauSac']) ?> / <?= pdckH($row['kichThuoc']) ?></td>
-                                    <td><?= pdckH($row['soLuongChuyen']) ?> <?= pdckH($row['DonViTinh']) ?></td>
+                                    <td><?= pdckH(TruyVan::soLuong($row['soLuongChuyen'])) ?> <?= pdckH($row['DonViTinh']) ?></td>
                                     <td><?= pdckH($row['ghiChu']) ?></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -220,5 +217,5 @@ renderSidebar($menuItems, 'phe-duyet-chuyen-kho', $roleName);
         <?php endif; ?>
     </div>
 </main>
-<script src="<?= pdckH($baseUrl) ?>/assets/js/phe-duyet-chuyen-kho.js" defer></script>
+<script src="<?= pdckH($baseUrl) ?>/assets/js/phe-duyet-chuyen-kho.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/phe-duyet-chuyen-kho.js') ?>" defer></script>
 <?php renderFooter(); ?>

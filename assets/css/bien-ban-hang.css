@@ -85,3 +85,58 @@
     gap: 8px;
     align-items: end;
 }
+
+/* Nút lập biên bản + form hoàn trả */
+.bbh-page .bbh-create {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.bbh-page .bbh-ht-head {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.bbh-page .bbh-ht-head label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 0;
+}
+
+.bbh-page .bbh-ht-head input,
+.bbh-page .bbh-ht-head textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.bbh-page .bbh-ht-wide {
+    grid-column: 1 / -1;
+}
+
+.bbh-page .bbh-ht td input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.bbh-page .bbh-ht td:first-child {
+    min-width: 260px;
+}
+
+.bbh-page .bbh-ht-name,
+.bbh-page .muted {
+    display: block;
+    margin-top: 4px;
+    color: #6b7a8f;
+    font-size: 12px;
+}
+
+.bbh-page .bbh-ht-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 1rem 1rem;
+}

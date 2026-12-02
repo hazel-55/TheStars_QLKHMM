@@ -6,7 +6,6 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsPheDuyetBienBan.php';
-require_once __DIR__ . '/../../class/phanDaiDuong/menuPhanDaiDuong.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
@@ -20,7 +19,7 @@ $userId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
 if (strpos((string) $userId, 'BGD') !== 0) {
     $userId = ''; // Phiên không phải Ban Giám đốc: dùng tài khoản thử BGD001 (chỉ trên localhost).
 }
-$demo = $userId === '' && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+$demo = $userId === '' && empty($_SESSION['daDangNhap']) && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
 
 $labels = ['CHO_PHE_DUYET' => 'Chờ phê duyệt', 'DA_DUYET' => 'Đã duyệt', 'TU_CHOI' => 'Từ chối'];
 $trangThai = is_string($_GET['trangThai'] ?? null) && isset($labels[$_GET['trangThai']]) ? $_GET['trangThai'] : 'CHO_PHE_DUYET';
@@ -81,11 +80,26 @@ try {
         : 'Không thể cập nhật kết quả phê duyệt. Vui lòng thử lại.';
 }
 
-$menu = menuPhanDaiDuong('BGD');
-$baseUrl = $menu['baseUrl'];
+$menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
+// Chỉ điều chỉnh đường dẫn tại trang này; không thay đổi menu chung.
+$menuConfig['baseUrl'] = '/' . basename(dirname(__DIR__, 2));
+$roleConfig = $menuConfig['roles']['BGD'] ?? [
+    'roleName' => 'Ban Giám đốc',
+    'items' => [['key' => 'trang-chu', 'label' => 'Trang chủ', 'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/trang-chu/index.php', 'icon' => '⌂']],
+];
+// Thêm menu cục bộ nếu menuconfig.php chưa có mục này (không sửa menu chung, không bị trùng).
+if (!in_array('phe-duyet-bien-ban-xu-ly', array_column($roleConfig['items'], 'key'), true)) {
+    $roleConfig['items'][] = [
+        'key' => 'phe-duyet-bien-ban-xu-ly',
+        'label' => 'Phê duyệt biên bản xử lý hàng lỗi',
+        'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/phe-duyet-bien-ban-xu-ly/index.php',
+        'icon' => '✓'
+    ];
+}
+$baseUrl = $menuConfig['baseUrl'];
 $title = 'Phê duyệt biên bản xử lý hàng lỗi';
-renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $menu['roleName'] . ($demo && $user ? ' (demo)' : ''), $baseUrl);
-renderSidebar($menu['items'], 'phe-duyet-bien-ban', $menu['roleName'], $menu['bottomItems']);
+renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $roleConfig['roleName'] . ($demo && $user ? ' (demo)' : ''), $baseUrl);
+renderSidebar($roleConfig['items'], 'phe-duyet-bien-ban-xu-ly', $roleConfig['roleName'], $menuConfig['bottomItems'] ?? []);
 ?>
 <link rel="stylesheet" href="<?= pdbbH($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">
 <link rel="stylesheet" href="<?= pdbbH($baseUrl) ?>/assets/css/phe-duyet-bien-ban.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/phe-duyet-bien-ban.css') ?>">
@@ -168,8 +182,8 @@ renderSidebar($menu['items'], 'phe-duyet-bien-ban', $menu['roleName'], $menu['bo
                                 <td><b><?= pdbbH($row['MaHang']) ?> · <?= pdbbH($row['TenHang']) ?></b><br>
                                     <?= pdbbH($row['MaBienThe'] ?? '') ?><?= $row['mauSac'] ? ' · ' . pdbbH($row['mauSac']) . ' / ' . pdbbH($row['kichThuoc']) : '' ?></td>
                                 <td><?= pdbbH($row['TenKho'] ?? $row['MaKho'] ?? '—') ?></td>
-                                <td class="num"><?= pdbbH($row['SoLuong']) ?> <?= pdbbH($row['DonViTinh']) ?></td>
-                                <td class="num"><?= pdbbH($row['tonHienTai'] ?? '—') ?></td>
+                                <td class="num"><?= pdbbH(TruyVan::soLuong($row['SoLuong'])) ?> <?= pdbbH($row['DonViTinh']) ?></td>
+                                <td class="num"><?= pdbbH(TruyVan::soLuong($row['tonHienTai'] ?? null)) ?></td>
                                 <td><?= pdbbH(PheDuyetBienBan::PHUONG_AN[$row['PhuongAn']] ?? $row['PhuongAn'] ?? '—') ?></td>
                                 <td><?= pdbbH($row['LyDoXuLy'] ?? '') ?></td>
                                 <td><?= pdbbH($row['GhiChu'] ?? '') ?></td>

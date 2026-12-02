@@ -119,23 +119,20 @@ class BienBanHang
                     'SELECT MaPhieu FROM phieuyeucaukiemdinh WHERE MaBBHoanTra = ? FOR UPDATE', [$id])->fetch()) {
                     throw new DomainException('Hồ sơ đã được gửi kiểm định.');
                 }
-            } elseif (!$hangLoi || $action === 'cancel') {
-                throw new DomainException('Chọn biên bản cần xử lý.');
+            } elseif ($action === 'cancel') {
+                throw new DomainException('Chọn biên bản cần hủy.');
             } else {
-                $id = 'BBHL' . date('ymd') . strtoupper(bin2hex(random_bytes(5)));
+                // Lập mới: BBHL... (hàng lỗi) hoặc BBHT... (hoàn trả).
+                $id = ($hangLoi ? 'BBHL' : 'BBHT') . date('ymd') . strtoupper(bin2hex(random_bytes(5)));
                 TruyVan::query($db, "INSERT INTO bienbanhanghoantra
                     (MaBienBan, MoTa, LoaiBienBan, TrangThai, MaNguoiLap, NgayLap)
-                    VALUES (?, 'Đề xuất xử lý hàng lỗi', 'HANG_LOI', 'NHAP', ?, CURRENT_TIMESTAMP)", [$id, $nguoiLap]);
+                    VALUES (?, ?, ?, 'NHAP', ?, CURRENT_TIMESTAMP)",
+                    [$id, $hangLoi ? 'Đề xuất xử lý hàng lỗi' : '', $loai, $nguoiLap]);
             }
 
             if ($action === 'cancel') {
-                // Hồ sơ hoàn trả trở lại hàng đợi để có thể lập biên bản khác.
-                $state = $hangLoi ? 'DA_HUY' : 'CHO_XU_LY';
-                if (!$hangLoi) {
-                    $nguoiLap = null;
-                    $ghiChu = '';
-                    $xacNhan = false;
-                }
+                // Chỉ hủy được bản nháp -> trạng thái Đã hủy (cả hàng lỗi và hoàn trả).
+                $state = 'DA_HUY';
             } else {
                 $state = 'NHAP';
                 if ($hangLoi) {
@@ -143,12 +140,13 @@ class BienBanHang
                     if ($action === 'send') {
                         $state = 'CHO_PHE_DUYET';
                     }
-                } elseif ($action === 'send') {
+                } else {
+                    // Hoàn trả: lưu thông tin hồ sơ + danh sách hàng hoàn trả.
+                    self::luuHoanTra($db, $id, $input, $action === 'send');
+                }
+                if (!$hangLoi && $action === 'send') {
                     if (!$xacNhan) {
                         throw new DomainException('Vui lòng xác nhận lý do hoàn trả.');
-                    }
-                    if (trim($bb['MoTa']) === '') {
-                        throw new DomainException('Hồ sơ thiếu lý do hoàn trả.');
                     }
                     self::taoKiemDinh($db, $id, $nguoiLap, is_string($input['kiemDinhVien'] ?? null) ? $input['kiemDinhVien'] : '', $ghiChu);
                     $state = 'CHO_KIEM_DINH';
@@ -165,6 +163,90 @@ class BienBanHang
         } catch (Throwable $e) {
             $db->rollback();
             throw $e;
+        }
+    }
+
+    /** Biến thể hàng thành phẩm đang hoạt động (gợi ý khi nhập hàng hoàn trả). */
+    public static function bienTheThanhPham(mysqli $db): array
+    {
+        return TruyVan::query($db, "SELECT bt.maBienThe, hh.MaHang, hh.TenHang, hh.DonViTinh, bt.mauSac, bt.kichThuoc
+            FROM bienthehanghoa bt
+            JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa
+            LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
+            WHERE bt.trangThai IN ('HOAT_DONG', 'Hoạt động')
+              AND (hh.trangThai IS NULL OR hh.trangThai IN ('HOAT_DONG', 'Hoạt động'))
+              AND (hh.DanhMuc = 'Thành phẩm' OR dm.moTa LIKE 'Thành phẩm%')
+            ORDER BY hh.TenHang, bt.maBienThe")->fetchAll();
+    }
+
+    /**
+     * Lưu thông tin hồ sơ hoàn trả (đơn hàng, khách hàng, ngày trả, lý do) và các dòng hàng.
+     * Khi gửi kiểm định ($gui) thì mọi thông tin là bắt buộc.
+     */
+    private static function luuHoanTra(mysqli $db, string $id, array $input, bool $gui): void
+    {
+        $text = static fn($key) => is_string($input[$key] ?? null) ? trim($input[$key]) : '';
+        $maDon = $text('maDonHang');
+        $khach = $text('khachHang');
+        $ngay = $text('ngayHoanTra');
+        $lyDo = $text('lyDoHoanTra');
+        if (mb_strlen($maDon) > 30 || mb_strlen($khach) > 100 || mb_strlen($lyDo) > 200) {
+            throw new DomainException('Mã đơn tối đa 30 ký tự, khách hàng tối đa 100 ký tự, lý do tối đa 200 ký tự.');
+        }
+        if ($ngay !== '') {
+            $d = DateTime::createFromFormat('!Y-m-d', $ngay);
+            if (!$d || $d->format('Y-m-d') !== $ngay) {
+                throw new DomainException('Ngày hoàn trả không hợp lệ.');
+            }
+            if ($ngay > date('Y-m-d')) {
+                throw new DomainException('Ngày hoàn trả không được sau ngày hôm nay.');
+            }
+        }
+        if ($gui && ($maDon === '' || $khach === '' || $ngay === '' || $lyDo === '')) {
+            throw new DomainException('Nhập đủ mã đơn hàng, khách hàng, ngày hoàn trả và lý do hoàn trả trước khi gửi kiểm định.');
+        }
+        TruyVan::query($db, 'UPDATE bienbanhanghoantra SET MaDonHang = ?, KhachHang = ?, NgayHoanTra = ?, MoTa = ?
+            WHERE MaBienBan = ?', [$maDon ?: null, $khach ?: null, $ngay ?: null, $lyDo, $id]);
+
+        TruyVan::query($db, 'DELETE FROM chitiethanghoantra WHERE MaBienBan = ?', [$id]);
+        $seen = [];
+        $rows = is_array($input['ht'] ?? null) ? $input['ht'] : [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $ma = trim(is_string($row['bienThe'] ?? null) ? $row['bienThe'] : '');
+            $qty = trim(is_string($row['sl'] ?? null) ? $row['sl'] : '');
+            $note = trim(is_string($row['ghiChu'] ?? null) ? $row['ghiChu'] : '');
+            if ($ma === '' && $qty === '' && $note === '') {
+                continue; // dòng trống
+            }
+            // Nhận mã biến thể; hồ sơ cũ chưa có biến thể thì nhận mã hàng.
+            $hang = TruyVan::query($db, 'SELECT bt.maBienThe, hh.MaHang, hh.DonViTinh FROM bienthehanghoa bt
+                JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa WHERE bt.maBienThe = ?', [$ma])->fetch()
+                ?: TruyVan::query($db, 'SELECT NULL AS maBienThe, MaHang, DonViTinh FROM hanghoa WHERE MaHang = ?', [$ma])->fetch();
+            if (!$hang) {
+                throw new DomainException("Không tìm thấy hàng hóa \"$ma\". Chọn hàng trong danh sách gợi ý.");
+            }
+            $key = $hang['maBienThe'] ?? $hang['MaHang'];
+            if (isset($seen[$key])) {
+                throw new DomainException("$key bị chọn trùng.");
+            }
+            $seen[$key] = true;
+            if (!preg_match('/^\d{1,9}(\.\d{1,3})?$/D', $qty) || (float) $qty <= 0) {
+                throw new DomainException("$key: Số lượng hoàn trả phải lớn hơn 0.");
+            }
+            if ($hang['DonViTinh'] === 'Cái' && floor((float) $qty) !== (float) $qty) {
+                throw new DomainException("$key: Hàng có đơn vị Cái phải nhập số nguyên.");
+            }
+            if (mb_strlen($note) > 300) {
+                throw new DomainException("$key: Ghi chú tối đa 300 ký tự.");
+            }
+            TruyVan::query($db, 'INSERT INTO chitiethanghoantra (MaBienBan, MaHang, SoLuong, MaBienThe, GhiChu)
+                VALUES (?, ?, ?, ?, ?)', [$id, $hang['MaHang'], $qty, $hang['maBienThe'], $note]);
+        }
+        if ($gui && !$seen) {
+            throw new DomainException('Thêm ít nhất một hàng hóa hoàn trả.');
         }
     }
 

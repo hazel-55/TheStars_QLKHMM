@@ -1,0 +1,587 @@
+<?php
+declare(strict_types=1);
+
+class HangHoa
+{
+    private mysqli $conn;
+
+    public function __construct(mysqli $conn)
+    {
+        $this->conn = $conn;
+    }
+
+    public function layDanhSachDanhMuc(): array
+    {
+        $sql = "SELECT maDanhMuc, tenDanhMuc
+                FROM danhmuchanghoa
+                ORDER BY tenDanhMuc";
+
+        return $this->conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+    }
+
+    public function layDanhSachKho(): array
+    {
+        $sql = "SELECT MaKho, TenKho FROM kho ORDER BY TenKho";
+
+        return $this->conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+    }
+
+    public function layDanhSachHangHoa(
+        string $tuKhoa = '',
+        string $maDanhMuc = '',
+        string $maKho = ''
+    ): array {
+        $sql = "SELECT h.*,
+                       COALESCE(d.tenDanhMuc, h.DanhMuc) AS tenDanhMuc,
+                       COALESCE((
+                           SELECT SUM(t.soLuongTon)
+                           FROM bienthehanghoa b
+                           JOIN tonkho t ON t.maBienThe = b.maBienThe
+                           WHERE b.maHangHoa = h.MaHang
+                       ), 0) AS soLuongTon
+                FROM hanghoa h
+                LEFT JOIN danhmuchanghoa d
+                    ON d.maDanhMuc = h.maDanhMuc
+                WHERE (h.MaHang LIKE ? OR h.TenHang LIKE ?)
+                AND (? = '' OR h.maDanhMuc = ?)
+                AND (
+                    ? = '' OR EXISTS (
+                        SELECT 1
+                        FROM bienthehanghoa b
+                        JOIN tonkho t ON t.maBienThe = b.maBienThe
+                        WHERE b.maHangHoa = h.MaHang
+                        AND t.maKho = ?
+                    )
+                )
+                ORDER BY h.MaHang";
+
+        $timKiem = '%' . $tuKhoa . '%';
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param(
+            "ssssss",
+            $timKiem,
+            $timKiem,
+            $maDanhMuc,
+            $maDanhMuc,
+            $maKho,
+            $maKho
+        );
+
+        $stmt->execute();
+        $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        return $data;
+    }
+
+    public function layThongTinHangHoa(string $maHang): ?array
+    {
+        $sql = "SELECT h.*,
+                       COALESCE(d.tenDanhMuc, h.DanhMuc) AS tenDanhMuc
+                FROM hanghoa h
+                LEFT JOIN danhmuchanghoa d
+                    ON d.maDanhMuc = h.maDanhMuc
+                WHERE h.MaHang = ?
+                LIMIT 1";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("s", $maHang);
+        $stmt->execute();
+
+        $data = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        return $data ?: null;
+    }
+
+    public function layBienThe(string $maHang): array
+    {
+        $sql = "SELECT *
+                FROM bienthehanghoa
+                WHERE maHangHoa = ?
+                ORDER BY maBienThe";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("s", $maHang);
+        $stmt->execute();
+
+        $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        return $data;
+    }
+
+    public function layTonKho(string $maHang): array
+    {
+        $sql = "SELECT k.MaKho, k.TenKho,
+                       b.maBienThe, b.mauSac, b.kichThuoc,
+                       t.soLuongTon, t.soLuongGiuCho
+                FROM tonkho t
+                JOIN bienthehanghoa b
+                    ON b.maBienThe = t.maBienThe
+                JOIN kho k ON k.MaKho = t.maKho
+                WHERE b.maHangHoa = ?
+                ORDER BY k.TenKho, b.maBienThe";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("s", $maHang);
+        $stmt->execute();
+
+        $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        return $data;
+    }
+
+    public function chuanHoaDuLieu(array $data): array
+    {
+        $ketQua = [];
+
+        $cacTruong = [
+            'TenHang',
+            'maDanhMuc',
+            'DonViTinh',
+            'QuyCach',
+            'kieuDang',
+            'mauSac',
+            'kichThuoc',
+            'trangThai',
+            'moTa'
+        ];
+
+        foreach ($cacTruong as $truong) {
+            $giaTri = $data[$truong] ?? '';
+            $ketQua[$truong] = is_string($giaTri)
+                ? trim($giaTri) : '';
+        }
+
+        return $ketQua;
+    }
+
+    public function kiemTraDuLieu(array $data): array
+    {
+        $loi = [];
+
+        if ($data['TenHang'] === '' ||
+            mb_strlen($data['TenHang']) > 150) {
+            $loi['TenHang'] = 'Tên hàng hóa không hợp lệ.';
+        }
+
+        if ($data['maDanhMuc'] === '') {
+            $loi['maDanhMuc'] = 'Vui lòng chọn danh mục hàng hóa.';
+        }
+
+        if ($data['DonViTinh'] === '' ||
+            mb_strlen($data['DonViTinh']) > 20) {
+            $loi['DonViTinh'] = 'Đơn vị tính không hợp lệ.';
+        }
+
+        if (mb_strlen($data['QuyCach']) > 200) {
+            $loi['QuyCach'] = 'Quy cách không vượt quá 200 ký tự.';
+        }
+
+        if (mb_strlen($data['kieuDang']) > 100) {
+            $loi['kieuDang'] = 'Kiểu dáng không vượt quá 100 ký tự.';
+        }
+
+        if (mb_strlen($data['mauSac']) > 50) {
+            $loi['mauSac'] = 'Màu sắc không vượt quá 50 ký tự.';
+        }
+
+        if (mb_strlen($data['kichThuoc']) > 50) {
+            $loi['kichThuoc'] = 'Kích thước không vượt quá 50 ký tự.';
+        }
+
+        if (mb_strlen($data['moTa']) > 500) {
+            $loi['moTa'] = 'Mô tả không vượt quá 500 ký tự.';
+        }
+
+        if (!in_array(
+            $data['trangThai'],
+            ['HOAT_DONG', 'NGUNG_HOAT_DONG'],
+            true
+        )) {
+            $loi['trangThai'] = 'Trạng thái hàng hóa không hợp lệ.';
+        }
+
+        return $loi;
+    }
+
+    private function layTenDanhMuc(string $maDanhMuc): string
+    {
+        $sql = "SELECT tenDanhMuc
+                FROM danhmuchanghoa
+                WHERE maDanhMuc = ?";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("s", $maDanhMuc);
+        $stmt->execute();
+
+        $data = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$data) {
+            throw new InvalidArgumentException(
+                'Danh mục hàng hóa không tồn tại.'
+            );
+        }
+
+        if (mb_strlen($data['tenDanhMuc']) > 50) {
+            throw new InvalidArgumentException(
+                'Tên danh mục vượt quá giới hạn của bảng hàng hóa.'
+            );
+        }
+
+        return $data['tenDanhMuc'];
+    }
+
+    private function taoMa(string $tienTo): string
+    {
+        return $tienTo . strtoupper(bin2hex(random_bytes(8)));
+    }
+
+    public function themHangHoa(array $data): string
+    {
+        $loi = $this->kiemTraDuLieu($data);
+
+        if (!empty($loi)) {
+            throw new InvalidArgumentException(
+                implode(' ', $loi)
+            );
+        }
+
+        $maHang = $this->taoMa('HH');
+        $maBienThe = $this->taoMa('BT');
+        $tenDanhMuc = $this->layTenDanhMuc($data['maDanhMuc']);
+
+        $quyCach = $data['QuyCach'] !== ''
+            ? $data['QuyCach'] : 'Chưa cung cấp';
+
+        $mauSac = $data['mauSac'] !== ''
+            ? $data['mauSac'] : 'Không áp dụng';
+
+        $kichThuoc = $data['kichThuoc'] !== ''
+            ? $data['kichThuoc'] : 'Không áp dụng';
+
+        $this->conn->begin_transaction();
+
+        try {
+            $sql = "INSERT INTO hanghoa (
+                        MaHang, TenHang, DanhMuc, QuyCach,
+                        DonViTinh, trangThai, moTa,
+                        maDanhMuc, kieuDang
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+            $stmt = $this->conn->prepare($sql);
+            $stmt->bind_param(
+                "sssssssss",
+                $maHang,
+                $data['TenHang'],
+                $tenDanhMuc,
+                $quyCach,
+                $data['DonViTinh'],
+                $data['trangThai'],
+                $data['moTa'],
+                $data['maDanhMuc'],
+                $data['kieuDang']
+            );
+
+            $stmt->execute();
+            $stmt->close();
+
+            $sql = "INSERT INTO bienthehanghoa (
+                        maBienThe, maHangHoa, mauSac,
+                        kichThuoc, trangThai
+                    ) VALUES (?, ?, ?, ?, ?)";
+
+            $stmt = $this->conn->prepare($sql);
+            $stmt->bind_param(
+                "sssss",
+                $maBienThe,
+                $maHang,
+                $mauSac,
+                $kichThuoc,
+                $data['trangThai']
+            );
+
+            $stmt->execute();
+            $stmt->close();
+
+            $this->conn->commit();
+
+            return $maHang;
+
+        } catch (Throwable $e) {
+            $this->conn->rollback();
+            throw $e;
+        }
+    }
+
+    public function suaHangHoa(string $maHang, array $data): void
+    {
+        if (!$this->layThongTinHangHoa($maHang)) {
+            throw new InvalidArgumentException(
+                'Không tìm thấy hàng hóa.'
+            );
+        }
+
+        $loi = $this->kiemTraDuLieu($data);
+
+        if (!empty($loi)) {
+            throw new InvalidArgumentException(
+                implode(' ', $loi)
+            );
+        }
+
+        $tenDanhMuc = $this->layTenDanhMuc($data['maDanhMuc']);
+
+        $quyCach = $data['QuyCach'] !== ''
+            ? $data['QuyCach'] : 'Chưa cung cấp';
+
+        $sql = "UPDATE hanghoa
+                SET TenHang = ?,
+                    DanhMuc = ?,
+                    QuyCach = ?,
+                    DonViTinh = ?,
+                    trangThai = ?,
+                    moTa = ?,
+                    maDanhMuc = ?,
+                    kieuDang = ?
+                WHERE MaHang = ?";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param(
+            "sssssssss",
+            $data['TenHang'],
+            $tenDanhMuc,
+            $quyCach,
+            $data['DonViTinh'],
+            $data['trangThai'],
+            $data['moTa'],
+            $data['maDanhMuc'],
+            $data['kieuDang'],
+            $maHang
+        );
+
+        $stmt->execute();
+        $stmt->close();
+    }
+
+    public function suaBienThe(
+        string $maHang,
+        string $maBienThe,
+        string $mauSac,
+        string $kichThuoc
+    ): void {
+        $mauSac = trim($mauSac);
+        $kichThuoc = trim($kichThuoc);
+
+        if (mb_strlen($mauSac) > 50 ||
+            mb_strlen($kichThuoc) > 50) {
+            throw new InvalidArgumentException(
+                'Màu sắc hoặc kích thước không hợp lệ.'
+            );
+        }
+
+        $mauSac = $mauSac !== '' ? $mauSac : 'Không áp dụng';
+        $kichThuoc = $kichThuoc !== '' ? $kichThuoc : 'Không áp dụng';
+
+        $sql = "UPDATE bienthehanghoa
+                SET mauSac = ?, kichThuoc = ?
+                WHERE maBienThe = ?
+                AND maHangHoa = ?";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param(
+            "ssss",
+            $mauSac,
+            $kichThuoc,
+            $maBienThe,
+            $maHang
+        );
+
+        $stmt->execute();
+        $stmt->close();
+    }
+
+    // Kiểm tra các bảng có khóa ngoại tham chiếu.
+    private function coThamChieu(
+        string $bangCha,
+        string $cotCha,
+        string $ma,
+        array $boQua = []
+    ): bool {
+        $sql = "SELECT TABLE_NAME, COLUMN_NAME
+                FROM information_schema.KEY_COLUMN_USAGE
+                WHERE TABLE_SCHEMA = DATABASE()
+                AND REFERENCED_TABLE_SCHEMA = DATABASE()
+                AND REFERENCED_TABLE_NAME = ?
+                AND REFERENCED_COLUMN_NAME = ?";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("ss", $bangCha, $cotCha);
+        $stmt->execute();
+
+        $cacBang = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        foreach ($cacBang as $bang) {
+            $tenBang = $bang['TABLE_NAME'];
+            $tenCot = $bang['COLUMN_NAME'];
+
+            if (in_array($tenBang, $boQua, true)) {
+                continue;
+            }
+
+            if (!preg_match('/^[a-zA-Z0-9_]+$/D', $tenBang) ||
+                !preg_match('/^[a-zA-Z0-9_]+$/D', $tenCot)) {
+                throw new RuntimeException(
+                    'Không thể kiểm tra dữ liệu liên quan.'
+                );
+            }
+
+            $sql = "SELECT 1 FROM `$tenBang`
+                    WHERE `$tenCot` = ? LIMIT 1";
+
+            $stmt = $this->conn->prepare($sql);
+            $stmt->bind_param("s", $ma);
+            $stmt->execute();
+
+            $tonTai = $stmt->get_result()->num_rows > 0;
+            $stmt->close();
+
+            if ($tonTai) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function kiemTraDieuKienXoa(string $maHang): bool
+    {
+        if (!$this->layThongTinHangHoa($maHang)) {
+            return false;
+        }
+
+        $sql = "SELECT 1
+                FROM tonkho t
+                JOIN bienthehanghoa b
+                    ON b.maBienThe = t.maBienThe
+                WHERE b.maHangHoa = ?
+                AND (
+                    t.soLuongTon <> 0
+                    OR t.soLuongGiuCho <> 0
+                )
+                LIMIT 1";
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("s", $maHang);
+        $stmt->execute();
+
+        $coTonKho = $stmt->get_result()->num_rows > 0;
+        $stmt->close();
+
+        if ($coTonKho) {
+            return false;
+        }
+
+        if ($this->coThamChieu(
+            'hanghoa',
+            'MaHang',
+            $maHang,
+            ['bienthehanghoa']
+        )) {
+            return false;
+        }
+
+        foreach ($this->layBienThe($maHang) as $bienThe) {
+            if ($this->coThamChieu(
+                'bienthehanghoa',
+                'maBienThe',
+                $bienThe['maBienThe'],
+                ['tonkho']
+            )) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function xoaHangHoa(string $maHang): void
+    {
+        $this->conn->begin_transaction();
+
+        try {
+            $stmt = $this->conn->prepare(
+                "SELECT MaHang FROM hanghoa
+                 WHERE MaHang = ? FOR UPDATE"
+            );
+
+            $stmt->bind_param("s", $maHang);
+            $stmt->execute();
+
+            $tonTai = $stmt->get_result()->num_rows > 0;
+            $stmt->close();
+
+            if (!$tonTai) {
+                throw new InvalidArgumentException(
+                    'Không tìm thấy hàng hóa.'
+                );
+            }
+
+            if (!$this->kiemTraDieuKienXoa($maHang)) {
+                throw new InvalidArgumentException(
+                    'Không thể xóa hàng hóa đang được sử dụng hoặc còn số lượng tồn.'
+                );
+            }
+
+            // Xóa bản ghi tồn kho bằng 0 và không giữ chỗ.
+            $sql = "DELETE t FROM tonkho t
+                    JOIN bienthehanghoa b
+                        ON b.maBienThe = t.maBienThe
+                    WHERE b.maHangHoa = ?
+                    AND t.soLuongTon = 0
+                    AND t.soLuongGiuCho = 0";
+
+            $stmt = $this->conn->prepare($sql);
+            $stmt->bind_param("s", $maHang);
+            $stmt->execute();
+            $stmt->close();
+
+            // Xóa biến thể hàng hóa.
+            $stmt = $this->conn->prepare(
+                "DELETE FROM bienthehanghoa WHERE maHangHoa = ?"
+            );
+
+            $stmt->bind_param("s", $maHang);
+            $stmt->execute();
+            $stmt->close();
+
+            // Xóa thông tin hàng hóa.
+            $stmt = $this->conn->prepare(
+                "DELETE FROM hanghoa WHERE MaHang = ?"
+            );
+
+            $stmt->bind_param("s", $maHang);
+            $stmt->execute();
+            $stmt->close();
+
+            $this->conn->commit();
+
+        } catch (Throwable $e) {
+            $this->conn->rollback();
+
+            if ($e instanceof mysqli_sql_exception &&
+                (int)$e->getCode() === 1451) {
+                throw new InvalidArgumentException(
+                    'Hàng hóa đã phát sinh nghiệp vụ liên quan.'
+                );
+            }
+
+            throw $e;
+        }
+    }
+}
