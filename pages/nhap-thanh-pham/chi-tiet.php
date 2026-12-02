@@ -14,12 +14,12 @@ try {
 $nhap = $phieu['TrangThai'] === 'Nháp';
 $flash = ntpLayThongBao();
 $tong = array_sum(array_map(static fn($item) => (float)$item['SoLuongYeuCau'], $chiTiet));
-ntpMoTrang('Chi tiết ' . ntpMaPhieu($id));
+ntpMoTrang('Chi tiết ' . $phieu['MaPhieu']);
 ?>
 <main class="app-main"><div class="ntp-wrap">
   <a class="ntp-back ntp-no-print" href="index.php">← Danh sách yêu cầu</a>
   <div class="ntp-page-head">
-    <div><div class="ntp-eyebrow">CHI TIẾT PHIẾU YÊU CẦU</div><h1><?= ntpHtml(ntpMaPhieu($id)) ?></h1><p class="ntp-lead">Thông tin lô thành phẩm đề nghị nhập kho.</p></div>
+    <div><div class="ntp-eyebrow">CHI TIẾT PHIẾU YÊU CẦU</div><h1><?= ntpHtml($phieu['MaPhieu']) ?></h1><p class="ntp-lead">Thông tin lô thành phẩm đề nghị nhập kho.</p></div>
     <div class="ntp-toolbar-actions ntp-no-print"><button class="ntp-btn" type="button" onclick="window.print()">⎙ In phiếu</button><?php if ($nhap): ?><a href="lap-phieu.php?id=<?= $id ?>" class="ntp-btn primary">✎ Chỉnh sửa phiếu</a><?php endif; ?></div>
   </div>
   <?php if ($flash): ?><div class="ntp-alert <?= $flash[0] === 'error' ? 'error' : 'success' ?>" role="alert"><?= ntpHtml($flash[1]) ?></div><?php endif; ?>
@@ -29,7 +29,7 @@ ntpMoTrang('Chi tiết ' . ntpMaPhieu($id));
   </div>
   <section class="ntp-card"><div class="ntp-card-header"><h2>Thông tin chung</h2><span class="ntp-muted">Phiếu nhập thành phẩm</span></div>
     <div class="ntp-info-grid">
-      <div><span>Mã phiếu yêu cầu</span><strong><?= ntpHtml(ntpMaPhieu($id)) ?></strong></div>
+      <div><span>Mã phiếu yêu cầu</span><strong><?= ntpHtml($phieu['MaPhieu']) ?></strong></div>
       <div><span>Người lập (Quản lý xưởng)</span><strong><?= ntpHtml($phieu['NguoiLap']) ?></strong></div>
       <div><span>Ngày lập phiếu</span><strong><?= ntpHtml(ntpFmtDate((string)$phieu['NgayLap'], true)) ?></strong></div>
       <div><span>Ngày hoàn thành sản xuất</span><strong><?= ntpHtml(ntpFmtDate((string)$phieu['NgayHoanThanhSanXuat'])) ?></strong></div>

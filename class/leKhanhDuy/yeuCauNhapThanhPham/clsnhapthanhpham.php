@@ -47,7 +47,7 @@ final class NhapThanhPham
 
     public function layThanhPham(): array
     {
-        return $this->danhSach('SELECT MaThanhPham, TenThanhPham, DonViTinh FROM ThanhPham ORDER BY TenThanhPham');
+        return $this->danhSach('SELECT MaThanhPham, TenThanhPham, DonViTinh FROM thanhpham ORDER BY TenThanhPham');
     }
 
     public function layThongKe(int $maQuanLyXuong): array
@@ -56,7 +56,7 @@ final class NhapThanhPham
             "SELECT COUNT(*) AS Tong,
                     COALESCE(SUM(TrangThai='Nháp'), 0) AS Nhap,
                     COALESCE(SUM(TrangThai='Chờ kiểm định'), 0) AS ChoKiemDinh
-             FROM PhieuYeuCauNhapThanhPham WHERE MaQuanLyXuong=?",
+             FROM phieuyeucaunhapthanhpham WHERE MaQuanLyXuong=?",
             'i', [$maQuanLyXuong]
         );
         return $row ?? ['Tong' => 0, 'Nhap' => 0, 'ChoKiemDinh' => 0];
@@ -64,12 +64,12 @@ final class NhapThanhPham
 
     public function layDanhSachPhieu(int $maQuanLyXuong, string $tuKhoa = '', string $trangThai = ''): array
     {
-        $sql = "SELECT p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat,
+        $sql = "SELECT p.MaPhieu, p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat,
                        p.GhiChu, p.TrangThai,
                        COUNT(ct.MaChiTietYeuCau) AS SoMatHang,
                        COALESCE(SUM(ct.SoLuongYeuCau),0) AS TongSoLuong
-                FROM PhieuYeuCauNhapThanhPham p
-                LEFT JOIN ChiTietYeuCauNhapThanhPham ct ON ct.MaYeuCau=p.MaYeuCau
+                FROM phieuyeucaunhapthanhpham p
+                LEFT JOIN chitietyeucaunhapthanhpham ct ON ct.MaYeuCau=p.MaYeuCau
                 WHERE p.MaQuanLyXuong=?";
         $types = 'i';
         $params = [$maQuanLyXuong];
@@ -83,23 +83,22 @@ final class NhapThanhPham
         }
         if ($tuKhoa !== '') {
             $sql .= " AND (CAST(p.MaYeuCau AS CHAR) LIKE ? OR p.GhiChu LIKE ? OR EXISTS
-                       (SELECT 1 FROM ChiTietYeuCauNhapThanhPham x
-                        INNER JOIN ThanhPham t ON t.MaThanhPham=x.MaThanhPham
+                       (SELECT 1 FROM chitietyeucaunhapthanhpham x
+                        INNER JOIN thanhpham t ON t.MaThanhPham=x.MaThanhPham
                         WHERE x.MaYeuCau=p.MaYeuCau AND t.TenThanhPham LIKE ?))";
             $types .= 'sss';
             $params[] = '%' . $tuKhoa . '%';
             $params[] = '%' . $tuKhoa . '%';
             $params[] = '%' . $tuKhoa . '%';
         }
-        $sql .= ' GROUP BY p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat, p.GhiChu, p.TrangThai ORDER BY p.MaYeuCau DESC LIMIT 200';
+        $sql .= ' GROUP BY p.MaPhieu, p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat, p.GhiChu, p.TrangThai ORDER BY p.MaYeuCau DESC LIMIT 200';
         return $this->danhSach($sql, $types, $params);
     }
 
     public function layPhieu(int $maYeuCau, int $maQuanLyXuong): ?array
     {
         return $this->motDong(
-            'SELECT p.*, tk.TenDangNhap AS NguoiLap FROM PhieuYeuCauNhapThanhPham p
-             JOIN TaiKhoan tk ON tk.MaTaiKhoan=p.MaQuanLyXuong
+            'SELECT p.*, CONVERT(0x5175E1BAA36E206CC3BD2078C6B0E1BB9F6E67 USING utf8mb4) AS NguoiLap FROM phieuyeucaunhapthanhpham p
              WHERE p.MaYeuCau=? AND p.MaQuanLyXuong=?',
             'ii', [$maYeuCau, $maQuanLyXuong]
         );
@@ -109,8 +108,8 @@ final class NhapThanhPham
     {
         return $this->danhSach(
             'SELECT ct.MaThanhPham, tp.TenThanhPham, tp.DonViTinh, ct.SoLuongYeuCau
-             FROM ChiTietYeuCauNhapThanhPham ct
-             INNER JOIN ThanhPham tp ON tp.MaThanhPham=ct.MaThanhPham
+             FROM chitietyeucaunhapthanhpham ct
+             INNER JOIN thanhpham tp ON tp.MaThanhPham=ct.MaThanhPham
              WHERE ct.MaYeuCau=? ORDER BY ct.MaChiTietYeuCau',
             'i', [$maYeuCau]
         );
@@ -146,13 +145,13 @@ final class NhapThanhPham
                 throw new InvalidArgumentException('Vui lòng chọn thành phẩm ở dòng ' . ($i + 1) . '.');
             }
             // Đúng DECIMAL(18,2): tối đa 16 chữ số phần nguyên và 2 chữ số phần lẻ.
-            if (!preg_match('/^\d{1,16}(?:\.\d{1,2})?$/D', $luong) || !preg_match('/[1-9]/', $luong)) {
+            if (!preg_match('/^\d{1,9}(?:\.\d{1,2})?$/D', $luong) || !preg_match('/[1-9]/', $luong)) {
                 throw new InvalidArgumentException('Số lượng dòng ' . ($i + 1) . ' phải lớn hơn 0 và tối đa 2 chữ số thập phân.');
             }
             if (isset($sanPham[$maInt])) {
                 throw new InvalidArgumentException('Không được chọn một thành phẩm hai lần.');
             }
-            if ($this->motDong('SELECT MaThanhPham FROM ThanhPham WHERE MaThanhPham=?', 'i', [$maInt]) === null) {
+            if ($this->motDong('SELECT MaThanhPham FROM thanhpham WHERE MaThanhPham=?', 'i', [$maInt]) === null) {
                 throw new InvalidArgumentException('Thành phẩm dòng ' . ($i + 1) . ' không còn tồn tại.');
             }
             $sanPham[$maInt] = $luong;
@@ -164,44 +163,162 @@ final class NhapThanhPham
      * $guiKiemDinh=false: Nháp; =true: Chờ kiểm định.
      * Không thay đổi tồn kho vì UC này mới gửi yêu cầu, chưa nhập kho.
      */
-    public function luuPhieu(int $nguoiLap, array $data, bool $guiKiemDinh, ?int $maSua = null): int
-    {
+    public function luuPhieu(
+        int $nguoiLap,
+        array $data,
+        bool $guiKiemDinh,
+        ?int $maSua = null
+    ): int {
         [$ngay, $ghiChu, $hang] = $this->kiemTraDuLieu($data);
-        $this->db->begin_transaction();
+
+        $trangThai = $guiKiemDinh
+            ? 'Chờ kiểm định'
+            : 'Nháp';
+
+        $lock = $this->motDong(
+            "SELECT GET_LOCK('thestars_nhap_tp_cap_ma', 10) AS DaKhoa"
+        );
+
+        if ((int)($lock['DaKhoa'] ?? 0) !== 1) {
+            throw new RuntimeException(
+                'Hệ thống đang bận. Vui lòng thử lại.'
+            );
+        }
+
         try {
+            $this->db->begin_transaction();
+
             if ($maSua !== null) {
                 $p = $this->motDong(
-                    'SELECT TrangThai FROM PhieuYeuCauNhapThanhPham WHERE MaYeuCau=? AND MaQuanLyXuong=? FOR UPDATE',
-                    'ii', [$maSua, $nguoiLap]
+                    'SELECT MaPhieu, TrangThai
+                     FROM phieuyeucaunhapthanhpham
+                     WHERE MaYeuCau=? AND MaQuanLyXuong=?
+                     FOR UPDATE',
+                    'ii',
+                    [$maSua, $nguoiLap]
                 );
+
                 if (!$p || $p['TrangThai'] !== 'Nháp') {
-                    throw new RuntimeException('Chỉ được sửa phiếu Nháp của chính mình.');
+                    throw new RuntimeException(
+                        'Chỉ được sửa phiếu Nháp.'
+                    );
                 }
-                $this->thucThi(
-                    'UPDATE PhieuYeuCauNhapThanhPham SET NgayHoanThanhSanXuat=?, GhiChu=?, TrangThai=? WHERE MaYeuCau=?',
-                    'sssi', [$ngay, $ghiChu, $guiKiemDinh ? 'Chờ kiểm định' : 'Nháp', $maSua]
-                );
-                $this->thucThi('DELETE FROM ChiTietYeuCauNhapThanhPham WHERE MaYeuCau=?', 'i', [$maSua]);
+
                 $id = $maSua;
+                $maPhieu = $p['MaPhieu'];
+
+                $this->thucThi(
+                    'UPDATE phieuyeucaunhapthanhpham
+                     SET NgayHoanThanhSanXuat=?,
+                         GhiChu=?, TrangThai=?
+                     WHERE MaPhieu=?',
+                    'ssss',
+                    [$ngay, $ghiChu, $trangThai, $maPhieu]
+                );
+
+                $this->thucThi(
+                    'DELETE FROM chitietyeucaunhapthanhpham
+                     WHERE MaPhieu=?',
+                    's',
+                    [$maPhieu]
+                );
+
             } else {
-                $this->thucThi(
-                    'INSERT INTO PhieuYeuCauNhapThanhPham (MaQuanLyXuong, NgayLap, NgayHoanThanhSanXuat, GhiChu, TrangThai)
-                     VALUES (?, NOW(), ?, ?, ?)',
-                    'isss', [$nguoiLap, $ngay, $ghiChu, $guiKiemDinh ? 'Chờ kiểm định' : 'Nháp']
+                $row = $this->motDong(
+                    'SELECT COALESCE(MAX(MaYeuCau),0)+1 AS MaMoi
+                     FROM phieuyeucaunhapthanhpham'
                 );
-                $id = (int) $this->db->insert_id;
+
+                $id = (int)$row['MaMoi'];
+
+                do {
+                    $maPhieu = 'YCNTP'
+                        . date('ymd')
+                        . strtoupper(bin2hex(random_bytes(4)));
+
+                    $trung = $this->motDong(
+                        'SELECT MaPhieu
+                         FROM phieuyeucaunhapthanhpham
+                         WHERE MaPhieu=?',
+                        's',
+                        [$maPhieu]
+                    );
+                } while ($trung);
+
+                $moTa = 'Yêu cầu nhập thành phẩm';
+
+                $this->thucThi(
+                    'INSERT INTO phieuyeucaunhapthanhpham
+                     (MaPhieu, MoTa, MaYeuCau,
+                      MaQuanLyXuong, NgayLap,
+                      NgayHoanThanhSanXuat,
+                      GhiChu, TrangThai)
+                     VALUES (?, ?, ?, ?, NOW(), ?, ?, ?)',
+                    'ssiisss',
+                    [
+                        $maPhieu, $moTa, $id,
+                        $nguoiLap, $ngay,
+                        $ghiChu, $trangThai
+                    ]
+                );
             }
+
+            $row = $this->motDong(
+                'SELECT COALESCE(MAX(MaChiTietYeuCau),0)+1 AS MaMoi
+                 FROM chitietyeucaunhapthanhpham'
+            );
+
+            $maChiTiet = (int)$row['MaMoi'];
+
             foreach ($hang as $maTp => $luong) {
-                $this->thucThi(
-                    'INSERT INTO ChiTietYeuCauNhapThanhPham (MaYeuCau, MaThanhPham, SoLuongYeuCau) VALUES (?, ?, ?)',
-                    'iis', [$id, $maTp, $luong]
+                $hh = $this->motDong(
+                    "SELECT MaHang FROM hanghoa
+                     WHERE MaHang=CONCAT('DUYTP', ?)",
+                    'i',
+                    [$maTp]
                 );
+
+                if (!$hh) {
+                    throw new RuntimeException(
+                        'Không tìm thấy mã hàng của thành phẩm.'
+                    );
+                }
+
+                $maHang = $hh['MaHang'];
+
+                $this->thucThi(
+                    'INSERT INTO chitietyeucaunhapthanhpham
+                     (MaPhieu, MaHang, SoLuong,
+                      MaChiTietYeuCau, MaYeuCau,
+                      MaThanhPham, SoLuongYeuCau)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    'sssiiis',
+                    [
+                        $maPhieu,
+                        $maHang,
+                        $luong,
+                        $maChiTiet,
+                        $id,
+                        $maTp,
+                        $luong
+                    ]
+                );
+
+                $maChiTiet++;
             }
+
             $this->db->commit();
+
             return $id;
+
         } catch (Throwable $e) {
             $this->db->rollback();
             throw $e;
+
+        } finally {
+            $this->motDong(
+                "SELECT RELEASE_LOCK('thestars_nhap_tp_cap_ma')"
+            );
         }
     }
 
@@ -216,13 +333,29 @@ final class NhapThanhPham
         $this->db->begin_transaction();
         try {
             $p = $this->motDong(
-                'SELECT TrangThai FROM PhieuYeuCauNhapThanhPham WHERE MaYeuCau=? AND MaQuanLyXuong=? FOR UPDATE',
+                'SELECT TrangThai FROM phieuyeucaunhapthanhpham WHERE MaYeuCau=? AND MaQuanLyXuong=? FOR UPDATE',
                 'ii', [$maYeuCau, $nguoiLap]
             );
             if (!$p || $p['TrangThai'] !== 'Nháp') {
                 throw new RuntimeException('Phiếu không tồn tại hoặc đã gửi, không thể hủy.');
             }
-            $this->thucThi('DELETE FROM PhieuYeuCauNhapThanhPham WHERE MaYeuCau=?', 'i', [$maYeuCau]);
+            $this->thucThi(
+                'DELETE FROM chitietyeucaunhapthanhpham
+                 WHERE MaPhieu IN (
+                     SELECT MaPhieu
+                     FROM phieuyeucaunhapthanhpham
+                     WHERE MaYeuCau=?
+                 )',
+                'i',
+                [$maYeuCau]
+            );
+
+            $this->thucThi(
+                'DELETE FROM phieuyeucaunhapthanhpham
+                 WHERE MaYeuCau=?',
+                'i',
+                [$maYeuCau]
+            );
             $this->db->commit();
         } catch (Throwable $e) {
             $this->db->rollback();
@@ -235,13 +368,13 @@ final class NhapThanhPham
         $this->db->begin_transaction();
         try {
             $p = $this->motDong(
-                'SELECT TrangThai FROM PhieuYeuCauNhapThanhPham WHERE MaYeuCau=? AND MaQuanLyXuong=? FOR UPDATE',
+                'SELECT TrangThai FROM phieuyeucaunhapthanhpham WHERE MaYeuCau=? AND MaQuanLyXuong=? FOR UPDATE',
                 'ii', [$maYeuCau, $nguoiLap]
             );
             if (!$p || $p['TrangThai'] !== 'Nháp') {
                 throw new RuntimeException('Chỉ có thể gửi phiếu Nháp của chính mình.');
             }
-            $this->thucThi('UPDATE PhieuYeuCauNhapThanhPham SET TrangThai=? WHERE MaYeuCau=?',
+            $this->thucThi('UPDATE phieuyeucaunhapthanhpham SET TrangThai=? WHERE MaYeuCau=?',
                 'si', [$trangThaiMoi, $maYeuCau]);
             $this->db->commit();
         } catch (Throwable $e) {
@@ -254,13 +387,12 @@ final class NhapThanhPham
     public function layPhieuChoKiemDinh(): array
     {
         return $this->danhSach(
-            "SELECT p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat, p.GhiChu,
-                    tk.TenDangNhap AS NguoiLap, COUNT(ct.MaChiTietYeuCau) AS SoMatHang
-             FROM PhieuYeuCauNhapThanhPham p
-             JOIN TaiKhoan tk ON tk.MaTaiKhoan=p.MaQuanLyXuong
-             JOIN ChiTietYeuCauNhapThanhPham ct ON ct.MaYeuCau=p.MaYeuCau
+            "SELECT p.MaPhieu, p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat, p.GhiChu,
+                    CONVERT(0x5175E1BAA36E206CC3BD2078C6B0E1BB9F6E67 USING utf8mb4) AS NguoiLap, COUNT(ct.MaChiTietYeuCau) AS SoMatHang
+             FROM phieuyeucaunhapthanhpham p
+             JOIN chitietyeucaunhapthanhpham ct ON ct.MaYeuCau=p.MaYeuCau
              WHERE p.TrangThai='Chờ kiểm định'
-             GROUP BY p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat, p.GhiChu, tk.TenDangNhap
+             GROUP BY p.MaPhieu, p.MaYeuCau, p.NgayLap, p.NgayHoanThanhSanXuat, p.GhiChu
              ORDER BY p.NgayLap DESC, p.MaYeuCau DESC"
         );
     }
@@ -268,8 +400,7 @@ final class NhapThanhPham
     public function layPhieuChoKiemDinhTheoMa(int $maYeuCau): ?array
     {
         return $this->motDong(
-            "SELECT p.*, tk.TenDangNhap AS NguoiLap FROM PhieuYeuCauNhapThanhPham p
-             JOIN TaiKhoan tk ON tk.MaTaiKhoan=p.MaQuanLyXuong
+            "SELECT p.*, CONVERT(0x5175E1BAA36E206CC3BD2078C6B0E1BB9F6E67 USING utf8mb4) AS NguoiLap FROM phieuyeucaunhapthanhpham p
              WHERE p.MaYeuCau=? AND p.TrangThai='Chờ kiểm định'", 'i', [$maYeuCau]
         );
     }

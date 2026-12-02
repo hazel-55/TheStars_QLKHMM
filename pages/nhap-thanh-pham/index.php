@@ -52,7 +52,7 @@ ntpMoTrang('Yêu cầu nhập thành phẩm');
       <tbody>
       <?php foreach ($rows as $row): $rowId = (int)$row['MaYeuCau']; $isDraft = $row['TrangThai'] === 'Nháp'; ?>
         <tr>
-          <td><a class="ntp-code" href="chi-tiet.php?id=<?= $rowId ?>"><?= ntpHtml(ntpMaPhieu($rowId)) ?></a></td>
+          <td><a class="ntp-code" href="chi-tiet.php?id=<?= $rowId ?>"><?= ntpHtml($row['MaPhieu']) ?></a></td>
           <td><?= ntpHtml(ntpFmtDate($row['NgayLap'], true)) ?></td>
           <td><?= ntpHtml(ntpFmtDate($row['NgayHoanThanhSanXuat'])) ?></td>
           <td class="ntp-right"><?= (int)$row['SoMatHang'] ?></td>

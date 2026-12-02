@@ -2,6 +2,14 @@
 /** Bootstrap riêng cho UC nhập thành phẩm, không ảnh hưởng module Kiểm định cũ. */
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli' &&
+    !in_array($_SERVER['REMOTE_ADDR'] ?? '',
+    ['127.0.0.1', '::1'], true)) {
+    http_response_code(403);
+    exit('Chỉ hỗ trợ chạy demo trên localhost.');
+}
+
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -27,43 +35,20 @@ function ntpHtml(mixed $value): string
  */
 function ntpTaiKhoan(): array
 {
-    global $conn;
-    static $taiKhoan = null;
-    if ($taiKhoan !== null) {
-        return $taiKhoan;
-    }
-    try {
-        $result = $conn->query(
-            "SELECT MaTaiKhoan, TenDangNhap, VaiTro
-             FROM TaiKhoan
-             WHERE VaiTro = 'QUAN_LY_XUONG'
-             ORDER BY CASE WHEN TenDangNhap = 'qlx_duy' THEN 0 ELSE 1 END, MaTaiKhoan
-             LIMIT 1"
-        );
-        $row = $result->fetch_assoc();
-        $result->free();
-    } catch (Throwable $e) {
-        error_log('[NTP no-login] ' . $e->getMessage());
-        http_response_code(500);
-        exit('Không đọc được bảng TaiKhoan. Kiểm tra CSDL thestars_qlkhmm_db.');
-    }
-    if (!$row) {
-        http_response_code(500);
-        exit('Chưa có tài khoản QUAN_LY_XUONG trong bảng TaiKhoan. Hãy import dữ liệu mẫu của Duy.');
-    }
-    $taiKhoan = [
-        'MaTaiKhoan' => (int) $row['MaTaiKhoan'],
-        'TenDangNhap' => (string) $row['TenDangNhap'],
+    return [
+        'MaTaiKhoan' => 9001,
+        'TenDangNhap' => 'Quản lý xưởng',
         'VaiTro' => 'QUAN_LY_XUONG',
     ];
-    return $taiKhoan;
 }
 
-/** Bỏ kiểm tra đăng nhập cho các trang demo; giữ tên hàm để không phá mã cũ. */
 function ntpYeuCauVaiTro(string $vaiTro): void
 {
-    if ($vaiTro === 'QUAN_LY_XUONG') {
-        ntpTaiKhoan(); // Cần MaQuanLyXuong tồn tại trong DB để lập phiếu.
+    if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', [
+        '127.0.0.1', '::1'
+    ], true)) {
+        http_response_code(403);
+        exit('Chỉ hỗ trợ chạy demo trên localhost.');
     }
 }
 

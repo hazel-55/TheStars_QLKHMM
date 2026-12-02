@@ -37,7 +37,7 @@ ntpMoTrang($id ? 'Chỉnh sửa phiếu Nháp' : 'Lập phiếu yêu cầu nhậ
 <main class="app-main"><div class="ntp-wrap">
   <a class="ntp-back" href="<?= $id ? 'chi-tiet.php?id=' . $id : 'index.php' ?>">← Quay lại danh sách yêu cầu</a>
   <div class="ntp-page-head"><div><div class="ntp-eyebrow">QUẢN LÝ XƯỞNG / <?= $id ? 'CHỈNH SỬA BẢN NHÁP' : 'TẠO PHIẾU MỚI' ?></div>
-    <h1><?= $id ? 'Chỉnh sửa ' . ntpHtml(ntpMaPhieu($id)) : 'Lập phiếu yêu cầu nhập thành phẩm' ?></h1>
+    <h1><?= $id ? 'Chỉnh sửa ' . ntpHtml($phieu['MaPhieu']) : 'Lập phiếu yêu cầu nhập thành phẩm' ?></h1>
     <p class="ntp-lead">Điền thông tin lô sản xuất và danh sách thành phẩm cần đề nghị nhập kho.</p></div></div>
   <div class="ntp-stepper"><div class="ntp-step active"><span class="ntp-step-num">1</span>Thông tin yêu cầu</div><span class="ntp-step-sep"></span><div class="ntp-step active"><span class="ntp-step-num">2</span>Thành phẩm</div><span class="ntp-step-sep"></span><div class="ntp-step"><span class="ntp-step-num">3</span>Gửi kiểm định</div></div>
   <?php if ($flash): ?><div class="ntp-alert <?= $flash[0] === 'error' ? 'error' : 'success' ?>" role="alert"><?= ntpHtml($flash[1]) ?></div><?php endif; ?>
@@ -61,7 +61,7 @@ ntpMoTrang($id ? 'Chỉnh sửa phiếu Nháp' : 'Lập phiếu yêu cầu nhậ
         <td><select name="maThanhPham[]" class="ntp-product" aria-label="Thành phẩm dòng <?= $i + 1 ?>" required><option value="">— Chọn thành phẩm —</option>
           <?php foreach ($thanhPham as $tp): ?><option value="<?= (int)$tp['MaThanhPham'] ?>" data-unit="<?= ntpHtml($tp['DonViTinh']) ?>" <?= (string)$tp['MaThanhPham'] === (string)$item['MaThanhPham'] ? 'selected' : '' ?>><?= ntpHtml($tp['TenThanhPham']) ?></option><?php endforeach; ?></select></td>
         <td class="ntp-unit">—</td>
-        <td><input type="number" name="soLuong[]" min="0.01" max="9999999999999999" step="0.01" inputmode="decimal" placeholder="Nhập số lượng" value="<?= ntpHtml($item['SoLuongYeuCau']) ?>" aria-label="Số lượng dòng <?= $i + 1 ?>" required></td>
+        <td><input type="number" name="soLuong[]" min="0.01" max="999999999.99" step="0.01" inputmode="decimal" placeholder="Nhập số lượng" value="<?= ntpHtml($item['SoLuongYeuCau']) ?>" aria-label="Số lượng dòng <?= $i + 1 ?>" required></td>
         <td><button type="button" class="ntp-btn small danger ntp-remove">Xóa dòng</button></td>
       </tr><?php endforeach; ?></tbody></table></div>
       <div class="ntp-form-summary"><span>Số thành phẩm đã chọn <strong id="ntp-count">0</strong></span><span>Tổng số lượng <strong id="ntp-total">0</strong></span></div>
@@ -74,7 +74,7 @@ ntpMoTrang($id ? 'Chỉnh sửa phiếu Nháp' : 'Lập phiếu yêu cầu nhậ
   </form>
   <template id="ntp-row-template"><tr><td class="ntp-number"></td><td><select name="maThanhPham[]" class="ntp-product" required><option value="">— Chọn thành phẩm —</option>
     <?php foreach ($thanhPham as $tp): ?><option value="<?= (int)$tp['MaThanhPham'] ?>" data-unit="<?= ntpHtml($tp['DonViTinh']) ?>"><?= ntpHtml($tp['TenThanhPham']) ?></option><?php endforeach; ?></select></td>
-    <td class="ntp-unit">—</td><td><input type="number" name="soLuong[]" min="0.01" max="9999999999999999" step="0.01" inputmode="decimal" placeholder="Nhập số lượng" required></td>
+    <td class="ntp-unit">—</td><td><input type="number" name="soLuong[]" min="0.01" max="999999999.99" step="0.01" inputmode="decimal" placeholder="Nhập số lượng" required></td>
     <td><button type="button" class="ntp-btn small danger ntp-remove">Xóa dòng</button></td></tr></template>
 </div></main>
 <script src="<?= ntpHtml(rtrim($ntpMenu['baseUrl'], '/')) ?>/assets/js/nhap-thanh-pham.js?v=3" defer></script>
