@@ -1,3 +1,4 @@
+
 <?php
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -33,13 +34,13 @@ function dpkEscape($value)
 }
 
 /* =========================================
-   NHẬN MÃ PHIẾU
+   1. NHẬN MÃ PHIẾU
 ========================================= */
 
 $maYeuCau = trim(
     $_GET['maYeuCau']
-        ?? $_GET['maPhieu']
-        ?? ''
+    ?? $_GET['maPhieu']
+    ?? ''
 );
 
 $loaiNghiepVu = trim($_GET['loai'] ?? '');
@@ -64,7 +65,7 @@ if (
 }
 
 /* =========================================
-   XÁC ĐỊNH NGHIỆP VỤ
+   2. XÁC ĐỊNH NGHIỆP VỤ
 ========================================= */
 
 $laXuatThanhPham =
@@ -76,11 +77,10 @@ $laXuatNguyenLieu =
 $laNhapThanhPham =
     $loaiNghiepVu === 'Nhập thành phẩm';
 
-$choPhepLapLenh =
-    $laXuatThanhPham || $laXuatNguyenLieu;
+$choPhepLapLenh = true;
 
 /* =========================================
-   LẤY THÔNG TIN YÊU CẦU
+   3. LẤY THÔNG TIN YÊU CẦU
 ========================================= */
 
 try {
@@ -94,116 +94,11 @@ try {
         empty($yeuCau)
         || empty($yeuCau['thongTin'])
     ) {
-        throw new Exception(
-            'Không tìm thấy phiếu yêu cầu.'
-        );
+        throw new Exception('Không tìm thấy phiếu yêu cầu.');
     }
 
     $thongTinYeuCau = $yeuCau['thongTin'];
     $chiTietYeuCau = $yeuCau['chiTiet'] ?? [];
-
-    /* =========================================
-   PHÂN BỔ KHO TỰ ĐỘNG CHO THÀNH PHẨM
-========================================= */
-
-    $phanBoKho = [];
-    $tongSoLuongPhanBo = 0;
-    $coDuHang = true;
-
-    if ($laXuatThanhPham) {
-
-        foreach ($chiTietYeuCau as $dong) {
-
-            $maBienThe = trim($dong['maBienThe'] ?? '');
-            $tenHang = $dong['tenHang'] ?? '';
-            $soLuongCanXuat = (float)($dong['soLuongYeuCau'] ?? 0);
-
-            if ($maBienThe === '' || $soLuongCanXuat <= 0) {
-                continue;
-            }
-
-            $sqlKho = "
-            SELECT
-                tk.maKho,
-                tk.maBienThe,
-                (tk.soLuongTon - tk.soLuongGiuCho) AS soLuongKhaDung,
-                k.TenKho,
-                k.MaNhanVienKho,
-                nd.HoTen AS tenNhanVienKho
-            FROM tonkho tk
-            INNER JOIN Kho k
-                ON tk.maKho = k.MaKho
-            INNER JOIN NguoiDung nd
-                ON k.MaNhanVienKho = nd.MaNguoiDung
-            WHERE tk.maBienThe = ?
-              AND tk.soLuongTon > tk.soLuongGiuCho
-              AND k.TrangThai = 'Hoạt động'
-              AND k.MaKho IN (
-                    'K006', 'K007', 'K008', 'K009', 'K010'
-              )
-              AND nd.VaiTro = 'NHAN_VIEN_KHO'
-              AND nd.HoatDong = 1
-            ORDER BY tk.maKho
-        ";
-
-            $stmtKho = $conn->prepare($sqlKho);
-            $stmtKho->bind_param('s', $maBienThe);
-            $stmtKho->execute();
-
-            $resultKho = $stmtKho->get_result();
-
-            $soLuongConLai = $soLuongCanXuat;
-
-            while ($kho = $resultKho->fetch_assoc()) {
-
-                if ($soLuongConLai <= 0) {
-                    break;
-                }
-
-                $soLuongKhaDung = (float)$kho['soLuongKhaDung'];
-
-                $soLuongPhanBo = min(
-                    $soLuongConLai,
-                    $soLuongKhaDung
-                );
-
-                if ($soLuongPhanBo <= 0) {
-                    continue;
-                }
-
-                $maKho = $kho['maKho'];
-
-                if (!isset($phanBoKho[$maKho])) {
-
-                    $phanBoKho[$maKho] = [
-                        'maKho' => $maKho,
-                        'tenKho' => $kho['TenKho'],
-                        'maNhanVienKho' => $kho['MaNhanVienKho'],
-                        'tenNhanVienKho' => $kho['tenNhanVienKho'],
-                        'chiTiet' => [],
-                        'tongSoLuong' => 0
-                    ];
-                }
-
-                $phanBoKho[$maKho]['chiTiet'][] = [
-                    'maBienThe' => $maBienThe,
-                    'tenHang' => $tenHang,
-                    'soLuong' => $soLuongPhanBo
-                ];
-
-                $phanBoKho[$maKho]['tongSoLuong'] += $soLuongPhanBo;
-
-                $tongSoLuongPhanBo += $soLuongPhanBo;
-                $soLuongConLai -= $soLuongPhanBo;
-            }
-
-            $stmtKho->close();
-
-            if ($soLuongConLai > 0) {
-                $coDuHang = false;
-            }
-        }
-    }
 
     if (empty($chiTietYeuCau)) {
         throw new Exception(
@@ -221,65 +116,52 @@ try {
     ) {
         throw new Exception(
             'Phiếu yêu cầu không ở trạng thái Chờ xử lý. ' .
-                'Trạng thái hiện tại: ' .
-                ($trangThai !== '' ? $trangThai : 'Không xác định')
+            'Trạng thái hiện tại: ' . $trangThai
         );
     }
 
-    /*
-     * Chỉ lấy danh sách kho khi xuất nguyên liệu.
-     * Xuất thành phẩm tự tìm kho từ bảng tonkho.
-     */
+    /* =========================================
+       4. LẤY DANH SÁCH KHO
+    ========================================= */
 
     $danhSachKhoJS = [];
 
-    if ($laXuatNguyenLieu) {
+    $danhSachKho = $dieuPhoi->layDanhSachKho(
+        $loaiNghiepVu
+    );
 
-        $danhSachKho = $dieuPhoi->layDanhSachKho(
-            $loaiNghiepVu
-        );
+    foreach ($danhSachKho as $kho) {
 
-        foreach ($danhSachKho as $kho) {
+        $maKho = $kho['MaKho'] ?? '';
 
-            $maKho = $kho['MaKho']
-                ?? $kho['maKho']
-                ?? '';
-
-            if ($maKho === '') {
-                continue;
-            }
-
-            $nhanVien = $dieuPhoi->layNhanVienTheoKho(
-                $maKho
-            );
-
-            $danhSachKhoJS[$maKho] = [
-                'maKho' => $maKho,
-                'tenKho' => $kho['TenKho']
-                    ?? $kho['tenKho']
-                    ?? '',
-                'loaiKho' => $kho['LoaiKho']
-                    ?? $kho['loaiKho']
-                    ?? '',
-                'sucChua' => $kho['SucChua']
-                    ?? $kho['sucChua']
-                    ?? '',
-                'diaChi' => $kho['DiaChi']
-                    ?? $kho['diaChi']
-                    ?? '',
-                'maNhanVienKho' =>
-                $nhanVien['MaNhanVienKho'] ?? '',
-                'tenNhanVienKho' =>
-                $nhanVien['tenNhanVienKho'] ?? '',
-                'coNhanVien' => !empty($nhanVien)
-            ];
+        if ($maKho === '') {
+            continue;
         }
+
+        $nhanVien = $dieuPhoi->layNhanVienTheoKho($maKho);
+
+        $danhSachKhoJS[$maKho] = [
+            'maKho' => $maKho,
+            'tenKho' => $kho['TenKho'] ?? '',
+            'loaiKho' => $kho['LoaiKho'] ?? '',
+            'sucChua' => $kho['SucChua'] ?? '',
+            'diaChi' => $kho['DiaChi'] ?? '',
+            'maNhanVienKho' => $nhanVien['MaNhanVienKho'] ?? '',
+            'tenNhanVienKho' => $nhanVien['tenNhanVienKho'] ?? '',
+            'coNhanVien' => !empty($nhanVien)
+        ];
     }
+
+    if ($laXuatNguyenLieu) {
+        $loaiKhoCanChon = 'Nguyên liệu';
+    } else {
+        $loaiKhoCanChon = 'Thành phẩm';
+    }
+
 } catch (Throwable $e) {
 
     error_log(
-        'Chi tiết yêu cầu điều phối: ' .
-            $e->getMessage()
+        'Chi tiết yêu cầu điều phối: ' . $e->getMessage()
     );
 
     $_SESSION['thongbao_dieuphoi'] = $e->getMessage();
@@ -290,19 +172,7 @@ try {
 }
 
 /* =========================================
-   THÔNG TIN LOẠI KHO
-========================================= */
-
-if ($laXuatThanhPham) {
-    $loaiKhoCanChon = 'Tự động xác định theo tồn kho';
-} elseif ($laXuatNguyenLieu) {
-    $loaiKhoCanChon = 'Nguyên liệu';
-} else {
-    $loaiKhoCanChon = 'Thành phẩm';
-}
-
-/* =========================================
-   HIỂN THỊ GIAO DIỆN
+   5. HIỂN THỊ GIAO DIỆN
 ========================================= */
 
 renderHeader(
@@ -322,8 +192,8 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= dpkEscape(
-                $baseUrl . '/assets/css/dieu_phoi_kho.css?v=2'
-            ) ?>">
+        $baseUrl . '/assets/css/dieu_phoi_kho.css?v=10'
+    ) ?>">
 
 <div class="app-main">
     <main class="dpk-page">
@@ -358,8 +228,7 @@ renderSidebar(
                     <label>Mã yêu cầu</label>
                     <strong>
                         <?= dpkEscape(
-                            $thongTinYeuCau['maYeuCau']
-                                ?? $maYeuCau
+                            $thongTinYeuCau['maYeuCau'] ?? $maYeuCau
                         ) ?>
                     </strong>
                 </div>
@@ -391,13 +260,15 @@ renderSidebar(
                         <?php if ($laNhapThanhPham): ?>
 
                             <?= dpkEscape(
-                                $thongTinYeuCau['ngayHoanThanhSanXuat'] ?? 'Không có thông tin'
+                                $thongTinYeuCau['ngayHoanThanhSanXuat']
+                                ?? 'Không có thông tin'
                             ) ?>
 
                         <?php else: ?>
 
                             <?= dpkEscape(
-                                $thongTinYeuCau['thongTinGiaoNhan'] ?? 'Không có thông tin'
+                                $thongTinYeuCau['thongTinGiaoNhan']
+                                ?? 'Không có thông tin'
                             ) ?>
 
                         <?php endif; ?>
@@ -405,7 +276,7 @@ renderSidebar(
                 </div>
 
                 <div class="dpk-detail-item">
-                    <label>Loại kho</label>
+                    <label>Loại kho cần chọn</label>
                     <strong>
                         <?= dpkEscape($loaiKhoCanChon) ?>
                     </strong>
@@ -448,9 +319,7 @@ renderSidebar(
 
                     <tbody>
 
-                        <?php foreach (
-                            $chiTietYeuCau as $index => $item
-                        ): ?>
+                        <?php foreach ($chiTietYeuCau as $index => $item): ?>
 
                             <?php
 
@@ -458,26 +327,23 @@ renderSidebar(
 
                                 $maHang = $item['maBienThe'] ?? '';
                                 $tenHang = $item['tenHang'] ?? '';
-                                $soLuong =
-                                    $item['soLuongYeuCau'] ?? 0;
+                                $soLuong = $item['soLuongYeuCau'] ?? 0;
                                 $donVi = $item['donVi'] ?? '';
+
                             } elseif ($laNhapThanhPham) {
 
                                 $maHang = $item['maHang'] ?? '';
                                 $tenHang = $item['tenHang'] ?? '';
-                                $soLuong =
-                                    $item['soLuong']
+                                $soLuong = $item['soLuong']
                                     ?? $item['soLuongYeuCau']
                                     ?? 0;
                                 $donVi = $item['donVi'] ?? '';
+
                             } else {
 
-                                $maHang =
-                                    $item['maNguyenLieu'] ?? '';
-                                $tenHang =
-                                    $item['tenNguyenLieu'] ?? '';
-                                $soLuong =
-                                    $item['soLuongYeuCau'] ?? 0;
+                                $maHang = $item['maNguyenLieu'] ?? '';
+                                $tenHang = $item['tenNguyenLieu'] ?? '';
+                                $soLuong = $item['soLuongYeuCau'] ?? 0;
                                 $donVi = $item['donVi'] ?? '';
                             }
 
@@ -486,37 +352,25 @@ renderSidebar(
                             <tr>
                                 <td><?= $index + 1 ?></td>
 
-                                <td>
-                                    <?= dpkEscape($maHang) ?>
-                                </td>
+                                <td><?= dpkEscape($maHang) ?></td>
 
-                                <td>
-                                    <?= dpkEscape($tenHang) ?>
-                                </td>
+                                <td><?= dpkEscape($tenHang) ?></td>
 
                                 <?php if ($laXuatThanhPham): ?>
 
                                     <td>
-                                        <?= dpkEscape(
-                                            $item['mauSac'] ?? ''
-                                        ) ?>
+                                        <?= dpkEscape($item['mauSac'] ?? '') ?>
                                     </td>
 
                                     <td>
-                                        <?= dpkEscape(
-                                            $item['kichThuoc'] ?? ''
-                                        ) ?>
+                                        <?= dpkEscape($item['kichThuoc'] ?? '') ?>
                                     </td>
 
                                 <?php endif; ?>
 
-                                <td>
-                                    <?= dpkEscape($soLuong) ?>
-                                </td>
+                                <td><?= dpkEscape($soLuong) ?></td>
 
-                                <td>
-                                    <?= dpkEscape($donVi) ?>
-                                </td>
+                                <td><?= dpkEscape($donVi) ?></td>
                             </tr>
 
                         <?php endforeach; ?>
@@ -527,6 +381,8 @@ renderSidebar(
 
             </div>
 
+            <!-- GHI CHÚ -->
+
             <div class="dpk-note">
                 <strong>Ghi chú yêu cầu:</strong>
 
@@ -535,349 +391,209 @@ renderSidebar(
                     : 'Không có ghi chú.' ?>
             </div>
 
-            <!-- THÔNG BÁO XUẤT THÀNH PHẨM -->
+            <!-- FORM LẬP LỆNH -->
 
+            <form
+                action="lap_lenh.php"
+                method="post"
+                class="dpk-form">
 
-            <?php if ($laXuatThanhPham): ?>
+                <input
+                    type="hidden"
+                    name="maYeuCau"
+                    value="<?= dpkEscape($maYeuCau) ?>">
 
-                <div class="dpk-note">
-                    <strong>Phân bổ kho tự động</strong>
-
-                    Hệ thống kiểm tra tồn kho và tự động xác định kho,
-                    số lượng hàng hóa cùng nhân viên phụ trách.
-                </div>
+                <input
+                    type="hidden"
+                    name="loaiNghiepVu"
+                    value="<?= dpkEscape($loaiNghiepVu) ?>">
 
                 <div class="dpk-section-heading">
                     <h2>Thông tin phân công</h2>
+
+                    <p>
+                        Quản lý chọn kho. Nhân viên phụ trách được xác định tự động.
+                    </p>
                 </div>
 
-                <?php if (!empty($phanBoKho)): ?>
+                <div class="dpk-form-grid">
 
-                    <?php foreach ($phanBoKho as $kho): ?>
+                    <!-- CHỌN KHO -->
 
-                        <div class="dpk-card" style="margin-bottom: 16px;">
+                    <div class="dpk-form-group">
 
-                            <h3>
-                                <?= dpkEscape($kho['maKho']) ?>
-                                - <?= dpkEscape($kho['tenKho']) ?>
-                            </h3>
+                        <label for="maKho">
+                            <?= $laXuatNguyenLieu
+                                ? 'Chọn kho nguyên liệu'
+                                : 'Chọn kho thành phẩm' ?>
+                            <span>*</span>
+                        </label>
 
-                            <p>
-                                <strong>Mã nhân viên:</strong>
-                                <?= dpkEscape($kho['maNhanVienKho']) ?>
-                            </p>
+                        <select
+                            name="maKho"
+                            id="maKho"
+                            required>
 
-                            <p>
-                                <strong>Nhân viên phụ trách:</strong>
-                                <?= dpkEscape($kho['tenNhanVienKho']) ?>
-                            </p>
+                            <option value="">
+                                -- Chọn kho --
+                            </option>
 
-                            <p>
-                                <strong>Tổng số lượng phân bổ:</strong>
-                                <?= dpkEscape($kho['tongSoLuong']) ?>
-                            </p>
+                            <?php foreach ($danhSachKhoJS as $kho): ?>
 
-                            <div class="dpk-table-wrapper">
-                                <table class="dpk-table">
-                                    <thead>
-                                        <tr>
-                                            <th>STT</th>
-                                            <th>Mã biến thể</th>
-                                            <th>Tên thành phẩm</th>
-                                            <th>Số lượng phân bổ</th>
-                                        </tr>
-                                    </thead>
+                                <option
+                                    value="<?= dpkEscape($kho['maKho']) ?>"
+                                    <?= empty($kho['coNhanVien'])
+                                        ? 'disabled'
+                                        : '' ?>>
 
-                                    <tbody>
-                                        <?php foreach ($kho['chiTiet'] as $i => $item): ?>
-                                            <tr>
-                                                <td><?= $i + 1 ?></td>
-                                                <td><?= dpkEscape($item['maBienThe']) ?></td>
-                                                <td><?= dpkEscape($item['tenHang']) ?></td>
-                                                <td><?= dpkEscape($item['soLuong']) ?></td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
+                                    <?= dpkEscape(
+                                        $kho['maKho'] . ' - ' .
+                                        $kho['tenKho'] .
+                                        (empty($kho['coNhanVien'])
+                                            ? ' (Chưa phân công nhân viên)'
+                                            : '')
+                                    ) ?>
 
-                        </div>
+                                </option>
 
-                    <?php endforeach; ?>
+                            <?php endforeach; ?>
 
-                <?php else: ?>
+                        </select>
 
-                    <p>Không tìm thấy kho có thành phẩm khả dụng.</p>
-
-                <?php endif; ?>
-
-                <?php if (!$coDuHang): ?>
-
-                    <div class="dpk-note">
-                        <strong>Không đủ tồn kho:</strong>
-                        Một hoặc nhiều thành phẩm không đủ số lượng khả dụng
-                        để đáp ứng yêu cầu. Không nên lập lệnh cho đến khi bổ sung tồn kho.
                     </div>
 
-                <?php endif; ?>
+                    <!-- THÔNG TIN KHO -->
 
-            <?php endif; ?>
+                    <div class="dpk-form-group">
 
+                        <label>Thông tin kho</label>
 
-            <!-- THÔNG BÁO NHẬP THÀNH PHẨM -->
+                        <div
+                            class="dpk-auto-info"
+                            id="thongTinKho">
 
-            <?php if ($laNhapThanhPham): ?>
-
-                <div class="dpk-note">
-                    <strong>Chưa thể lập lệnh:</strong>
-
-                    Nghiệp vụ nhập thành phẩm cần được bổ sung cách
-                    lưu mã hàng vào chi tiết lệnh điều phối trước khi
-                    sử dụng chức năng này.
-                </div>
-
-            <?php endif; ?>
-
-            <!-- FORM LẬP LỆNH -->
-
-            <?php if ($choPhepLapLenh): ?>
-
-                <form
-                    action="lap_lenh.php"
-                    method="post"
-                    class="dpk-form">
-
-                    <input
-                        type="hidden"
-                        name="maYeuCau"
-                        value="<?= dpkEscape($maYeuCau) ?>">
-
-                    <input
-                        type="hidden"
-                        name="loaiNghiepVu"
-                        value="<?= dpkEscape($loaiNghiepVu) ?>">
-
-                    <div class="dpk-section-heading">
-                        <h2>Thông tin phân công</h2>
-
-                        <p>
-                            <?= $laXuatThanhPham
-                                ? 'Kho và nhân viên được xác định tự động.'
-                                : 'Chọn kho, hệ thống tự động hiển thị nhân viên phụ trách.' ?>
-                        </p>
-                    </div>
-
-                    <div class="dpk-form-grid">
-
-                        <?php if ($laXuatNguyenLieu): ?>
-
-                            <!-- CHỌN KHO NGUYÊN LIỆU -->
-
-                            <div class="dpk-form-group">
-
-                                <label for="maKho">
-                                    Chọn kho nguyên liệu
-                                    <span>*</span>
-                                </label>
-
-                                <select
-                                    name="maKho"
-                                    id="maKho"
-                                    required>
-
-                                    <option value="">
-                                        -- Chọn kho --
-                                    </option>
-
-                                    <?php foreach (
-                                        $danhSachKhoJS as $kho
-                                    ): ?>
-
-                                        <option
-                                            value="<?= dpkEscape(
-                                                        $kho['maKho']
-                                                    ) ?>"
-                                            <?= empty($kho['coNhanVien'])
-                                                ? 'disabled'
-                                                : '' ?>>
-
-                                            <?= dpkEscape(
-                                                $kho['maKho']
-                                                    . ' - '
-                                                    . $kho['tenKho']
-                                                    . (
-                                                        empty($kho['coNhanVien'])
-                                                        ? ' (Chưa phân công nhân viên)'
-                                                        : ''
-                                                    )
-                                            ) ?>
-
-                                        </option>
-
-                                    <?php endforeach; ?>
-
-                                </select>
-
-                            </div>
-
-                            <div class="dpk-form-group">
-
-                                <label>Thông tin kho</label>
-
-                                <div
-                                    class="dpk-auto-info"
-                                    id="thongTinKho">
-
-                                    Chọn kho để hiển thị thông tin.
-
-                                </div>
-
-                            </div>
-
-                            <div class="dpk-form-group dpk-full">
-
-                                <label>
-                                    Nhân viên phụ trách kho
-                                </label>
-
-                                <div
-                                    class="dpk-auto-info"
-                                    id="nhanVienKho">
-
-                                    Chọn kho để hiển thị nhân viên phụ trách.
-
-                                </div>
-
-                            </div>
-
-                        <?php endif; ?>
-
-                        <!-- GHI CHÚ -->
-
-                        <div class="dpk-form-group dpk-full">
-
-                            <label for="ghiChu">
-                                Ghi chú phân công
-                            </label>
-
-                            <textarea
-                                name="ghiChu"
-                                id="ghiChu"
-                                rows="4"
-                                maxlength="500"
-                                placeholder="Nhập ghi chú nếu có..."></textarea>
+                            Chọn kho để hiển thị thông tin.
 
                         </div>
 
                     </div>
 
-                    <div class="dpk-form-actions">
+                    <!-- NHÂN VIÊN -->
 
-                        <a
-                            href="index.php"
-                            class="dpk-button">
+                    <div class="dpk-form-group dpk-full">
 
-                            Hủy
+                        <label>Nhân viên phụ trách kho</label>
 
-                        </a>
+                        <div
+                            class="dpk-auto-info"
+                            id="nhanVienKho">
 
-                        <button
-                            type="submit"
-                            name="xacNhan"
-                            value="1"
-                            id="btnLapLenh"
-                            class="dpk-button dpk-primary"
-                            <?= $laXuatThanhPham ? '' : 'disabled' ?>>
+                            Chọn kho để hiển thị nhân viên phụ trách.
 
-                            Lập lệnh điều phối
-
-                        </button>
+                        </div>
 
                     </div>
 
-                </form>
+                    <!-- GHI CHÚ -->
 
-            <?php else: ?>
+                    <div class="dpk-form-group dpk-full">
+
+                        <label for="ghiChu">
+                            Ghi chú phân công
+                        </label>
+
+                        <textarea
+                            name="ghiChu"
+                            id="ghiChu"
+                            rows="4"
+                            maxlength="500"
+                            placeholder="Nhập ghi chú nếu có..."></textarea>
+
+                    </div>
+
+                </div>
 
                 <div class="dpk-form-actions">
 
-                    <a
-                        href="index.php"
-                        class="dpk-button">
-
-                        Quay lại danh sách
-
+                    <a href="index.php" class="dpk-button">
+                        Hủy
                     </a>
+
+                    <button
+                        type="submit"
+                        name="xacNhan"
+                        value="1"
+                        id="btnLapLenh"
+                        class="dpk-button dpk-primary"
+                        disabled>
+
+                        Lập lệnh điều phối
+
+                    </button>
 
                 </div>
 
-            <?php endif; ?>
+            </form>
 
         </div>
 
     </main>
 </div>
 
-<?php if ($laXuatNguyenLieu): ?>
+<script>
+    var danhSachKho = <?= json_encode(
+        $danhSachKhoJS,
+        JSON_UNESCAPED_UNICODE
+        | JSON_HEX_TAG
+        | JSON_HEX_APOS
+        | JSON_HEX_QUOT
+        | JSON_HEX_AMP
+    ) ?>;
 
-    <script>
-        var danhSachKho = <?= json_encode(
-                                $danhSachKhoJS,
-                                JSON_UNESCAPED_UNICODE
-                                    | JSON_HEX_TAG
-                                    | JSON_HEX_APOS
-                                    | JSON_HEX_QUOT
-                                    | JSON_HEX_AMP
-                            ) ?>;
+    var maKhoSelect = document.getElementById('maKho');
+    var thongTinKho = document.getElementById('thongTinKho');
+    var nhanVienKho = document.getElementById('nhanVienKho');
+    var btnLapLenh = document.getElementById('btnLapLenh');
 
-        var maKhoSelect = document.getElementById('maKho');
-        var thongTinKho = document.getElementById('thongTinKho');
-        var nhanVienKho = document.getElementById('nhanVienKho');
-        var btnLapLenh = document.getElementById('btnLapLenh');
+    maKhoSelect.addEventListener('change', function() {
 
-        maKhoSelect.addEventListener('change', function() {
+        var maKho = this.value;
+        var kho = danhSachKho[maKho];
 
-            var maKho = this.value;
-            var kho = danhSachKho[maKho];
+        btnLapLenh.disabled = true;
 
-            btnLapLenh.disabled = true;
-
-            if (!kho) {
-
-                thongTinKho.textContent =
-                    'Chọn kho để hiển thị thông tin.';
-
-                nhanVienKho.textContent =
-                    'Chọn kho để hiển thị nhân viên phụ trách.';
-
-                return;
-            }
+        if (!kho) {
 
             thongTinKho.textContent =
-                'Mã kho: ' + kho.maKho +
-                ' | Tên kho: ' + kho.tenKho +
-                ' | Loại kho: ' + kho.loaiKho +
-                ' | Sức chứa: ' + kho.sucChua +
-                ' | Địa chỉ: ' + kho.diaChi;
+                'Chọn kho để hiển thị thông tin.';
 
-            if (kho.coNhanVien && kho.maNhanVienKho) {
+            nhanVienKho.textContent =
+                'Chọn kho để hiển thị nhân viên phụ trách.';
 
-                nhanVienKho.textContent =
-                    'Mã nhân viên: ' + kho.maNhanVienKho +
-                    ' | Họ tên: ' + kho.tenNhanVienKho;
+            return;
+        }
 
-                btnLapLenh.disabled = false;
+        thongTinKho.textContent =
+            'Mã kho: ' + kho.maKho +
+            ' | Tên kho: ' + kho.tenKho +
+            ' | Loại kho: ' + kho.loaiKho +
+            ' | Sức chứa: ' + kho.sucChua +
+            ' | Địa chỉ: ' + kho.diaChi;
 
-            } else {
+        if (kho.coNhanVien && kho.maNhanVienKho) {
 
-                nhanVienKho.textContent =
-                    'Kho này chưa được phân công nhân viên hoạt động.';
+            nhanVienKho.textContent =
+                'Mã nhân viên: ' + kho.maNhanVienKho +
+                ' | Họ tên: ' + kho.tenNhanVienKho;
 
-                btnLapLenh.disabled = true;
-            }
-        });
-    </script>
+            btnLapLenh.disabled = false;
 
-<?php endif; ?>
+        } else {
+
+            nhanVienKho.textContent =
+                'Kho chưa được phân công nhân viên hoạt động.';
+        }
+    });
+</script>
 
 <?php renderFooter(); ?>
