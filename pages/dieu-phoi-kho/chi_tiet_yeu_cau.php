@@ -1,4 +1,3 @@
-
 <?php
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -12,15 +11,16 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
-
 $baseUrl = $menuConfig['baseUrl'];
-$userName = 'Lê Hoàng Yến';
-$role = 'QUAN_LY_KHO';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Quản lý kho',
-    'items' => [],
-];
+// Lấy vai trò từ session
+$role = $_SESSION['vaiTro'] ?? '';
+
+$roleConfig = $menuConfig['roles'][$role];
+
+// Lấy thông tin người dùng từ session
+$maNguoiLap = $_SESSION['maNguoiDung'] ?? '';
+$userName = $_SESSION['hoTen'] ?? '';
 
 $dieuPhoi = new DieuPhoiKho($conn);
 
@@ -39,8 +39,8 @@ function dpkEscape($value)
 
 $maYeuCau = trim(
     $_GET['maYeuCau']
-    ?? $_GET['maPhieu']
-    ?? ''
+        ?? $_GET['maPhieu']
+        ?? ''
 );
 
 $loaiNghiepVu = trim($_GET['loai'] ?? '');
@@ -116,7 +116,7 @@ try {
     ) {
         throw new Exception(
             'Phiếu yêu cầu không ở trạng thái Chờ xử lý. ' .
-            'Trạng thái hiện tại: ' . $trangThai
+                'Trạng thái hiện tại: ' . $trangThai
         );
     }
 
@@ -157,7 +157,6 @@ try {
     } else {
         $loaiKhoCanChon = 'Thành phẩm';
     }
-
 } catch (Throwable $e) {
 
     error_log(
@@ -192,8 +191,8 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= dpkEscape(
-        $baseUrl . '/assets/css/dieu_phoi_kho.css?v=10'
-    ) ?>">
+                $baseUrl . '/assets/css/dieu_phoi_kho.css?v=10'
+            ) ?>">
 
 <div class="app-main">
     <main class="dpk-page">
@@ -261,14 +260,14 @@ renderSidebar(
 
                             <?= dpkEscape(
                                 $thongTinYeuCau['ngayHoanThanhSanXuat']
-                                ?? 'Không có thông tin'
+                                    ?? 'Không có thông tin'
                             ) ?>
 
                         <?php else: ?>
 
                             <?= dpkEscape(
                                 $thongTinYeuCau['thongTinGiaoNhan']
-                                ?? 'Không có thông tin'
+                                    ?? 'Không có thông tin'
                             ) ?>
 
                         <?php endif; ?>
@@ -329,7 +328,6 @@ renderSidebar(
                                 $tenHang = $item['tenHang'] ?? '';
                                 $soLuong = $item['soLuongYeuCau'] ?? 0;
                                 $donVi = $item['donVi'] ?? '';
-
                             } elseif ($laNhapThanhPham) {
 
                                 $maHang = $item['maHang'] ?? '';
@@ -338,7 +336,6 @@ renderSidebar(
                                     ?? $item['soLuongYeuCau']
                                     ?? 0;
                                 $donVi = $item['donVi'] ?? '';
-
                             } else {
 
                                 $maHang = $item['maNguyenLieu'] ?? '';
@@ -448,10 +445,10 @@ renderSidebar(
 
                                     <?= dpkEscape(
                                         $kho['maKho'] . ' - ' .
-                                        $kho['tenKho'] .
-                                        (empty($kho['coNhanVien'])
-                                            ? ' (Chưa phân công nhân viên)'
-                                            : '')
+                                            $kho['tenKho'] .
+                                            (empty($kho['coNhanVien'])
+                                                ? ' (Chưa phân công nhân viên)'
+                                                : '')
                                     ) ?>
 
                                 </option>
@@ -542,13 +539,13 @@ renderSidebar(
 
 <script>
     var danhSachKho = <?= json_encode(
-        $danhSachKhoJS,
-        JSON_UNESCAPED_UNICODE
-        | JSON_HEX_TAG
-        | JSON_HEX_APOS
-        | JSON_HEX_QUOT
-        | JSON_HEX_AMP
-    ) ?>;
+                            $danhSachKhoJS,
+                            JSON_UNESCAPED_UNICODE
+                                | JSON_HEX_TAG
+                                | JSON_HEX_APOS
+                                | JSON_HEX_QUOT
+                                | JSON_HEX_AMP
+                        ) ?>;
 
     var maKhoSelect = document.getElementById('maKho');
     var thongTinKho = document.getElementById('thongTinKho');

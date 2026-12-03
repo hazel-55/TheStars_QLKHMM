@@ -15,19 +15,14 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
 
-$role = 'QUAN_LY_KHO';
+// Lấy vai trò từ session
+$role = $_SESSION['vaiTro'] ?? '';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Quản lý kho',
-    'items' => []
-];
+$roleConfig = $menuConfig['roles'][$role];
 
-/* =====================================
-   1. LẤY THÔNG TIN NGƯỜI DÙNG
-===================================== */
-
-$maNguoiLap = 'QLK001';
-$userName = 'Lê Hoàng Yến';
+// Lấy thông tin người dùng từ session
+$maNguoiLap = $_SESSION['maNguoiDung'] ?? '';
+$userName = $_SESSION['hoTen'] ?? '';
 
 /* =====================================
    2. KHỞI TẠO CLASS

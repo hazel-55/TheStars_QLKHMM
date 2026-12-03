@@ -14,51 +14,63 @@ class TiepNhanLenhDP
     // LẤY DANH SÁCH LỆNH THEO NHÂN VIÊN
     // =========================================
 
+
     public function layDanhSachLenhTheoNhanVien($maNhanVien)
     {
         $ketQua = [];
 
         $sql = "
-            SELECT
-                ld.maLenh,
-                ld.ngayLap,
-                ld.loaiNghiepVu,
-                ld.maNguoiLap,
-                ld.maNhanVienKho,
+        SELECT
+            ld.maLenh,
+            ld.ngayLap,
+            ld.loaiNghiepVu,
+            ld.maNguoiLap,
+            ld.maNhanVienKho,
+            ld.maYCXTP,
+            ld.maYCXNL,
+            ld.trangThai,
+            ld.thoiGianTiepNhan,
+            ld.ghiChu,
+
+            nd.HoTen AS tenNguoiLap,
+
+            COALESCE(
                 ld.maYCXTP,
                 ld.maYCXNL,
-                ld.trangThai,
-                ld.thoiGianTiepNhan,
-                ld.ghiChu,
+                ld.maYCCK,
+                ld.maBBHangLoi,
+                ld.maBBHoanTra,
+                ld.maYCNhapTP,
+                ld.maDonNCC
+            ) AS maPhieu,
 
-                nd.HoTen AS tenNguoiLap,
+            (
+                SELECT GROUP_CONCAT(DISTINCT k.TenKho SEPARATOR ', ')
+                FROM ChiTietDieuPhoi ct
+                LEFT JOIN ViTriKho vt
+                    ON ct.maViTriXuat = vt.maViTri
+                LEFT JOIN Kho k
+                    ON vt.maKho = k.MaKho
+                WHERE ct.maLenh = ld.maLenh
+            ) AS tenKho,
 
-                COALESCE(
-                    ld.maYCXTP,
-                    ld.maYCXNL,
-                    ld.maYCCK,
-                    ld.maBBHangLoi,
-                    ld.maBBHoanTra,
-                    ld.maYCNhapTP,
-                    ld.maDonNCC
-                ) AS maPhieu,
+            (
+                SELECT COUNT(*)
+                FROM ChiTietDieuPhoi ct
+                WHERE ct.maLenh = ld.maLenh
+            ) AS soDongChiTiet
 
-                (
-                    SELECT COUNT(*)
-                    FROM ChiTietDieuPhoi ct
-                    WHERE ct.maLenh = ld.maLenh
-                ) AS soDongChiTiet
+        FROM LenhDieuPhoi ld
 
-            FROM LenhDieuPhoi ld
+        LEFT JOIN NguoiDung nd
+            ON ld.maNguoiLap = nd.MaNguoiDung
 
-            LEFT JOIN NguoiDung nd
-                ON ld.maNguoiLap = nd.MaNguoiDung
+        WHERE ld.maNhanVienKho = ?
+          AND TRIM(COALESCE(ld.trangThai, ''))
+              IN ('Chờ tiếp nhận', 'Đã tiếp nhận')
 
-            WHERE ld.maNhanVienKho = ?
-             AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận')
-
-            ORDER BY ld.ngayLap DESC, ld.maLenh DESC
-        ";
+        ORDER BY ld.ngayLap DESC, ld.maLenh DESC
+    ";
 
         $stmt = $this->conn->prepare($sql);
 
@@ -285,101 +297,73 @@ LIMIT 1
         // =========================================
 
         $sqlChiTiet = "
-            SELECT
-                ct.maLenh,
-                ct.sttDong,
-                ct.maBienThe,
-                ct.maNguyenLieu,
+    SELECT
+        ct.maLenh,
+        ct.sttDong,
+        ct.maBienThe,
+        ct.maNguyenLieu,
 
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN ct.maNguyenLieu
+        CASE
+            WHEN ct.maNguyenLieu IS NOT NULL
+                 AND ct.maNguyenLieu <> ''
+                THEN ct.maNguyenLieu
+            ELSE ct.maBienThe
+        END AS maHang,
 
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN ct.maHang
+        ct.soLuong,
+        ct.soLuong AS soLuongYeuCau,
+        ct.ghiChu,
 
-                    ELSE ct.maBienThe
-                END AS maHang,
+        bt.mauSac,
+        bt.kichThuoc,
+        bt.maHangHoa,
 
-                ct.soLuong,
-                ct.soLuong AS soLuongYeuCau,
-                ct.ghiChu,
+        CASE
+            WHEN ct.maNguyenLieu IS NOT NULL
+                 AND ct.maNguyenLieu <> ''
+                THEN nl.TenNguyenLieu
+            ELSE hh.TenHang
+        END AS tenHang,
 
-                bt.mauSac,
-                bt.kichThuoc,
-                bt.maHangHoa,
+        CASE
+            WHEN ct.maNguyenLieu IS NOT NULL
+                 AND ct.maNguyenLieu <> ''
+                THEN nl.DonViTinh
+            ELSE hh.DonViTinh
+        END AS donVi,
 
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN nl.TenNguyenLieu
+        CASE
+            WHEN ct.maNguyenLieu IS NOT NULL
+                 AND ct.maNguyenLieu <> ''
+                THEN nl.DonViTinh
+            ELSE hh.DonViTinh
+        END AS donViTinh,
 
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.TenHang
+        nl.TenNguyenLieu AS tenNguyenLieu,
+        nl.DonViTinh AS donViNguyenLieu,
 
-                    ELSE hh.TenHang
-                END AS tenHang,
+        CASE
+            WHEN ct.maNguyenLieu IS NOT NULL
+                 AND ct.maNguyenLieu <> ''
+                THEN NULL
+            ELSE hh.DanhMuc
+        END AS danhMucHang
 
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN nl.DonViTinh
+    FROM ChiTietDieuPhoi ct
 
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.DonViTinh
+    LEFT JOIN BienTheHangHoa bt
+        ON ct.maBienThe = bt.maBienThe
 
-                    ELSE hh.DonViTinh
-                END AS donVi,
+    LEFT JOIN HangHoa hh
+        ON bt.maHangHoa = hh.MaHang
 
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN nl.DonViTinh
+    LEFT JOIN NguyenLieu nl
+        ON ct.maNguyenLieu = nl.MaNguyenLieu
 
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.DonViTinh
+    WHERE ct.maLenh = ?
 
-                    ELSE hh.DonViTinh
-                END AS donViTinh,
-
-                nl.TenNguyenLieu AS tenNguyenLieu,
-                nl.DonViTinh AS donViNguyenLieu,
-
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN NULL
-
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.DanhMuc
-
-                    ELSE hh.DanhMuc
-                END AS danhMucHang
-
-            FROM ChiTietDieuPhoi ct
-
-            LEFT JOIN BienTheHangHoa bt
-                ON ct.maBienThe = bt.maBienThe
-
-            LEFT JOIN HangHoa hh
-                ON bt.maHangHoa = hh.MaHang
-
-            LEFT JOIN HangHoa hh2
-                ON ct.maHang = hh2.MaHang
-
-            LEFT JOIN NguyenLieu nl
-                ON ct.maNguyenLieu = nl.MaNguyenLieu
-
-            WHERE ct.maLenh = ?
-
-            ORDER BY ct.sttDong ASC
-        ";
+    ORDER BY ct.sttDong ASC
+";
 
         $stmt = $this->conn->prepare($sqlChiTiet);
 
@@ -422,26 +406,25 @@ LIMIT 1
             $this->conn->begin_transaction();
 
             // =========================================
-            // 1. LẤY LỆNH
+            // 1. LẤY THÔNG TIN LỆNH
             // =========================================
 
             $sql = "
-                SELECT
-                    ld.maLenh,
-                    ld.trangThai,
-                    ld.maYCXTP,
-                    ld.maYCXNL,
-                    ld.maYCNhapTP
+            SELECT
+                ld.maLenh,
+                ld.trangThai,
+                ld.maYCXTP,
+                ld.maYCXNL,
+                ld.maYCNhapTP
 
-                FROM LenhDieuPhoi ld
+            FROM LenhDieuPhoi ld
 
-                WHERE ld.maLenh = ?
-                  AND ld.maNhanVienKho = ?
+            WHERE ld.maLenh = ?
+              AND ld.maNhanVienKho = ?
 
-                LIMIT 1
-
-                FOR UPDATE
-            ";
+            LIMIT 1
+            FOR UPDATE
+        ";
 
             $stmt = $this->conn->prepare($sql);
 
@@ -464,20 +447,22 @@ LIMIT 1
                 );
             }
 
-            if (trim($lenh['trangThai'] ?? '') === 'Đã hủy') {
+            $trangThaiHienTai = trim($lenh['trangThai'] ?? '');
+
+            if ($trangThaiHienTai === 'Đã hủy') {
                 throw new RuntimeException(
                     'Lệnh này đã bị hủy, không thể tiếp nhận.'
                 );
             }
 
-            if (trim($lenh['trangThai'] ?? '') !== 'Chờ tiếp nhận') {
+            if ($trangThaiHienTai !== 'Chờ tiếp nhận') {
                 throw new RuntimeException(
                     'Lệnh đã được tiếp nhận hoặc không còn hợp lệ.'
                 );
             }
 
             // =========================================
-            // 2. XÁC ĐỊNH NGHIỆP VỤ
+            // 2. XÁC ĐỊNH LOẠI NGHIỆP VỤ
             // =========================================
 
             $laXuatThanhPham = !empty($lenh['maYCXTP']);
@@ -496,23 +481,23 @@ LIMIT 1
 
             // =========================================
             // 3. LẤY CHI TIẾT LỆNH
+            // KHÔNG TRUY VẤN maHang
             // =========================================
 
             $sqlChiTiet = "
-                SELECT
-                    maBienThe,
-                    maNguyenLieu,
-                    maHang,
-                    soLuong
+            SELECT
+                maBienThe,
+                maNguyenLieu,
+                soLuong
 
-                FROM ChiTietDieuPhoi
+            FROM ChiTietDieuPhoi
 
-                WHERE maLenh = ?
+            WHERE maLenh = ?
 
-                ORDER BY sttDong ASC
+            ORDER BY sttDong ASC
 
-                FOR UPDATE
-            ";
+            FOR UPDATE
+        ";
 
             $stmt = $this->conn->prepare($sqlChiTiet);
 
@@ -549,9 +534,8 @@ LIMIT 1
 
                 $maBienThe = trim($dong['maBienThe'] ?? '');
                 $maNguyenLieu = trim($dong['maNguyenLieu'] ?? '');
-                $maHang = trim($dong['maHang'] ?? '');
 
-                $soLuong = (float)$dong['soLuong'];
+                $soLuong = (float)($dong['soLuong'] ?? 0);
 
                 if ($soLuong <= 0) {
                     throw new RuntimeException(
@@ -559,40 +543,44 @@ LIMIT 1
                     );
                 }
 
+                // Xuất nguyên liệu
                 if ($laXuatNguyenLieu && $maNguyenLieu === '') {
                     throw new RuntimeException(
                         'Chi tiết xuất nguyên liệu chưa có mã nguyên liệu.'
                     );
                 }
 
-                if ($laNhapThanhPham && $maHang === '') {
-                    throw new RuntimeException(
-                        'Chi tiết nhập thành phẩm chưa có mã hàng.'
-                    );
-                }
-
+                // Xuất thành phẩm
                 if ($laXuatThanhPham && $maBienThe === '') {
                     throw new RuntimeException(
                         'Chi tiết xuất thành phẩm chưa có mã biến thể.'
                     );
                 }
+
+                // Nhập thành phẩm
+                // Mã biến thể được lưu trong maBienThe
+                if ($laNhapThanhPham && $maBienThe === '') {
+                    throw new RuntimeException(
+                        'Chi tiết nhập thành phẩm chưa có mã biến thể.'
+                    );
+                }
             }
 
             // =========================================
-            // 5. CẬP NHẬT TRẠNG THÁI LỆNH
+            // 5. CẬP NHẬT TRẠNG THÁI
             // =========================================
 
             $sqlTrangThai = "
-                UPDATE LenhDieuPhoi
+            UPDATE LenhDieuPhoi
 
-                SET
-                    trangThai = 'Đã tiếp nhận',
-                    thoiGianTiepNhan = NOW()
+            SET
+                trangThai = 'Đã tiếp nhận',
+                thoiGianTiepNhan = NOW()
 
-                WHERE maLenh = ?
-                  AND maNhanVienKho = ?
-                  AND trangThai = 'Chờ tiếp nhận'
-            ";
+            WHERE maLenh = ?
+              AND maNhanVienKho = ?
+              AND trangThai = 'Chờ tiếp nhận'
+        ";
 
             $stmtTrangThai = $this->conn->prepare($sqlTrangThai);
 

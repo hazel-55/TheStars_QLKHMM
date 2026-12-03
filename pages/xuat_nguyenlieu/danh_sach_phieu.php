@@ -12,22 +12,16 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 
-$baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
-$username = 'Quản lý xưởng';
-
-
-$maNhanVien = 'NVX001';
-$userName = 'Lê Hoàng Yến';
-$role = 'QUAN_LY_XUONG';
 
 $baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Chưa xác định vai trò',
-    'items' => [],
-];
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
+
+$roleConfig = $menuConfig['roles'][$role];
+
+$maxuong = 'XUONG001';
 
 $xuatNguyenLieu = new XuatNguyenLieu($conn);
 
@@ -63,7 +57,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=5', ENT_QUOTES, 'UTF-8') ?>">
+    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=7', ENT_QUOTES, 'UTF-8') ?>">
 
 <div class="app-main">
     <main class="xnl-page">

@@ -8,21 +8,14 @@ require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/leHoangYen/tiepnhanlenhdp/clstiepnhanlenhdp.php';
 
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
+
 $baseUrl = $menuConfig['baseUrl'];
 
-// TẠM THỜI: Kiểm thử bằng tài khoản nhân viên Kiệt
-$_SESSION['maNhanVienKho'] = 'NVK000002';
-$_SESSION['tenNhanVienKho'] = 'Nguyễn Minh Tuấn';
+$maNhanVien = $_SESSION['maNhanVienKho'] ?? '';
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
-$maNhanVien = $_SESSION['maNhanVienKho'];
-$userName = $_SESSION['tenNhanVienKho'];
-
-$role = 'NHAN_VIEN_KHO';
-
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Nhân viên kho',
-    'items' => []
-];
+$roleConfig = $menuConfig['roles'][$role];
 
 $lopTiepNhan = new TiepNhanLenhDP($conn);
 

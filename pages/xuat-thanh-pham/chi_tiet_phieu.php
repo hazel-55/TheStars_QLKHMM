@@ -12,12 +12,11 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
 
-$role = 'BO_PHAN_BAN_HANG';
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Bộ phận bán hàng',
-    'items' => []
-];
+$roleConfig = $menuConfig['roles'][$role];
 
 $maPhieu = isset($_GET['maphieu'])
     ? trim($_GET['maphieu'])

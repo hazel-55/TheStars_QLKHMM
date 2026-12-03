@@ -11,21 +11,15 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
-$username = 'Quản lý xưởng';
 
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
-$maNhanVien = 'NVX001';
-$userName = 'Lê Hoàng Yến';
-$role = 'QUAN_LY_XUONG';
+$roleConfig = $menuConfig['roles'][$role];
 
-$baseUrl = $menuConfig['baseUrl'];
 $maxuong = 'XUONG001';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Chưa xác định vai trò',
-    'items' => [],
-];
 
 $xuatNguyenLieu = new XuatNguyenLieu($conn);
 

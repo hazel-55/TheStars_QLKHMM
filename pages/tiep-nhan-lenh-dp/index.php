@@ -13,23 +13,11 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
 
-// =====================================
-// THÔNG TIN NHÂN VIÊN KHO KIỂM THỬ
-// =====================================
-// TẠM THỜI: Kiểm thử bằng tài khoản nhân viên Kiệt
-$_SESSION['maNhanVienKho'] = 'NVK000002';
-$_SESSION['tenNhanVienKho'] = 'Nguyễn Minh Tuấn';
+$maNhanVien = $_SESSION['maNhanVienKho'] ?? '';
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
-// Lấy thông tin nhân viên từ session
-$maNhanVien = $_SESSION['maNhanVienKho'];
-$userName = $_SESSION['tenNhanVienKho'];
-// Vai trò nhân viên kho
-$role = 'NHAN_VIEN_KHO';
-
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Nhân viên kho',
-    'items' => []
-];
+$roleConfig = $menuConfig['roles'][$role];
 
 // Khởi tạo class với kết nối database
 $tiepNhanLenh = new TiepNhanLenhDP($conn);
