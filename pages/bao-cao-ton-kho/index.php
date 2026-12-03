@@ -8,15 +8,7 @@ require_once __DIR__ . '/../lap-phieu-kiem-ke/bootstrap.php';
 require_once __DIR__ . '/../../class/tranTrungKien/baoCaoTonKho/clsBaoCaoTonKho.php';
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-$id = (string) ($_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '');
-// Chế độ đọc thử chỉ bật cho máy chủ PHP cục bộ do người dùng khởi chạy.
-if ($id === '' && PHP_SAPI === 'cli-server' && kienLocal() && getenv('KIEN_TEST_BAO_CAO') === '1') {
-    $id = 'NVQL001';
-}
-if ($id === '') {
-    http_response_code(403);
-    exit('Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
-}
+$id = kienRequireSession('QUAN_LY_KHO');
 
 function thamSoBaoCao(string $ten, string $macDinh = ''): string
 {
@@ -52,17 +44,16 @@ $rows = [];
 
 try {
     $model = new clsBaoCaoTonKho(kienDb());
-    $user = $model->nguoiQuanLy($id);
-    if (!$user) {
-        http_response_code(403);
-        exit('Chức năng này dành cho Quản lý kho đang hoạt động.');
-    }
+    $user = kienConfirmUser($model->nguoiQuanLy($id));
     $khoList = $model->khoPhuTrach($id);
     if ($kho !== '' && !in_array($kho, array_column($khoList, 'MaKho'), true)) {
         http_response_code(403);
         exit('Kho này nằm ngoài phạm vi phụ trách.');
     }
-    if (!$dau || !$cuoi || $dau > $cuoi) {
+    if (!mb_check_encoding($hang, 'UTF-8') || !mb_check_encoding($nhom, 'UTF-8')) {
+        http_response_code(400);
+        $loi = 'Bộ lọc không hợp lệ.';
+    } elseif (!$dau || !$cuoi || $dau > $cuoi) {
         $loi = 'Chọn khoảng ngày hợp lệ, từ ngày phải trước hoặc bằng đến ngày.';
     } elseif ($khoList) {
         $rows = $model->baoCao($id, $kho, $hang, $nhom, $tu, $cuoi->modify('+1 day')->format('Y-m-d'));
@@ -79,29 +70,8 @@ foreach ($rows as $row) {
     $tong[$row['DonViTinh']] = $row;
     $coNhapXuat = $coNhapXuat || $row['soDongNhapXuat'] > 0;
 }
-$menuChung = $menuConfig['roles']['QUAN_LY_KHO']['items'] ?? [];
-$urlQLK = $baseUrl . '/pages/bao-cao-ton-kho/index.php';
 
-$mucQLK = [
-    [
-        'key' => 'kiem-ke',
-        'label' => 'Theo dõi kết quả kiểm kê',
-        'url' => $urlQLK . '?tab=kiem-ke',
-        'icon' => '▤'
-    ],
-    [
-        'key' => 'bao-cao',
-        'label' => 'Báo cáo tồn kho và nhập/xuất',
-        'url' => $urlQLK . '?tab=bao-cao',
-        'icon' => '▤'
-    ]
-];
-
-$viTriTrangChu = array_search('trang-chu', array_column($menuChung, 'key'), true);
-array_splice($menuChung, $viTriTrangChu === false ? 0 : $viTriTrangChu + 1, 0, $mucQLK);
-
-renderHeader('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'Quản lý kho', $baseUrl);
-renderSidebar($menuChung, 'bao-cao', 'Quản lý kho', $menuConfig['bottomItems'] ?? []);
+kienRenderLayout('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'QUAN_LY_KHO', 'bao-cao-ton-kho', $menuConfig);
 ?>
 <link rel="stylesheet" href="<?=kienH($baseUrl)?>/assets/css/bao-cao-ton-kho.css">
 <main class="app-main"><div class="bc-kho">

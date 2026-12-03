@@ -1,8 +1,9 @@
 <?php
 require __DIR__ . '/bootstrap.php';
+$maNguoiDung = kienRequireSession('BKK');
 try {
     $model = new clsLapPhieuKiemKe(kienDb());
-    $user = kienUser($model);
+    $user = kienUser($model, $maNguoiDung);
 } catch (Throwable $e) {
     http_response_code(500);
     error_log($e->getMessage());

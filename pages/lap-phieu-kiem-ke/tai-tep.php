@@ -1,7 +1,8 @@
 <?php
 require __DIR__.'/bootstrap.php';
+$maNguoiDung = kienRequireSession('BKK');
 try {
-    $model=new clsLapPhieuKiemKe(kienDb());$user=kienUser($model);
+    $model=new clsLapPhieuKiemKe(kienDb());$user=kienUser($model, $maNguoiDung);
     $file=$model->tepMinhChung((int)($_GET['id']??0),$user['maNguoiDung']);
     if (!$file) {http_response_code(404);exit('Không thấy minh chứng.');}
     $path=$model->filePath($file['duongDanTep']);

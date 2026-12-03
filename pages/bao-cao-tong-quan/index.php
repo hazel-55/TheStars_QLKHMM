@@ -18,27 +18,11 @@ function tongQuanSo($value, int $digits = 3): string
     return rtrim(rtrim($str, '0'), ',');
 }
 
-$id = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
-
-// Chỉ dùng tài khoản thử khi chạy máy chủ PHP riêng trên laptop.
-if ($id === '' && PHP_SAPI === 'cli-server'
-    && ($_SERVER['SERVER_PORT'] ?? '') == 8081
-    && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
-    && getenv('KIEN_BGD_DEMO') === '1') {
-    $id = 'BGD001';
-}
-if (!is_string($id) || $id === '') {
-    http_response_code(403);
-    exit('Vui lòng đăng nhập bằng tài khoản Ban Giám đốc.');
-}
+$id = kienRequireSession('BGD');
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 try {
     $db = kienDb();
-    $actor = (new clsPheDuyetPhieuKiemKe($db))->giamDoc($id);
-    if (!$actor) {
-        http_response_code(403);
-        exit('Chức năng này dành cho Ban Giám đốc.');
-    }
+    $actor = kienConfirmUser((new clsPheDuyetPhieuKiemKe($db))->giamDoc($id));
     $model = new clsBaoCaoTongQuan($db);
     $khos = $model->kho();
 } catch (mysqli_sql_exception $e) {
@@ -52,7 +36,9 @@ $warehouses = $totals = $rows = [];
 try {
     foreach ($values as $key => $default) {
         $input = $_GET[$key] ?? $default;
-        if (!is_string($input)) throw new InvalidArgumentException('Bộ lọc không hợp lệ.');
+        if (!is_string($input) || !mb_check_encoding($input, 'UTF-8')) {
+            throw new InvalidArgumentException('Bộ lọc không hợp lệ.');
+        }
         $values[$key] = trim($input);
     }
     $from = tongQuanNgay($values['tu']);
@@ -79,15 +65,7 @@ try {
     $error = 'Không thể tải dữ liệu báo cáo. Vui lòng thử lại.';
 }
 $title = 'Báo cáo thống kê tổng quan';
-renderHeader($title,$actor['HoTen'],'Ban Giám đốc',$baseUrl);
-renderSidebar([
-    ['key' => 'home', 'label' => 'Trang chủ',
-     'url' => $baseUrl . '/index.php', 'icon' => '⌂'],
-    ['key' => 'duyet', 'label' => 'Phê duyệt phiếu kiểm kê',
-     'url' => $baseUrl . '/pages/phe-duyet-kiem-ke/index.php', 'icon' => '▤'],
-    ['key' => 'tong-quan', 'label' => 'Báo cáo thống kê tổng quan',
-     'url' => $baseUrl . '/pages/bao-cao-tong-quan/index.php', 'icon' => '▤'],
-], 'tong-quan', 'Ban Giám đốc');
+kienRenderLayout($title, $actor['HoTen'], 'BGD', 'bao-cao-tong-quan', $menuConfig);
 ?>
 <link rel="stylesheet" href="<?=kienH($baseUrl)?>/assets/css/bao-cao-ton-kho.css">
 <main class="app-main"><div class="bc-kho">
