@@ -128,13 +128,13 @@ function khMoTrang(
     $items = $config['items'];
 
     // Bổ sung menu riêng cho chức năng của Duy
-    $items[] = [
-        'key' => 'ke-hoach-san-xuat',
-        'label' => 'Kế hoạch sản xuất',
-        'url' => $khMenu['baseUrl']
-            . '/pages/ke-hoach-san-xuat/index.php',
-        'icon' => '▤'
-    ];
+    // $items[] = [
+    //     'key' => 'ke-hoach-san-xuat',
+    //     'label' => 'Kế hoạch sản xuất',
+    //     'url' => $khMenu['baseUrl']
+    //         . '/pages/ke-hoach-san-xuat/index.php',
+    //     'icon' => '▤'
+    // ];
 
     // Hiển thị Header chung
     renderHeader(
