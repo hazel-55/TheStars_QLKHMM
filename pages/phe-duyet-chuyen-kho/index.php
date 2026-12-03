@@ -3,6 +3,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bắt buộc đăng nhập (không dùng tài khoản thử): chưa đăng nhập thì về trang đăng nhập.
+if (empty($_SESSION['daDangNhap'])) {
+    header('Location: /' . basename(dirname(__DIR__, 2)) . '/index.php', true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsPheDuyetChuyenKho.php';
 require_once __DIR__ . '/../../components/layout/header.php';
@@ -15,11 +21,6 @@ function pdckH($value): string
 }
 
 $userId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
-if (strpos((string) $userId, 'BGD') !== 0) {
-    $userId = ''; // Phiên không phải Ban Giám đốc: bỏ qua để dùng chế độ thử (BGD001).
-}
-$demo = $userId === '' && empty($_SESSION['daDangNhap'])
-    && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
 
 $labels = [
     'CHO_PHE_DUYET' => 'Chờ phê duyệt',
@@ -37,7 +38,7 @@ $lyDo = '';
 $user = false;
 $flash = '';
 try {
-    $user = PheDuyetChuyenKho::nguoiDuyet($conn, $demo ? 'BGD001' : (is_string($userId) ? $userId : ''));
+    $user = PheDuyetChuyenKho::nguoiDuyet($conn, is_string($userId) ? $userId : '');
     if (!$user) {
         http_response_code(403);
         $error = 'Chức năng này dành cho Ban Giám đốc.';
@@ -103,7 +104,7 @@ if (!in_array('phe-duyet-chuyen-kho', array_column($roleConfig['items'], 'key'),
 $baseUrl = $menuConfig['baseUrl'];
 $title = 'Phê duyệt phiếu yêu cầu chuyển kho';
 $roleName = $roleConfig['roleName'];
-renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $roleName . ($demo ? ' (demo)' : ''), $baseUrl);
+renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $roleName, $baseUrl);
 renderSidebar($roleConfig['items'], 'phe-duyet-chuyen-kho', $roleName, $menuConfig['bottomItems'] ?? []);
 ?>
 <link rel="stylesheet" href="<?= pdckH($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">

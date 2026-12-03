@@ -84,7 +84,6 @@ $_SESSION['ck_csrf'] = $_SESSION['ck_csrf'] ?? bin2hex(random_bytes(32));
 if (!isset($conn) || !($conn instanceof mysqli)) {
     die('Chưa có kết nối database. Trang cần require class/common/connect.php trước.');
 }
-$demoUser = ['maNguoiDung' => 'ND01', 'hoTen' => 'Phan Đại Dương', 'vaiTro' => 'QUAN_LY_KHO'];
 $error = '';
 $db = $conn;
 $inTx = false;
@@ -97,20 +96,14 @@ $form = ['maKhoXuat' => '', 'maKhoNhap' => '', 'lyDoChuyen' => ''];
 $inputRows = [];
 $lineRows = [];
 try {
-    // Lấy người dùng từ trang đăng nhập chung; chưa đăng nhập mà chạy localhost thì dùng tài khoản thử ND01.
+    // Lấy người dùng từ trang đăng nhập chung; chỉ Quản lý kho được dùng chức năng này.
     $sessionId = (string) ($_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '');
-    if ($sessionId !== '') {
-        $nd = ChuyenKhoRepository::query($db, "SELECT MaNguoiDung, HoTen FROM nguoidung
-            WHERE MaNguoiDung = ? AND VaiTro = 'QUAN_LY_KHO' AND HoatDong = 1", [$sessionId])->fetch();
-        if (!$nd) {
-            throw new RuntimeException('Chức năng này dành cho Quản lý kho. Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
-        }
-        $user = ['maNguoiDung' => $nd['MaNguoiDung'], 'hoTen' => $nd['HoTen'], 'vaiTro' => 'QUAN_LY_KHO'];
-    } elseif (in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
-        $user = $demoUser;
-    } else {
-        throw new RuntimeException('Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
+    $nd = ChuyenKhoRepository::query($db, "SELECT MaNguoiDung, HoTen FROM nguoidung
+        WHERE MaNguoiDung = ? AND VaiTro = 'QUAN_LY_KHO' AND HoatDong = 1", [$sessionId])->fetch();
+    if (!$nd) {
+        throw new RuntimeException('Chức năng này dành cho Quản lý kho. Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
     }
+    $user = ['maNguoiDung' => $nd['MaNguoiDung'], 'hoTen' => $nd['HoTen'], 'vaiTro' => 'QUAN_LY_KHO'];
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = (string) ($_POST['action'] ?? '');
         $id = (string) ($_POST['id'] ?? '');
@@ -138,8 +131,8 @@ try {
                 $state = $action === 'send' ? 'CHO_PHE_DUYET' : 'NHAP';
                 $sent = $action === 'send' ? date('Y-m-d H:i:s') : null;
                 if ($id === '') {
-                    // 20 ky tu, random de tranh trung khi nhieu phien tao dong thoi.
-                    $id = 'YCCK' . date('ymd') . strtoupper(bin2hex(random_bytes(5)));
+                    // Mã theo thứ tự: YCCK + năm + 4 số (YCCK260003...).
+                    $id = ChuyenKhoRepository::maTiepTheo($db, 'yeucauchuyenkho', 'maYeuCau', 'YCCK');
                     ChuyenKhoRepository::query($db, 'INSERT INTO YeuCauChuyenKho(maYeuCau,maKhoXuat,maKhoNhap,maNguoiLap,lyDoChuyen,ngayLap,ngayGui,trangThai) VALUES (?,?,?,?,?,NOW(),?,?)', [$id, $form['maKhoXuat'], $form['maKhoNhap'], $user['maNguoiDung'], $form['lyDoChuyen'], $sent, $state]);
                 } else {
                     ChuyenKhoRepository::query($db, 'UPDATE YeuCauChuyenKho SET maKhoXuat=?,maKhoNhap=?,lyDoChuyen=?,ngayGui=?,trangThai=? WHERE maYeuCau=?', [$form['maKhoXuat'], $form['maKhoNhap'], $form['lyDoChuyen'], $sent, $state, $id]);

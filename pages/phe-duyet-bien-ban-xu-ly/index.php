@@ -4,6 +4,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bắt buộc đăng nhập (không dùng tài khoản thử): chưa đăng nhập thì về trang đăng nhập.
+if (empty($_SESSION['daDangNhap'])) {
+    header('Location: /' . basename(dirname(__DIR__, 2)) . '/index.php', true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsPheDuyetBienBan.php';
 require_once __DIR__ . '/../../components/layout/header.php';
@@ -16,10 +22,6 @@ function pdbbH($value): string
 }
 
 $userId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
-if (strpos((string) $userId, 'BGD') !== 0) {
-    $userId = ''; // Phiên không phải Ban Giám đốc: dùng tài khoản thử BGD001 (chỉ trên localhost).
-}
-$demo = $userId === '' && empty($_SESSION['daDangNhap']) && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
 
 $labels = ['CHO_PHE_DUYET' => 'Chờ phê duyệt', 'DA_DUYET' => 'Đã duyệt', 'TU_CHOI' => 'Từ chối'];
 $trangThai = is_string($_GET['trangThai'] ?? null) && isset($labels[$_GET['trangThai']]) ? $_GET['trangThai'] : 'CHO_PHE_DUYET';
@@ -33,7 +35,7 @@ $hangHoa = [];
 $lyDo = '';
 
 try {
-    $user = PheDuyetBienBan::nguoiDuyet($conn, $demo ? 'BGD001' : (string) $userId);
+    $user = PheDuyetBienBan::nguoiDuyet($conn, (string) $userId);
     if (!$user) {
         http_response_code(403);
         $error = 'Chức năng này dành cho Ban Giám đốc.';
@@ -98,7 +100,7 @@ if (!in_array('phe-duyet-bien-ban-xu-ly', array_column($roleConfig['items'], 'ke
 }
 $baseUrl = $menuConfig['baseUrl'];
 $title = 'Phê duyệt biên bản xử lý hàng lỗi';
-renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $roleConfig['roleName'] . ($demo && $user ? ' (demo)' : ''), $baseUrl);
+renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $roleConfig['roleName'], $baseUrl);
 renderSidebar($roleConfig['items'], 'phe-duyet-bien-ban-xu-ly', $roleConfig['roleName'], $menuConfig['bottomItems'] ?? []);
 ?>
 <link rel="stylesheet" href="<?= pdbbH($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">

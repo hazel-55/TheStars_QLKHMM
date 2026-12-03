@@ -3,6 +3,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bắt buộc đăng nhập (không dùng tài khoản thử): chưa đăng nhập thì về trang đăng nhập.
+if (empty($_SESSION['daDangNhap'])) {
+    header('Location: /' . basename(dirname(__DIR__, 2)) . '/index.php', true, 303);
+    exit;
+}
+
 // Mở trang mà không có mã phiếu (gõ thẳng URL, F5 tab cũ...) -> quay về danh sách.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && trim((string) ($_GET['id'] ?? $_GET['view'] ?? '')) === '') {
     header('Location: index.php', true, 303);

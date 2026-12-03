@@ -9,6 +9,7 @@ class BienBanHang
         'SUA_CHUA' => 'Sửa chữa',
         'TAI_CHE' => 'Tái chế',
         'TRA_NCC' => 'Trả nhà cung cấp',
+        'THANH_LY' => 'Thanh lý',
         'TIEU_HUY' => 'Tiêu hủy',
     ];
 
@@ -17,6 +18,13 @@ class BienBanHang
         return TruyVan::query($db, "SELECT t.maKho, t.maBienThe, t.soLuongTon,
                 k.TenKho, hh.MaHang, hh.TenHang, COALESCE(dm.tenDanhMuc, hh.DanhMuc) AS DanhMuc,
                 hh.DonViTinh, bt.mauSac, bt.kichThuoc,
+                CASE WHEN hh.loaiHang = 'THANH_PHAM' OR hh.DanhMuc = 'Thành phẩm' OR dm.moTa LIKE 'Thành phẩm%' THEN 'Thành phẩm'
+                     ELSE 'Nguyên phụ liệu' END AS LoaiHang,
+                (SELECT ct.tinhTrangHangHoa FROM chitietphieukiemke ct
+                 JOIN phieukiemke pk ON pk.maPhieuKiemKe = ct.maPhieuKiemKe
+                 WHERE ct.maBienThe = t.maBienThe AND pk.maKho = t.maKho
+                   AND ct.tinhTrangHangHoa IS NOT NULL AND ct.tinhTrangHangHoa <> ''
+                 ORDER BY ct.thoiDiemChotTon DESC LIMIT 1) AS TinhTrang,
                 (SELECT CONCAT('Phiếu ', p.MaPhieu, ': ', ct.SoLuongDat, ' đạt / ', ct.SoLuongKhongDat, ' không đạt')
                  FROM chitietyeucaukiemdinh ct JOIN phieuyeucaukiemdinh p ON p.MaPhieu = ct.MaYCKD
                  WHERE ct.MaHang = hh.MaHang AND p.TrangThai = 'Hoàn tất kiểm định'
@@ -75,7 +83,7 @@ class BienBanHang
         if (!$rows) {
             throw new DomainException('Hồ sơ hoàn trả chưa có hàng hóa.');
         }
-        $maPhieu = 'YCKD' . date('ymd') . strtoupper(bin2hex(random_bytes(5)));
+        $maPhieu = TruyVan::maTiepTheo($db, 'phieuyeucaukiemdinh', 'MaPhieu', 'YCKD');
         TruyVan::query($db, "INSERT INTO phieuyeucaukiemdinh
             (MaPhieu, NguoiGui, NguoiThucHien, MaBBHoanTra, MucDichKD, GhiChu)
             VALUES (?, ?, ?, ?, 'Kiểm tra hàng hoàn trả', ?)", [$maPhieu, $nguoiLap, $nv, $id, $ghiChu]);
@@ -123,7 +131,7 @@ class BienBanHang
                 throw new DomainException('Chọn biên bản cần hủy.');
             } else {
                 // Lập mới: BBHL... (hàng lỗi) hoặc BBHT... (hoàn trả).
-                $id = ($hangLoi ? 'BBHL' : 'BBHT') . date('ymd') . strtoupper(bin2hex(random_bytes(5)));
+                $id = TruyVan::maTiepTheo($db, 'bienbanhanghoantra', 'MaBienBan', $hangLoi ? 'BBHL' : 'BBHT');
                 TruyVan::query($db, "INSERT INTO bienbanhanghoantra
                     (MaBienBan, MoTa, LoaiBienBan, TrangThai, MaNguoiLap, NgayLap)
                     VALUES (?, ?, ?, 'NHAP', ?, CURRENT_TIMESTAMP)",
@@ -175,7 +183,7 @@ class BienBanHang
             LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
             WHERE bt.trangThai IN ('HOAT_DONG', 'Hoạt động')
               AND (hh.trangThai IS NULL OR hh.trangThai IN ('HOAT_DONG', 'Hoạt động'))
-              AND (hh.DanhMuc = 'Thành phẩm' OR dm.moTa LIKE 'Thành phẩm%')
+              AND (hh.loaiHang = 'THANH_PHAM' OR hh.DanhMuc = 'Thành phẩm' OR dm.moTa LIKE 'Thành phẩm%')
             ORDER BY hh.TenHang, bt.maBienThe")->fetchAll();
     }
 

@@ -12,6 +12,7 @@ class PheDuyetBienBan
         'SUA_CHUA' => 'Sửa chữa',
         'TAI_CHE' => 'Tái chế',
         'TRA_NCC' => 'Trả nhà cung cấp',
+        'THANH_LY' => 'Thanh lý',
         'TIEU_HUY' => 'Tiêu hủy',
     ];
 

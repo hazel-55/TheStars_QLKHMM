@@ -14,7 +14,7 @@ require_once __DIR__ . '/../../class/phanDaiDuong/clsHangTrongKho.php';
 
 try {
     // Chỉ phục vụ trang lập yêu cầu (đã mở trang nên có token phiên).
-    if (empty($_SESSION['ck_csrf'])) {
+    if (empty($_SESSION['daDangNhap']) || empty($_SESSION['ck_csrf'])) {
         http_response_code(403);
         echo json_encode(['error' => 'Phiên làm việc hết hạn. Tải lại trang.'], JSON_UNESCAPED_UNICODE);
         exit;

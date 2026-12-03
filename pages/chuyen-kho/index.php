@@ -3,6 +3,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bắt buộc đăng nhập (không dùng tài khoản thử): chưa đăng nhập thì về trang đăng nhập.
+if (empty($_SESSION['daDangNhap'])) {
+    header('Location: /' . basename(dirname(__DIR__, 2)) . '/index.php', true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsChuyenKho.php';
 require_once __DIR__ . '/../../components/layout/header.php';

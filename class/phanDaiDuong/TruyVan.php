@@ -42,6 +42,19 @@ if (!class_exists('TruyVan')) {
         }
 
         /**
+         * Sinh mã tiếp theo theo dạng TIỀN TỐ + 2 số năm + 4 số thứ tự, giống dữ liệu sẵn có
+         * (YCKD260032 -> YCKD260038, BBHT260001 -> BBHT260002, YCCK260002 -> YCCK260003).
+         * Gọi bên trong transaction: FOR UPDATE khóa các dòng đã đọc để hai người lưu cùng lúc không bị trùng mã.
+         */
+        public static function maTiepTheo(mysqli $db, string $bang, string $cot, string $tienTo): string
+        {
+            $dau = $tienTo . date('y');
+            $row = self::query($db, "SELECT MAX(CAST(SUBSTRING(`$cot`, ?) AS UNSIGNED)) AS n FROM `$bang`
+                WHERE `$cot` REGEXP ? FOR UPDATE", [strlen($dau) + 1, '^' . $dau . '[0-9]{4}$'])->fetch();
+            return $dau . str_pad((string) (((int) ($row['n'] ?? 0)) + 1), 4, '0', STR_PAD_LEFT);
+        }
+
+        /**
          * Hiển thị số lượng kiểu Việt Nam. DB lưu decimal(…,3) nên "5.000" là 5 chứ không phải 5000.
          * 5.000 -> "5", 1250.000 -> "1.250", 2.500 -> "2,5"
          */

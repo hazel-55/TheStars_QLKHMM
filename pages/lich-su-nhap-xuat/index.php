@@ -4,6 +4,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bắt buộc đăng nhập (không dùng tài khoản thử): chưa đăng nhập thì về trang đăng nhập.
+if (empty($_SESSION['daDangNhap'])) {
+    header('Location: /' . basename(dirname(__DIR__, 2)) . '/index.php', true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsLichSuNhapXuat.php';
 require_once __DIR__ . '/../../components/layout/header.php';
@@ -28,14 +34,13 @@ if ($coChiTiet) {
 $locQuayLai = array_filter($locQuayLai, static fn($value) => $value !== '');
 $urlDanhSach = 'index.php' . ($locQuayLai ? '?' . http_build_query($locQuayLai) : '');
 $sessionId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
-$demo = $sessionId === '' && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
 $user = null;
 $error = '';
 $rows = $details = $warehouses = [];
 $record = null;
 
 try {
-    $user = LichSuNhapXuat::nhanVien($conn, $demo ? 'KIET000001' : (is_string($sessionId) ? $sessionId : ''));
+    $user = LichSuNhapXuat::nhanVien($conn, is_string($sessionId) ? $sessionId : '');
     if (!$user) {
         http_response_code(403);
         throw new DomainException('Vui lòng đăng nhập bằng tài khoản Nhân viên kho.');
@@ -91,7 +96,7 @@ if (!in_array('lich-su-nhap-xuat', array_column($roleConfig['items'], 'key'), tr
 $baseUrl = $menuConfig['baseUrl'];
 $title = 'Lịch sử phiếu nhập / xuất';
 $role = $roleConfig['roleName'];
-renderHeader($title, $user['HoTen'] ?? 'Người dùng', $role . ($demo && $user ? ' (demo)' : ''), $baseUrl);
+renderHeader($title, $user['HoTen'] ?? 'Người dùng', $role, $baseUrl);
 renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bottomItems'] ?? []);
 ?>
 <link rel="stylesheet" href="<?= lsH($baseUrl) ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">

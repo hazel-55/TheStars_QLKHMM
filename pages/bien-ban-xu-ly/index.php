@@ -4,6 +4,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bắt buộc đăng nhập (không dùng tài khoản thử): chưa đăng nhập thì về trang đăng nhập.
+if (empty($_SESSION['daDangNhap'])) {
+    header('Location: /' . basename(dirname(__DIR__, 2)) . '/index.php', true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsBienBanHang.php';
 require_once __DIR__ . '/../../components/layout/header.php';
@@ -30,10 +36,6 @@ if (!in_array('bien-ban-xu-ly', array_column($roleConfig['items'], 'key'), true)
 }
 $baseUrl = $menuConfig['baseUrl'];
 $sessionId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
-$local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-if ($sessionId === '' && $local) {
-    $sessionId = 'ND01'; // tài khoản thử Quản lý kho (chỉ localhost)
-}
 $user = null;
 try {
     $user = BienBanHang::nguoiDung($conn, is_string($sessionId) ? $sessionId : '');
@@ -103,7 +105,7 @@ try {
         $_SESSION['bbh_flash'] = [
             'save' => 'Lưu bản nháp thành công.',
             'cancel' => 'Đã hủy bản nháp.',
-            'send' => $loai === 'HANG_LOI' ? 'Đã gửi biên bản cho Ban Giám đốc.' : 'Đã gửi biên bản cho Bộ phận Kiểm định.',
+            'send' => $loai === 'HANG_LOI' ? 'Lập biên bản xử lý hàng lỗi thành công.' : 'Lập biên bản xử lý hàng hoàn trả thành công.',
         ][$action];
         header('Location: index.php' . ($action === 'cancel' ? '' : '?id=' . rawurlencode($result)), true, 303);
         exit;
@@ -113,8 +115,10 @@ try {
 } catch (mysqli_sql_exception $e) {
     error_log($e->getMessage());
     $error = $e->getCode() === 1054
-        ? 'Hãy chạy SQL bổ sung: database/bien-ban-hang.sql và database/bien-ban-hang-phe-duyet.sql.'
-        : 'Không thể tải hoặc lưu biên bản. Vui lòng thử lại.';
+        ? 'Thiếu cột trong bảng bienbanhanghoantra / chitiethanghoantra. Hãy chạy file gop-bo-sung-csdl.sql.'
+        : ($_SERVER['REQUEST_METHOD'] === 'POST'
+            ? ($loai === 'HANG_LOI' ? 'Không thể tạo biên bản xử lý hàng lỗi. Vui lòng thử lại.' : 'Không thể tạo biên bản xử lý hàng hoàn trả. Vui lòng thử lại.')
+            : 'Không thể tải biên bản. Vui lòng thử lại.');
 }
 
 $title = 'Lập biên bản xử lý hàng lỗi / hoàn trả';
@@ -237,7 +241,7 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                             <select name="kiemDinhVien">
                                 <option value="">Chọn nhân viên</option>
                                 <?php foreach ($inspectors as $inspector): ?>
-                                    <option value="<?= bbh($inspector['MaNguoiDung']) ?>" <?= ($_POST['kiemDinhVien'] ?? ($local ? 'NVKD001' : '')) === $inspector['MaNguoiDung'] ? 'selected' : '' ?>><?= bbh($inspector['HoTen']) ?></option>
+                                    <option value="<?= bbh($inspector['MaNguoiDung']) ?>" <?= ($_POST['kiemDinhVien'] ?? '') === $inspector['MaNguoiDung'] ? 'selected' : '' ?>><?= bbh($inspector['HoTen']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </label>
