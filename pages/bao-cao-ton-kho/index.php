@@ -65,10 +65,8 @@ try {
 }
 
 $tong = [];
-$coNhapXuat = false;
 foreach ($rows as $row) {
     $tong[$row['DonViTinh']] = $row;
-    $coNhapXuat = $coNhapXuat || $row['soDongNhapXuat'] > 0;
 }
 
 kienRenderLayout('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'QUAN_LY_KHO', 'bao-cao-ton-kho', $menuConfig);
@@ -93,7 +91,6 @@ kienRenderLayout('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'QUAN_
 <?php else: ?>
 <section><h2>Tổng hợp theo đơn vị tính</h2>
 <p>Tồn hiện tại lấy từ sổ tồn kho. Nhập, xuất và điều chỉnh là phát sinh đã ghi sổ từ <?=kienH($dau->format('d/m/Y'))?> đến <?=kienH($cuoi->format('d/m/Y'))?>.</p>
-<?php if (!$coNhapXuat): ?><p class="bc-note">Chưa ghi nhận giao dịch thực nhập hoặc thực xuất trong phạm vi đã chọn.</p><?php endif ?>
 <div class="bc-scroll"><table><thead><tr><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh kiểm kê</th></tr></thead>
 <tbody><?php foreach ($tong as $unit => $r): ?><tr><th><?=kienH($unit)?></th>
 <?php foreach (['tongTon','tongNhap','tongXuat','tongDieuChinh'] as $col): ?><td class="num"><?=kienH(soBaoCao($r[$col]))?></td><?php endforeach ?>
