@@ -1,0 +1,31 @@
+<?php
+class PheDuyetKeHoachSanXuat {
+    public function __construct(protected mysqli $conn) {}
+    public function query($sql, $args = []) {
+        $s = $this->conn->prepare($sql);
+        $s->execute($args);
+        return $s;
+    }
+    public function rows($sql, $args = []) { return $this->query($sql,$args)->get_result()->fetch_all(MYSQLI_ASSOC); }
+    public function one($sql,$args=[]){ return $this->rows($sql,$args)[0] ?? null; }
+    public function id($prefix){ return $prefix.bin2hex(random_bytes(7)); }
+    public function check($ok,$msg){ if(!$ok) throw new InvalidArgumentException($msg); }
+    public function date($v){ $d=DateTime::createFromFormat('!Y-m-d',$v); $this->check($d && $d->format('Y-m-d')===$v,'Ngày không hợp lệ'); return $v; }
+    public function qty($v,$scale=2){ $this->check(is_scalar($v)&&preg_match('/^\d{1,8}(\.\d{1,'.$scale.'})?$/D',(string)$v)&&(float)$v>0,'Số lượng phải lớn hơn 0 và đúng định dạng'); return $v; }
+    public function login($name,$pass){ $u=$this->one('SELECT * FROM nguoidung WHERE tenDangNhap=? AND HoatDong=1',[$name]); return $u && password_verify($pass,$u['matKhauHash']) ? $u : null; }
+
+    public function save($mode,$u,$p){
+        $roles=['plan'=>'KHSX','approve'=>'BGD','order'=>'MUA_HANG','receive'=>'QUAN_LY_XUONG'];
+        $this->check($u['VaiTro']===$roles[$mode],'Không có quyền');
+        $id=$p['id']??''; $action=$p['action']??''; $draft=$action==='draft'; $note=trim($p['note']??''); $this->check(mb_strlen($note)<=500,'Ghi chú quá dài');
+        $this->conn->begin_transaction();
+        try {
+
+                $r=$this->one('SELECT * FROM kehoachsanxuat WHERE MaKeHoach=? FOR UPDATE',[$id]); $this->check($r && in_array($r['TrangThaiPheDuyet'],['Cho duyet','Chờ phê duyệt']),'Kế hoạch không còn chờ duyệt');
+                $this->check(in_array($action,['approve','reject']),'Thao tác không hợp lệ'); $this->check($action!=='reject'||$note!=='','Nhập lý do từ chối'); $status=$action==='approve'?'Da duyet':'Tu choi';
+                $this->query('UPDATE kehoachsanxuat SET TrangThaiPheDuyet=?,NgayPheDuyet=CURDATE() WHERE MaKeHoach=?',[$status,$id]);
+                $this->query('INSERT INTO pheduyetkehoachsanxuat(MaKeHoach,KetQuaPheDuyet,LyDoTuChoi,NguoiPheDuyet) VALUES(?,?,?,?)',[$id,$status,$action==='reject'?$note:null,$u['MaNguoiDung']]);
+            $this->conn->commit(); return $id;
+        } catch(Throwable $e){$this->conn->rollback();throw $e;}
+    }
+}

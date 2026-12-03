@@ -1,0 +1,55 @@
+<?php
+class YeuCauNhapThanhPham {
+    public function __construct(protected mysqli $conn) {}
+    public function query($sql, $args = []) {
+        $s = $this->conn->prepare($sql);
+        $s->execute($args);
+        return $s;
+    }
+    public function rows($sql, $args = []) { return $this->query($sql,$args)->get_result()->fetch_all(MYSQLI_ASSOC); }
+    public function one($sql,$args=[]){ return $this->rows($sql,$args)[0] ?? null; }
+    public function id($prefix){
+        $map = [
+            'KHSX' => ['kehoachsanxuat', 'MaKeHoach'],
+            'PDH' => ['phieudathang', 'MaPhieu'],
+            'YCNTP' => ['phieuyeucaunhapthanhpham', 'MaPhieu'],
+            'YCKD' => ['phieuyeucaukiemdinh', 'MaPhieu']
+        ];
+        if (!isset($map[$prefix])) return $prefix.bin2hex(random_bytes(7));
+        [$table, $key] = $map[$prefix];
+        $base = $prefix.date('y');
+        $r = $this->one("SELECT MAX(CAST(RIGHT($key, 4) AS UNSIGNED)) AS stt FROM $table WHERE $key REGEXP ?", ['^'.$base.'[0-9]{4}$']);
+        $next = (int)($r['stt'] ?? 0) + 1;
+        $this->check($next <= 9999, 'Đã hết số thứ tự phiếu trong năm');
+        return $base.str_pad((string)$next, 4, '0', STR_PAD_LEFT);
+    }
+    public function check($ok,$msg){ if(!$ok) throw new InvalidArgumentException($msg); }
+    public function date($v){ $d=DateTime::createFromFormat('!Y-m-d',$v); $this->check($d && $d->format('Y-m-d')===$v,'Ngày không hợp lệ'); return $v; }
+    public function qty($v,$scale=2){ $this->check(is_scalar($v)&&preg_match('/^\d{1,8}(\.\d{1,'.$scale.'})?$/D',(string)$v)&&(float)$v>0,'Số lượng phải lớn hơn 0 và đúng định dạng'); return $v; }
+    public function login($name,$pass){ $u=$this->one('SELECT * FROM nguoidung WHERE tenDangNhap=? AND HoatDong=1',[$name]); return $u && password_verify($pass,$u['matKhauHash']) ? $u : null; }
+
+    public function save($mode,$u,$p){
+        $roles=['plan'=>'KHSX','approve'=>'BGD','order'=>'MUA_HANG','receive'=>'QUAN_LY_XUONG'];
+        $this->check($u['VaiTro']===$roles[$mode],'Không có quyền');
+        $id=$p['id']??''; $action=$p['action']??''; $draft=$action==='draft'; $note=trim($p['note']??''); $this->check(mb_strlen($note)<=500,'Ghi chú quá dài');
+        $lock = $this->one("SELECT GET_LOCK('thestars_duy_ma_phieu', 10) AS acquired");
+        $this->check((int)($lock['acquired'] ?? 0) === 1, 'Hệ thống đang bận, vui lòng thử lại');
+        try {
+            $this->conn->begin_transaction();
+
+                $cfg=['plan'=>['kehoachsanxuat','MaKeHoach','TrangThaiPheDuyet','chitietkehoachsanxuat','MaKeHoach','KHSX'],'order'=>['phieudathang','MaPhieu','TrangThai','chitietdathang','MaPhieu','PDH'],'receive'=>['phieuyeucaunhapthanhpham','MaPhieu','TrangThai','chitietyeucaunhapthanhpham','MaPhieu','YCNTP']][$mode];
+                [$table,$key,$state,$detail,$fk,$prefix]=$cfg;
+                if($id!==''){ $r=$this->one("SELECT * FROM $table WHERE $key=? FOR UPDATE",[$id]); $this->check($r && in_array($r[$state],['Nháp','Bản nháp']),'Chỉ sửa hoặc xóa bản nháp'); $this->query("DELETE FROM $detail WHERE $fk=?",[$id]); if($mode==='order')$this->query('DELETE FROM dathang_kehoach WHERE MaPhieu=?',[$id]); }
+                if($action==='delete'){ $this->check($id!=='','Thiếu mã phiếu'); $this->query("DELETE FROM $table WHERE $key=?",[$id]); }
+                else {
+                    $this->check(in_array($action,['draft','send']),'Thao tác không hợp lệ'); $new=$id===''; if($new)$id=$this->id($prefix);
+
+                        $h=$p['goods']??'';$this->check($this->one("SELECT MaHang FROM hanghoa WHERE MaHang=? AND (loaiHang='THANH_PHAM' OR MaHang LIKE 'TP%')",[$h]),'Chọn thành phẩm');$v=$this->qty($p['amount']??'',3);$d=$this->date($p['completed']??'');$this->check($d<=date('Y-m-d'),'Ngày hoàn thành không được ở tương lai');$st=$draft?'Nháp':'Chờ kiểm định';
+                        if($new)$this->query('INSERT INTO phieuyeucaunhapthanhpham(MaPhieu,MoTa,NgayLap,NgayHoanThanhSanXuat,GhiChu,TrangThai) VALUES(?,?,NOW(),?,?,?)',[$id,'Nhập thành phẩm',$d,$note,$st]); else $this->query('UPDATE phieuyeucaunhapthanhpham SET NgayHoanThanhSanXuat=?,GhiChu=?,TrangThai=? WHERE MaPhieu=?',[$d,$note,$st,$id]);
+                        $s=$this->query('INSERT INTO chitietyeucaunhapthanhpham(MaPhieu,MaHang,SoLuong) VALUES(?,?,?)',[$id,$h,$v]);$ct=$s->insert_id;
+                        if(!$draft){$kd=$this->one("SELECT MaNguoiDung FROM nguoidung WHERE VaiTro='KIEM_DINH' AND HoatDong=1 ORDER BY (tenDangNhap='kiemdinh') DESC,MaNguoiDung LIMIT 1");$this->check($kd,'Không có nhân viên kiểm định');$kid=$this->id('YCKD');$this->query('INSERT INTO phieuyeucaukiemdinh(MaPhieu,NguoiGui,NguoiThucHien,MaYCNhapTP,MucDichKD) VALUES(?,?,?,?,?)',[$kid,$u['MaNguoiDung'],$kd['MaNguoiDung'],$id,'Kiểm định thành phẩm nhập kho']);$this->query('INSERT INTO chitietyeucaukiemdinh(MaYCKD,MaHang,MaCTYCNhapTP,SoLuongYeuCauKiemDinh) VALUES(?,?,?,?)',[$kid,$h,$ct,$v]);}
+                }
+            $this->conn->commit(); return $id;
+        } catch(Throwable $e){$this->conn->rollback();throw $e;} finally { $this->one("SELECT RELEASE_LOCK('thestars_duy_ma_phieu')"); }
+    }
+}
