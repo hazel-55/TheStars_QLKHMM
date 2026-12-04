@@ -25,7 +25,7 @@
             <td><?= bbh(TruyVan::soLuong($row['soLuongTon'])) ?> <?= bbh($row['DonViTinh']) ?></td>
             <td><?= bbh($row['TinhTrang'] ?? 'Chưa ghi nhận') ?></td>
             <td><?= bbh($row['KetQuaKD'] ?? 'Chưa có kết quả') ?></td>
-            <td><input name="<?= bbh($prefix) ?>[sl]" inputmode="decimal" aria-label="Số lượng <?= bbh($row['maBienThe']) ?>" value="<?= bbh(is_string($item['sl'] ?? null) ? $item['sl'] : '') ?>"></td>
+            <td><input name="<?= bbh($prefix) ?>[sl]" type="number" min="1" step="1" inputmode="numeric" aria-label="Số lượng <?= bbh($row['maBienThe']) ?>" value="<?= bbh(is_string($item['sl'] ?? null) ? $item['sl'] : '') ?>"></td>
             <td><select name="<?= bbh($prefix) ?>[phuongAn]" aria-label="Phương án <?= bbh($row['maBienThe']) ?>"><option value="">Chọn</option><?php foreach (BienBanHang::PHUONG_AN as $code => $label): ?><option value="<?= bbh($code) ?>" <?= ($item['phuongAn'] ?? '') === $code ? 'selected' : '' ?>><?= bbh($label) ?></option><?php endforeach; ?></select></td>
             <td><input name="<?= bbh($prefix) ?>[lyDo]" maxlength="200" aria-label="Lý do <?= bbh($row['maBienThe']) ?>" value="<?= bbh(is_string($item['lyDo'] ?? null) ? $item['lyDo'] : '') ?>"></td>
             <td><input name="<?= bbh($prefix) ?>[ghiChu]" maxlength="300" aria-label="Ghi chú <?= bbh($row['maBienThe']) ?>" value="<?= bbh(is_string($item['ghiChu'] ?? null) ? $item['ghiChu'] : '') ?>"></td>

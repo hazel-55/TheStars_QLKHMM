@@ -18,8 +18,7 @@ class BienBanHang
         return TruyVan::query($db, "SELECT t.maKho, t.maBienThe, t.soLuongTon,
                 k.TenKho, hh.MaHang, hh.TenHang, COALESCE(dm.tenDanhMuc, hh.DanhMuc) AS DanhMuc,
                 hh.DonViTinh, bt.mauSac, bt.kichThuoc,
-                CASE WHEN hh.loaiHang = 'THANH_PHAM' OR hh.DanhMuc = 'Thành phẩm' OR dm.moTa LIKE 'Thành phẩm%' THEN 'Thành phẩm'
-                     ELSE 'Nguyên phụ liệu' END AS LoaiHang,
+                CASE WHEN lh.tenloaihang = 'Thành phẩm' THEN 'Thành phẩm' ELSE 'Nguyên phụ liệu' END AS LoaiHang,
                 (SELECT ct.tinhTrangHangHoa FROM chitietphieukiemke ct
                  JOIN phieukiemke pk ON pk.maPhieuKiemKe = ct.maPhieuKiemKe
                  WHERE ct.maBienThe = t.maBienThe AND pk.maKho = t.maKho
@@ -36,6 +35,7 @@ class BienBanHang
             JOIN bienthehanghoa bt ON bt.maBienThe = t.maBienThe
             JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa
             LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
+            LEFT JOIN loaihang lh ON lh.id_loaihang = dm.maloaihang
             WHERE k.LoaiKho = 'Hàng lỗi' AND k.TrangThai IN ('HOAT_DONG', 'Hoạt động')
               AND t.soLuongTon > 0 ORDER BY k.TenKho, hh.TenHang, t.maBienThe")->fetchAll();
     }
@@ -54,8 +54,10 @@ class BienBanHang
 
     public static function chiTiet(mysqli $db, string $id, bool $lock = false): array
     {
-        return TruyVan::query($db, 'SELECT ct.*, hh.TenHang, hh.DanhMuc, hh.DonViTinh
+        return TruyVan::query($db, 'SELECT ct.*, hh.TenHang, hh.DanhMuc, hh.DonViTinh,
+                COALESCE(hh.MaBoTieuChi, dm.MaBoTieuChi) AS MaBoTieuChi
             FROM chitiethanghoantra ct JOIN hanghoa hh ON hh.MaHang = ct.MaHang
+            LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
             WHERE ct.MaBienBan = ? ORDER BY ct.MaCTHoanTra' . ($lock ? ' FOR UPDATE' : ''), [$id])->fetchAll();
     }
 
@@ -88,17 +90,21 @@ class BienBanHang
             (MaPhieu, NguoiGui, NguoiThucHien, MaBBHoanTra, MucDichKD, GhiChu)
             VALUES (?, ?, ?, ?, 'Kiểm tra hàng hoàn trả', ?)", [$maPhieu, $nguoiLap, $nv, $id, $ghiChu]);
         foreach ($rows as $row) {
-            if ((float) $row['SoLuong'] <= 0) {
+            if ((int) $row['SoLuong'] <= 0) {
                 throw new DomainException('Số lượng hoàn trả phải lớn hơn 0: ' . $row['MaHang']);
             }
             TruyVan::query($db, 'INSERT INTO chitietyeucaukiemdinh
                 (MaYCKD, MaHang, MaCTHoanTra, SoLuongYeuCauKiemDinh) VALUES (?, ?, ?, ?)',
-                [$maPhieu, $row['MaHang'], $row['MaCTHoanTra'], $row['SoLuong']]);
+                [$maPhieu, $row['MaHang'], $row['MaCTHoanTra'], (int) $row['SoLuong']]);
             $maCT = TruyVan::query($db, 'SELECT LAST_INSERT_ID() AS id')->fetch()['id'];
+            // Tiêu chí lấy theo bộ tiêu chí của hàng/danh mục; nếu bộ chưa có tiêu chí thì theo tên danh mục.
+            $bo = (string) ($row['MaBoTieuChi'] ?? '');
             TruyVan::query($db, 'INSERT INTO tieuchiyeucaukiemdinh
                 (MaCTKD, MaTieuChi, TenTieuChi, YeuCau, ThuTu)
-                SELECT ?, MaTieuChi, TenTieuChi, YeuCau, ThuTu FROM tieuchikiemdinh WHERE DanhMuc = ?',
-                [$maCT, $row['DanhMuc']]);
+                SELECT ?, MaTieuChi, TenTieuChi, YeuCau, ThuTu FROM tieuchikiemdinh
+                WHERE MaBoTieuChi = ?
+                   OR (DanhMuc = ? AND NOT EXISTS (SELECT 1 FROM tieuchikiemdinh t2 WHERE t2.MaBoTieuChi = ?))',
+                [$maCT, $bo, $row['DanhMuc'], $bo]);
         }
     }
 
@@ -180,10 +186,11 @@ class BienBanHang
         return TruyVan::query($db, "SELECT bt.maBienThe, hh.MaHang, hh.TenHang, hh.DonViTinh, bt.mauSac, bt.kichThuoc
             FROM bienthehanghoa bt
             JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa
-            LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
+            JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
+            JOIN loaihang lh ON lh.id_loaihang = dm.maloaihang
             WHERE bt.trangThai IN ('HOAT_DONG', 'Hoạt động')
               AND (hh.trangThai IS NULL OR hh.trangThai IN ('HOAT_DONG', 'Hoạt động'))
-              AND (hh.loaiHang = 'THANH_PHAM' OR hh.DanhMuc = 'Thành phẩm' OR dm.moTa LIKE 'Thành phẩm%')
+              AND lh.tenloaihang = 'Thành phẩm'
             ORDER BY hh.TenHang, bt.maBienThe")->fetchAll();
     }
 
@@ -241,12 +248,11 @@ class BienBanHang
                 throw new DomainException("$key bị chọn trùng.");
             }
             $seen[$key] = true;
-            if (!preg_match('/^\d{1,9}(\.\d{1,3})?$/D', $qty) || (float) $qty <= 0) {
-                throw new DomainException("$key: Số lượng hoàn trả phải lớn hơn 0.");
+            // Số lượng hàng hóa là số nguyên (CSDL chung dùng kiểu INT).
+            if (!preg_match('/^\d{1,9}$/D', $qty) || (int) $qty <= 0) {
+                throw new DomainException("$key: Số lượng hoàn trả phải là số nguyên lớn hơn 0.");
             }
-            if ($hang['DonViTinh'] === 'Cái' && floor((float) $qty) !== (float) $qty) {
-                throw new DomainException("$key: Hàng có đơn vị Cái phải nhập số nguyên.");
-            }
+            $qty = (string) (int) $qty;
             if (mb_strlen($note) > 300) {
                 throw new DomainException("$key: Ghi chú tối đa 300 ký tự.");
             }
@@ -276,20 +282,18 @@ class BienBanHang
             $pa = is_string($row['phuongAn'] ?? null) ? $row['phuongAn'] : '';
             $lyDo = trim(is_string($row['lyDo'] ?? null) ? $row['lyDo'] : '');
             $note = trim(is_string($row['ghiChu'] ?? null) ? $row['ghiChu'] : '');
-            if (!preg_match('/^\d{1,9}(\.\d{1,3})?$/D', $qty) || (float) $qty <= 0
+            if (!preg_match('/^\d{1,9}$/D', $qty) || (int) $qty <= 0
                 || !isset(self::PHUONG_AN[$pa]) || $lyDo === '' || mb_strlen($lyDo) > 200 || mb_strlen($note) > 300) {
-                throw new DomainException("$bt: Kiểm tra số lượng, phương án, lý do (tối đa 200 ký tự) và ghi chú (tối đa 300 ký tự).");
+                throw new DomainException("$bt: Kiểm tra số lượng (số nguyên lớn hơn 0), phương án, lý do (tối đa 200 ký tự) và ghi chú (tối đa 300 ký tự).");
             }
             $stock = TruyVan::query($db, "SELECT t.soLuongTon, bt.maHangHoa, hh.DonViTinh
                 FROM tonkho t JOIN kho k ON k.MaKho = t.maKho JOIN bienthehanghoa bt ON bt.maBienThe = t.maBienThe
                 JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa
                 WHERE t.maKho = ? AND t.maBienThe = ? AND k.LoaiKho = 'Hàng lỗi'
                   AND k.TrangThai IN ('HOAT_DONG', 'Hoạt động') FOR UPDATE", [$kho, $bt])->fetch();
-            if (!$stock || (float) $qty > (float) $stock['soLuongTon']) {
+            $qty = (string) (int) $qty;
+            if (!$stock || (int) $qty > (int) $stock['soLuongTon']) {
                 throw new DomainException("$bt: Số lượng xử lý vượt tồn kho hoặc hàng không còn trong kho lỗi.");
-            }
-            if ($stock['DonViTinh'] === 'Cái' && floor((float) $qty) !== (float) $qty) {
-                throw new DomainException("$bt: Hàng có đơn vị Cái phải nhập số nguyên.");
             }
             TruyVan::query($db, 'INSERT INTO chitiethanghoantra
                 (MaBienBan, MaHang, SoLuong, MaKho, MaBienThe, PhuongAn, LyDoXuLy, GhiChu) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

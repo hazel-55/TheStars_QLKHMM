@@ -55,20 +55,19 @@ function refresh() {
         const qty = row.querySelector('input[type=number]');
         if (!qty) continue;
         const available = Number(row.dataset.available ?? 0);
-        const isPiece = row.dataset.unit === 'Cái';
-
-        qty.min = isPiece ? '1' : '0.001';
-        qty.step = isPiece ? '1' : '0.001';
+        // Số lượng luôn là số nguyên (CSDL dùng kiểu INT).
+        qty.min = '1';
+        qty.step = '1';
 
         let error = '';
         if (!CK.readonly) {
             const value = Number(qty.value);
             if (available <= 0) {
-                error = 'Hàng này không còn trong kho xuất.';
+                error = 'Số lượng chuyển không hợp lệ: hàng này không còn trong kho xuất.';
             } else if (qty.value !== '') {
-                if (value <= 0) error = 'Số lượng phải lớn hơn 0.';
-                else if (isPiece && !Number.isInteger(value)) error = 'Hàng có đơn vị Cái phải nhập số nguyên.';
-                else if (value > available) error = 'Số lượng vượt tồn kho xuất.';
+                if (value <= 0) error = 'Số lượng chuyển không hợp lệ: phải lớn hơn 0.';
+                else if (!Number.isInteger(value)) error = 'Số lượng chuyển không hợp lệ: phải nhập số nguyên.';
+                else if (value > available) error = 'Số lượng chuyển không hợp lệ: vượt tồn kho xuất (còn ' + fmt(available) + ').';
             }
             qty.max = String(available);
             qty.setCustomValidity(error);

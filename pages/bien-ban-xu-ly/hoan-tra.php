@@ -33,7 +33,7 @@ $htRow = static function ($i, array $row) use ($htName): string {
     return '<tr>'
         . '<td><input name="ht[' . $i . '][bienThe]" list="bbh-thanhpham" value="' . bbh($ma) . '" placeholder="Gõ mã / tên hàng để tìm" autocomplete="off" aria-label="Hàng hoàn trả">'
         . '<small class="bbh-ht-name">' . bbh($htName[$ma] ?? '') . '</small></td>'
-        . '<td><input type="number" name="ht[' . $i . '][sl]" min="0.001" step="any" value="' . bbh($row['sl'] ?? '') . '" aria-label="Số lượng"></td>'
+        . '<td><input type="number" name="ht[' . $i . '][sl]" min="1" step="1" value="' . bbh($row['sl'] ?? '') . '" aria-label="Số lượng"></td>'
         . '<td><input name="ht[' . $i . '][ghiChu]" maxlength="300" value="' . bbh($row['ghiChu'] ?? '') . '" placeholder="Tình trạng hàng" aria-label="Ghi chú"></td>'
         . '<td><button type="button" class="remove" data-bbh-ht-remove aria-label="Xóa dòng">×</button></td>'
         . '</tr>';

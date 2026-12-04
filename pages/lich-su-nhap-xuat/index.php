@@ -36,7 +36,7 @@ $urlDanhSach = 'index.php' . ($locQuayLai ? '?' . http_build_query($locQuayLai) 
 $sessionId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
 $user = null;
 $error = '';
-$rows = $details = $warehouses = [];
+$rows = $details = $warehouses = $khoCuaToi = [];
 $record = null;
 
 try {
@@ -45,17 +45,25 @@ try {
         http_response_code(403);
         throw new DomainException('Vui lòng đăng nhập bằng tài khoản Nhân viên kho.');
     }
+    // Nhân viên chỉ xem phiếu của kho mình phụ trách.
+    $warehouses = LichSuNhapXuat::kho($conn, $user['MaNguoiDung']);
+    $khoCuaToi = array_column($warehouses, 'MaKho');
+    if (!$khoCuaToi) {
+        throw new DomainException('Tài khoản chưa được phân công phụ trách kho nào.');
+    }
+    if ($loc['kho'] !== '' && !in_array($loc['kho'], $khoCuaToi, true)) {
+        throw new DomainException('Bạn chỉ được xem phiếu của kho mình phụ trách.');
+    }
     if ($loc['loai'] !== '' && !isset(LichSuNhapXuat::LOAI[$loc['loai']])) {
         throw new DomainException('Loại phiếu không hợp lệ.');
     }
     if ($coChiTiet) {
-        if ($loc['loai'] === '' || !($record = LichSuNhapXuat::phieu($conn, $loc['loai'], $id))) {
+        if ($loc['loai'] === '' || !($record = LichSuNhapXuat::phieu($conn, $loc['loai'], $id, $khoCuaToi))) {
             http_response_code(404);
             throw new DomainException('Không tìm thấy phiếu.');
         }
-        $details = LichSuNhapXuat::hangHoa($conn, $loc['loai'], $id);
+        $details = LichSuNhapXuat::hangHoa($conn, $loc['loai'], $id, $khoCuaToi);
     } else {
-        $warehouses = LichSuNhapXuat::kho($conn);
         foreach (['tu', 'den'] as $key) {
             if ($loc[$key] !== '') {
                 $date = DateTimeImmutable::createFromFormat('!Y-m-d', $loc[$key]);
@@ -67,7 +75,7 @@ try {
         if ($loc['tu'] !== '' && $loc['den'] !== '' && $loc['tu'] > $loc['den']) {
             throw new DomainException('Ngày bắt đầu không được lớn hơn ngày kết thúc.');
         }
-        $rows = LichSuNhapXuat::danhSach($conn, $loc);
+        $rows = LichSuNhapXuat::danhSach($conn, $loc, $khoCuaToi);
     }
 } catch (DomainException $e) {
     $error = $e->getMessage();
@@ -124,9 +132,9 @@ renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bot
                 <label>Mã phiếu<input type="search" name="ma" maxlength="20" placeholder="VD: YCXNL003" value="<?= lsH($loc['ma']) ?>"></label>
                 <label>Từ ngày lập<input type="date" name="tu" value="<?= lsH($loc['tu']) ?>"></label>
                 <label>Đến ngày lập<input type="date" name="den" value="<?= lsH($loc['den']) ?>"></label>
-                <label>Kho nguyên liệu
+                <label>Kho
                     <select name="kho">
-                        <option value="">Tất cả</option>
+                        <?php if (count($warehouses) > 1): ?><option value="">Tất cả kho của tôi</option><?php endif; ?>
                         <?php foreach ($warehouses as $warehouse): ?>
                             <option value="<?= lsH($warehouse['MaKho']) ?>" <?= $loc['kho'] === $warehouse['MaKho'] ? 'selected' : '' ?>><?= lsH($warehouse['TenKho']) ?></option>
                         <?php endforeach; ?>
@@ -135,7 +143,7 @@ renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bot
                 <label>Hàng hóa<input type="search" name="hang" maxlength="100" placeholder="Mã hoặc tên hàng" value="<?= lsH($loc['hang']) ?>"></label>
                 <div class="ls-actions"><button class="primary" type="submit">Tìm kiếm</button><a class="button" href="index.php">Xóa bộ lọc</a></div>
             </form>
-            <p class="ls-note">Bộ lọc kho áp dụng cho phiếu xuất nguyên liệu. Phiếu nhập thành phẩm hiện chưa ghi kho đích.</p>
+            <p class="ls-note">Chỉ hiển thị phiếu của kho bạn phụ trách: <?= lsH(implode(', ', array_column($warehouses, 'TenKho'))) ?>.</p>
         </section>
 
         <?php if (!$error): ?>
