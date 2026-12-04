@@ -122,7 +122,7 @@ class DangNhap
             'BKK',
             'KHSX',
             'MUA_HANG',
-            'BAN_HANG'
+            'BO_PHAN_BAN_HANG'
         ];
 
         if (!in_array(

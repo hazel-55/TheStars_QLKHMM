@@ -59,7 +59,7 @@ renderSidebar(
 );
 ?>
 <!-- Nạp trực tiếp CSS của page: không phụ thuộc header có hỗ trợ tham số thứ 5. -->
-<link rel="stylesheet" href="<?= htmlspecialchars(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/kiem-dinh.css?v=4', ENT_QUOTES, 'UTF-8') ?>">
+<link rel="stylesheet" href="<?= htmlspecialchars(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/kiem-dinh.css?v=6', ENT_QUOTES, 'UTF-8') ?>">
 <main class="app-main">
 <div class="kd-page">
     <?php if ($loi !== ''): ?>
@@ -182,17 +182,36 @@ renderSidebar(
             <noscript><div class="kd-error">Cần bật JavaScript để thêm nhóm và lưu kết quả. Thông tin phiếu vẫn có thể xem bên dưới.</div></noscript>
             <div id="kd-items" data-readonly="<?= $chiXem ? '1' : '0' ?>">
                 <?php foreach ($phieu['HangHoa'] as $hang): ?>
-                    <section class="kd-card kd-item" data-id="<?= (int) $hang['MaCTKD'] ?>" data-qty="<?= htmlspecialchars($hang['SoLuongYeuCauKiemDinh'], ENT_QUOTES, 'UTF-8') ?>" data-unit="<?= htmlspecialchars($hang['DonViTinh'], ENT_QUOTES, 'UTF-8') ?>">
-                        <h2>Kiểm định: <?= htmlspecialchars($hang['TenHang'], ENT_QUOTES, 'UTF-8') ?></h2>
-                        <p class="kd-muted"><?= htmlspecialchars($hang['MaHang'].' · '.$hang['DanhMuc'].' · '.$hang['QuyCach'], ENT_QUOTES, 'UTF-8') ?></p>
-                        <p>Số lượng yêu cầu: <strong><?= htmlspecialchars(
-    rtrim(
-        rtrim((string) $hang['SoLuongYeuCauKiemDinh'], '0'),
-        '.'
-    ) . ' ' . $hang['DonViTinh'],
-    ENT_QUOTES,
-    'UTF-8'
-) ?></strong></p>
+    <?php
+    $soLuongGoc = (string) $hang['SoLuongYeuCauKiemDinh'];
+    $soLuongHienThi = str_contains($soLuongGoc, '.')
+        ? rtrim(rtrim($soLuongGoc, '0'), '.')
+        : $soLuongGoc;
+    ?>
+    <section
+        class="kd-card kd-item"
+        data-id="<?= (int) $hang['MaCTKD'] ?>"
+        data-qty="<?= htmlspecialchars($soLuongGoc, ENT_QUOTES, 'UTF-8') ?>"
+        data-unit="<?= htmlspecialchars($hang['DonViTinh'], ENT_QUOTES, 'UTF-8') ?>"
+    >
+        <h2>Kiểm định: <?= htmlspecialchars($hang['TenHang'], ENT_QUOTES, 'UTF-8') ?></h2>
+
+        <p class="kd-muted">
+            <?= htmlspecialchars(
+                $hang['MaHang'] . ' · ' . $hang['DanhMuc'],
+                ENT_QUOTES,
+                'UTF-8'
+            ) ?>
+        </p>
+
+        <p>
+            Số lượng yêu cầu:
+            <strong><?= htmlspecialchars(
+                $soLuongHienThi . ' ' . $hang['DonViTinh'],
+                ENT_QUOTES,
+                'UTF-8'
+            ) ?></strong>
+        </p>
                         <div class="kd-summary">
                             <div>Đã phân nhóm<b class="kd-allocated">—</b></div>
                             <div>Đạt<b class="kd-passed"><?= htmlspecialchars($hang['SoLuongDat'], ENT_QUOTES, 'UTF-8') ?></b></div>

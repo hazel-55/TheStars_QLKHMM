@@ -341,9 +341,9 @@ return [
 
         // BỘ PHẬN BÁN HÀNG
 
-        'BAN_HANG' => [
+        'BO_PHAN_BAN_HANG' => [
 
-            'roleName' => 'Bộ phận bán hàng',
+            'roleName' => 'Bán hàng',
 
             'items' => [
 

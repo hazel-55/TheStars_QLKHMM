@@ -168,7 +168,6 @@ class KiemDinh
                 ct.*,
                 h.TenHang,
                 h.DanhMuc,
-                h.QuyCach,
                 h.DonViTinh
              FROM ChiTietYeuCauKiemDinh ct
              JOIN HangHoa h ON h.MaHang = ct.MaHang
