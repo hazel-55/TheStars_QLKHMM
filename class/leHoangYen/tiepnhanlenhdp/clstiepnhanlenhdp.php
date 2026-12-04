@@ -1,4 +1,3 @@
-
 <?php
 
 class TiepNhanLenhDP
@@ -14,7 +13,7 @@ class TiepNhanLenhDP
     // LẤY DANH SÁCH LỆNH THEO NHÂN VIÊN
     // =========================================
 
-    public function layDanhSachLenhTheoNhanVien($maNhanVien)
+    public function layDanhSachLenhTheoNhanVien($maNhanVien, $chiDaTiepNhan = false)
     {
         $ketQua = [];
 
@@ -55,7 +54,11 @@ class TiepNhanLenhDP
                 ON ld.maNguoiLap = nd.MaNguoiDung
 
             WHERE ld.maNhanVienKho = ?
-             AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận')
+             AND (
+                 TRIM(ld.trangThai) = 'Đã tiếp nhận'
+                 OR (? = 0 AND TRIM(ld.trangThai) = 'Chờ tiếp nhận')
+                 OR (? = 1 AND TRIM(ld.trangThai) = 'Hoàn thành')
+             )
 
             ORDER BY ld.ngayLap DESC, ld.maLenh DESC
         ";
@@ -68,7 +71,7 @@ class TiepNhanLenhDP
             );
         }
 
-        $stmt->bind_param('s', $maNhanVien);
+        $stmt->bind_param('sii', $maNhanVien, $chiDaTiepNhan, $chiDaTiepNhan);
         $stmt->execute();
 
         $result = $stmt->get_result();
@@ -118,7 +121,7 @@ class TiepNhanLenhDP
 
           WHERE ld.maLenh = ?
   AND ld.maNhanVienKho = ?
-  AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận')
+  AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận', 'Hoàn thành')
 
 LIMIT 1
         ";
@@ -291,17 +294,7 @@ LIMIT 1
                 ct.maBienThe,
                 ct.maNguyenLieu,
 
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN ct.maNguyenLieu
-
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN ct.maHang
-
-                    ELSE ct.maBienThe
-                END AS maHang,
+                COALESCE(NULLIF(ct.maNguyenLieu, ''), ct.maBienThe) AS maHang,
 
                 ct.soLuong,
                 ct.soLuong AS soLuongYeuCau,
@@ -316,10 +309,6 @@ LIMIT 1
                          AND ct.maNguyenLieu <> ''
                         THEN nl.TenNguyenLieu
 
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.TenHang
-
                     ELSE hh.TenHang
                 END AS tenHang,
 
@@ -328,10 +317,6 @@ LIMIT 1
                          AND ct.maNguyenLieu <> ''
                         THEN nl.DonViTinh
 
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.DonViTinh
-
                     ELSE hh.DonViTinh
                 END AS donVi,
 
@@ -339,10 +324,6 @@ LIMIT 1
                     WHEN ct.maNguyenLieu IS NOT NULL
                          AND ct.maNguyenLieu <> ''
                         THEN nl.DonViTinh
-
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.DonViTinh
 
                     ELSE hh.DonViTinh
                 END AS donViTinh,
@@ -355,10 +336,6 @@ LIMIT 1
                          AND ct.maNguyenLieu <> ''
                         THEN NULL
 
-                    WHEN ct.maHang IS NOT NULL
-                         AND ct.maHang <> ''
-                        THEN hh2.DanhMuc
-
                     ELSE hh.DanhMuc
                 END AS danhMucHang
 
@@ -369,9 +346,6 @@ LIMIT 1
 
             LEFT JOIN HangHoa hh
                 ON bt.maHangHoa = hh.MaHang
-
-            LEFT JOIN HangHoa hh2
-                ON ct.maHang = hh2.MaHang
 
             LEFT JOIN NguyenLieu nl
                 ON ct.maNguyenLieu = nl.MaNguyenLieu
@@ -500,16 +474,17 @@ LIMIT 1
 
             $sqlChiTiet = "
                 SELECT
-                    maBienThe,
-                    maNguyenLieu,
-                    maHang,
-                    soLuong
+                    ct.maBienThe,
+                    ct.maNguyenLieu,
+                    bt.maHangHoa AS maHang,
+                    ct.soLuong
 
-                FROM ChiTietDieuPhoi
+                FROM ChiTietDieuPhoi ct
+                LEFT JOIN BienTheHangHoa bt ON bt.maBienThe = ct.maBienThe
 
-                WHERE maLenh = ?
+                WHERE ct.maLenh = ?
 
-                ORDER BY sttDong ASC
+                ORDER BY ct.sttDong ASC
 
                 FOR UPDATE
             ";

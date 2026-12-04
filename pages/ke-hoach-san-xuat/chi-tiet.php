@@ -56,8 +56,8 @@ function khDinhDangSoLuong($soLuong): string
     }
 
     return number_format(
-        (float) $soLuong,
-        2,
+        (int) $soLuong,
+        0,
         ',',
         '.'
     );

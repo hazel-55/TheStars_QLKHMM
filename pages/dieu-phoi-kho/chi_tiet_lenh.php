@@ -106,7 +106,7 @@ if ($laNguyenLieu) {
 $tongSoLuong = 0;
 
 foreach ($danhSachChiTiet as $item) {
-    $tongSoLuong += (float) ($item['soLuong'] ?? 0);
+    $tongSoLuong += (int) ($item['soLuong'] ?? 0);
 }
 
 renderHeader(
@@ -248,7 +248,7 @@ renderSidebar(
                                     $donVi = $item['donVi'] ?? '';
                                 }
 
-                                $soLuong = (float) ($item['soLuong'] ?? 0);
+                                $soLuong = (int) ($item['soLuong'] ?? 0);
 
                                 ?>
 
@@ -265,12 +265,7 @@ renderSidebar(
                                     <?php endif; ?>
 
                                     <td>
-                                        <?= dpkEscapeChiTiet(
-                                            rtrim(
-                                                rtrim(number_format($soLuong, 3, '.', ','), '0'),
-                                                '.'
-                                            )
-                                        ) ?>
+                                        <?= number_format($soLuong, 0, '.', ',') ?>
                                     </td>
 
                                     <td><?= dpkEscapeChiTiet($donVi) ?></td>
@@ -300,12 +295,7 @@ renderSidebar(
                 <br>
 
                 <strong>Tổng số lượng:</strong>
-                <?= dpkEscapeChiTiet(
-                    rtrim(
-                        rtrim(number_format($tongSoLuong, 3, '.', ','), '0'),
-                        '.'
-                    )
-                ) ?>
+                <?= number_format($tongSoLuong, 0, '.', ',') ?>
             </div>
 
             <!-- 4. THÔNG TIN KHO -->

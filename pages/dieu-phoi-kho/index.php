@@ -464,8 +464,8 @@ renderSidebar(
 
                                         <td>
                                             <?= number_format(
-                                                (float) $tongSoLuong,
-                                                3,
+                                                (int) $tongSoLuong,
+                                                0,
                                                 ',',
                                                 '.'
                                             ) ?>

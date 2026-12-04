@@ -1,0 +1,119 @@
+.pnx-card h1 {
+    margin: 0;
+    font-size: 1.55rem;
+}
+
+.pnx-filters select {
+    min-height: 40px;
+    padding: 0 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: inherit;
+}
+
+.pnx-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.pnx-table-wrap {
+    container-type: inline-size;
+}
+
+.tnldp-list-table.pnx-table {
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.pnx-table thead th,
+.pnx-table tbody td {
+    padding: 0.65rem 0.5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.pnx-table thead th:last-child {
+    width: 22%;
+}
+
+.pnx-table .pnx-actions {
+    justify-content: center;
+}
+
+.pnx-table .tnldp-button,
+.pnx-table .tnldp-badge {
+    max-width: 100%;
+    padding-inline: 0.5rem;
+    white-space: normal;
+}
+
+@container (max-width: 36rem) {
+    .pnx-table,
+    .pnx-table tbody,
+    .pnx-table tbody tr,
+    .pnx-table tbody td {
+        display: block;
+    }
+
+    .pnx-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .pnx-table tbody tr {
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+    }
+
+    .pnx-table tbody tr + tr {
+        margin-top: 0.75rem;
+    }
+
+    .pnx-table tbody td[data-label] {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: start;
+        gap: 0.5rem;
+        border: 0;
+        text-align: left;
+    }
+
+    .pnx-table td[data-label]::before {
+        content: attr(data-label);
+        font-weight: 600;
+    }
+
+    .pnx-table .pnx-actions {
+        justify-content: flex-start;
+    }
+}
+
+.pnx-note {
+    display: block;
+    width: 100%;
+    margin: 0.5rem 0 1rem;
+    padding: 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+    box-sizing: border-box;
+}
+
+@media print {
+    .app-header,
+    .app-sidebar,
+    .app-footer,
+    .pnx-receipt .tnldp-button {
+        display: none !important;
+    }
+
+    .pnx-receipt {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+}

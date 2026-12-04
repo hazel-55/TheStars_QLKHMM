@@ -168,7 +168,7 @@ unset($_SESSION['loai_thongbao_xuat_thanh_pham']);
 $tongSoLuong = 0;
 
 foreach ($danhSachChiTiet as $dong) {
-    $tongSoLuong += (float)$dong['soLuongYeuCau'];
+    $tongSoLuong += (int)$dong['soLuongYeuCau'];
 }
 
 /* ==============================
@@ -416,8 +416,8 @@ function xtpHienThiNgay($ngay)
 
                                     <td>
                                         <?= number_format(
-                                            (float)$dong['soLuongYeuCau'],
-                                            3,
+                                            (int)$dong['soLuongYeuCau'],
+                                            0,
                                             '.',
                                             ','
                                         ) ?>
@@ -465,7 +465,7 @@ function xtpHienThiNgay($ngay)
                         </span>
 
                         <div class="xnl-info-value">
-                            <?= number_format($tongSoLuong, 3, '.', ',') ?>
+                            <?= number_format($tongSoLuong, 0, '.', ',') ?>
                         </div>
                     </div>
 

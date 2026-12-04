@@ -13,7 +13,7 @@ try {
 }
 $nhap = $phieu['TrangThai'] === 'Nháp';
 $flash = ntpLayThongBao();
-$tong = array_sum(array_map(static fn($item) => (float)$item['SoLuongYeuCau'], $chiTiet));
+$tong = array_sum(array_map(static fn($item) => (int)$item['SoLuongYeuCau'], $chiTiet));
 ntpMoTrang('Chi tiết ' . ntpMaPhieu($id));
 ?>
 <main class="app-main"><div class="ntp-wrap">

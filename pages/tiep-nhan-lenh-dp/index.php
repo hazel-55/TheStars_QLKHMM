@@ -1,7 +1,5 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/_init.php';
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/leHoangYen/tiepnhanlenhdp/clstiepnhanlenhdp.php';
@@ -12,19 +10,6 @@ require_once __DIR__ . '/../../components/layout/footer.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
-
-// =====================================
-// THÔNG TIN NHÂN VIÊN KHO KIỂM THỬ
-// =====================================
-// TẠM THỜI: Kiểm thử bằng tài khoản nhân viên Kiệt
-$_SESSION['maNhanVienKho'] = 'NVK000002';
-$_SESSION['tenNhanVienKho'] = 'Nguyễn Minh Tuấn';
-
-// Lấy thông tin nhân viên từ session
-$maNhanVien = $_SESSION['maNhanVienKho'];
-$userName = $_SESSION['tenNhanVienKho'];
-// Vai trò nhân viên kho
-$role = 'NHAN_VIEN_KHO';
 
 $roleConfig = $menuConfig['roles'][$role] ?? [
     'roleName' => 'Nhân viên kho',
