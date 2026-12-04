@@ -10,7 +10,10 @@ class TiepNhanLenhDP
         $this->conn = $conn;
     }
 
-    // Lấy danh sách lệnh được phân công cho nhân viên kho
+    // =========================================
+    // LẤY DANH SÁCH LỆNH THEO NHÂN VIÊN
+    // =========================================
+
     public function layDanhSachLenhTheoNhanVien($maNhanVien)
     {
         $ketQua = [];
@@ -41,21 +44,6 @@ class TiepNhanLenhDP
                 ) AS maPhieu,
 
                 (
-                    SELECT k.TenKho
-                    FROM ChiTietDieuPhoi ct
-                    LEFT JOIN ViTriKho vt
-                        ON vt.maViTri = COALESCE(
-                            ct.maViTriXuat,
-                            ct.maViTriNhap
-                        )
-                    LEFT JOIN Kho k
-                        ON k.MaKho = vt.maKho
-                    WHERE ct.maLenh = ld.maLenh
-                    ORDER BY ct.sttDong ASC
-                    LIMIT 1
-                ) AS tenKho,
-
-                (
                     SELECT COUNT(*)
                     FROM ChiTietDieuPhoi ct
                     WHERE ct.maLenh = ld.maLenh
@@ -67,12 +55,19 @@ class TiepNhanLenhDP
                 ON ld.maNguoiLap = nd.MaNguoiDung
 
             WHERE ld.maNhanVienKho = ?
-  AND ld.trangThai <> 'Đã hủy'
+             AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận')
 
             ORDER BY ld.ngayLap DESC, ld.maLenh DESC
         ";
 
         $stmt = $this->conn->prepare($sql);
+
+        if (!$stmt) {
+            throw new RuntimeException(
+                'Không thể chuẩn bị truy vấn danh sách lệnh: ' . $this->conn->error
+            );
+        }
+
         $stmt->bind_param('s', $maNhanVien);
         $stmt->execute();
 
@@ -87,26 +82,21 @@ class TiepNhanLenhDP
         return $ketQua;
     }
 
-    // Lấy thông tin chi tiết một lệnh theo mã lệnh và nhân viên được phân công
+    // =========================================
+    // LẤY CHI TIẾT LỆNH THEO NHÂN VIÊN
+    // =========================================
+
     public function layChiTietLenh($maLenh, $maNhanVien)
     {
+        // =========================================
+        // 1. LẤY THÔNG TIN LỆNH VÀ NHÂN VIÊN
+        // =========================================
+
         $sql = "
             SELECT
                 ld.*,
-
                 nd.HoTen AS tenNguoiLap,
                 nv.HoTen AS tenNhanVienKho,
-
-                k.MaKho AS maKho,
-                k.TenKho AS tenKho,
-                k.LoaiKho AS loaiKho,
-                k.SucChua AS sucChua,
-                k.DiaChi AS diaChi,
-
-                vt.maViTri,
-                vt.day,
-                vt.ke,
-                vt.tang,
 
                 COALESCE(
                     ld.maYCXTP,
@@ -126,31 +116,25 @@ class TiepNhanLenhDP
             LEFT JOIN NguoiDung nv
                 ON ld.maNhanVienKho = nv.MaNguoiDung
 
-            LEFT JOIN ChiTietDieuPhoi ct
-                ON ld.maLenh = ct.maLenh
+          WHERE ld.maLenh = ?
+  AND ld.maNhanVienKho = ?
+  AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận')
 
-            LEFT JOIN ViTriKho vt
-                ON vt.maViTri = COALESCE(
-                    ct.maViTriXuat,
-                    ct.maViTriNhap
-                )
-
-            LEFT JOIN Kho k
-                ON vt.maKho = k.MaKho
-
-            WHERE ld.maLenh = ?
-              AND ld.maNhanVienKho = ?
-
-            ORDER BY ct.sttDong ASC
-            LIMIT 1
+LIMIT 1
         ";
 
         $stmt = $this->conn->prepare($sql);
+
+        if (!$stmt) {
+            throw new RuntimeException(
+                'Không thể lấy thông tin lệnh: ' . $this->conn->error
+            );
+        }
+
         $stmt->bind_param('ss', $maLenh, $maNhanVien);
         $stmt->execute();
 
-        $result = $stmt->get_result();
-        $lenh = $result->fetch_assoc();
+        $lenh = $stmt->get_result()->fetch_assoc();
 
         $stmt->close();
 
@@ -158,14 +142,64 @@ class TiepNhanLenhDP
             return null;
         }
 
-        // Khởi tạo thông tin phiếu yêu cầu gốc
+        // =========================================
+        // 2. LẤY THÔNG TIN KHO THEO NHÂN VIÊN
+        // =========================================
+
+        $sqlKho = "
+            SELECT
+                k.MaKho AS maKho,
+                k.TenKho AS tenKho,
+                k.LoaiKho AS loaiKho,
+                k.SucChua AS sucChua,
+                k.donViSucChua AS donViSucChua,
+                k.DiaChi AS diaChi
+
+            FROM Kho k
+
+            WHERE k.MaNhanVienKho = ?
+
+            LIMIT 1
+        ";
+
+        $stmtKho = $this->conn->prepare($sqlKho);
+
+        if (!$stmtKho) {
+            throw new RuntimeException(
+                'Không thể lấy thông tin kho: ' . $this->conn->error
+            );
+        }
+
+        $stmtKho->bind_param('s', $maNhanVien);
+        $stmtKho->execute();
+
+        $thongTinKho = $stmtKho->get_result()->fetch_assoc();
+
+        $stmtKho->close();
+
+        $lenh['maKho'] = $thongTinKho['maKho'] ?? '';
+        $lenh['tenKho'] = $thongTinKho['tenKho'] ?? '';
+        $lenh['loaiKho'] = $thongTinKho['loaiKho'] ?? '';
+        $lenh['sucChua'] = $thongTinKho['sucChua'] ?? '';
+        $lenh['donViSucChua'] = $thongTinKho['donViSucChua'] ?? '';
+        $lenh['diaChi'] = $thongTinKho['diaChi'] ?? '';
+
+        // =========================================
+        // 3. KHỞI TẠO THÔNG TIN PHIẾU
+        // =========================================
+
         $lenh['nguoiLapPhieu'] = '';
         $lenh['ngayLapPhieu'] = '';
         $lenh['ghiChuPhieu'] = '';
+        $lenh['danhMucHang'] = '';
 
         $maPhieu = '';
+        $sqlPhieu = '';
 
-        // Trường hợp yêu cầu xuất thành phẩm
+        // =========================================
+        // 4. LẤY THÔNG TIN PHIẾU GỐC
+        // =========================================
+
         if (!empty($lenh['maYCXTP'])) {
 
             $maPhieu = $lenh['maYCXTP'];
@@ -186,13 +220,56 @@ class TiepNhanLenhDP
 
                 LIMIT 1
             ";
+        } elseif (!empty($lenh['maYCXNL'])) {
+
+            $maPhieu = $lenh['maYCXNL'];
+
+            $sqlPhieu = "
+                SELECT
+                    MaYeuCau AS maPhieu,
+                    NgayLap AS ngayLap,
+                    GhiChu AS ghiChu,
+                    NULL AS nguoiLapPhieu
+
+                FROM PhieuYeuCauXuatNguyenLieu
+
+                WHERE MaYeuCau = ?
+
+                LIMIT 1
+            ";
+        } elseif (!empty($lenh['maYCNhapTP'])) {
+
+            $maPhieu = $lenh['maYCNhapTP'];
+
+            $sqlPhieu = "
+                SELECT
+                    MaPhieu AS maPhieu,
+                    NgayLap AS ngayLap,
+                    GhiChu AS ghiChu,
+                    NULL AS nguoiLapPhieu
+
+                FROM phieuyeucaunhapthanhpham
+
+                WHERE MaPhieu = ?
+
+                LIMIT 1
+            ";
+        }
+
+        if ($maPhieu !== '' && $sqlPhieu !== '') {
 
             $stmt = $this->conn->prepare($sqlPhieu);
+
+            if (!$stmt) {
+                throw new RuntimeException(
+                    'Không thể lấy thông tin phiếu: ' . $this->conn->error
+                );
+            }
+
             $stmt->bind_param('s', $maPhieu);
             $stmt->execute();
 
-            $result = $stmt->get_result();
-            $phieu = $result->fetch_assoc();
+            $phieu = $stmt->get_result()->fetch_assoc();
 
             $stmt->close();
 
@@ -203,140 +280,121 @@ class TiepNhanLenhDP
             }
         }
 
-        // Trường hợp yêu cầu xuất nguyên liệu
-        elseif (!empty($lenh['maYCXNL'])) {
+        // =========================================
+        // 5. LẤY CHI TIẾT HÀNG HÓA
+        // =========================================
 
-            $maPhieu = $lenh['maYCXNL'];
+        $sqlChiTiet = "
+            SELECT
+                ct.maLenh,
+                ct.sttDong,
+                ct.maBienThe,
+                ct.maNguyenLieu,
 
-            $sqlPhieu = "
-                SELECT
-                    p.MaYeuCau AS maPhieu,
-                    p.NgayLap AS ngayLap,
-                    p.GhiChu AS ghiChu
+                CASE
+                    WHEN ct.maNguyenLieu IS NOT NULL
+                         AND ct.maNguyenLieu <> ''
+                        THEN ct.maNguyenLieu
 
-                FROM PhieuYeuCauXuatNguyenLieu p
+                    WHEN ct.maHang IS NOT NULL
+                         AND ct.maHang <> ''
+                        THEN ct.maHang
 
-                WHERE p.MaYeuCau = ?
+                    ELSE ct.maBienThe
+                END AS maHang,
 
-                LIMIT 1
-            ";
+                ct.soLuong,
+                ct.soLuong AS soLuongYeuCau,
+                ct.ghiChu,
 
-            $stmt = $this->conn->prepare($sqlPhieu);
-            $stmt->bind_param('s', $maPhieu);
-            $stmt->execute();
+                bt.mauSac,
+                bt.kichThuoc,
+                bt.maHangHoa,
 
-            $result = $stmt->get_result();
-            $phieu = $result->fetch_assoc();
+                CASE
+                    WHEN ct.maNguyenLieu IS NOT NULL
+                         AND ct.maNguyenLieu <> ''
+                        THEN nl.TenNguyenLieu
 
-            $stmt->close();
+                    WHEN ct.maHang IS NOT NULL
+                         AND ct.maHang <> ''
+                        THEN hh2.TenHang
 
-            if ($phieu) {
-                $lenh['ngayLapPhieu'] = $phieu['ngayLap'] ?? '';
-                $lenh['ghiChuPhieu'] = $phieu['ghiChu'] ?? '';
-            }
-        }
+                    ELSE hh.TenHang
+                END AS tenHang,
 
-        // Khởi tạo danh mục hàng
-        $lenh['danhMucHang'] = '';
+                CASE
+                    WHEN ct.maNguyenLieu IS NOT NULL
+                         AND ct.maNguyenLieu <> ''
+                        THEN nl.DonViTinh
 
-        // Lấy danh mục của thành phẩm nếu là lệnh xuất thành phẩm
-        if (!empty($lenh['maYCXTP'])) {
+                    WHEN ct.maHang IS NOT NULL
+                         AND ct.maHang <> ''
+                        THEN hh2.DonViTinh
 
-            $sqlDanhMuc = "
-                SELECT hh.DanhMuc
-                FROM ChiTietDieuPhoi ct
+                    ELSE hh.DonViTinh
+                END AS donVi,
 
-                LEFT JOIN BienTheHangHoa bt
-                    ON ct.maBienThe = bt.maBienThe
+                CASE
+                    WHEN ct.maNguyenLieu IS NOT NULL
+                         AND ct.maNguyenLieu <> ''
+                        THEN nl.DonViTinh
 
-                LEFT JOIN HangHoa hh
-                    ON bt.maHangHoa = hh.MaHang
+                    WHEN ct.maHang IS NOT NULL
+                         AND ct.maHang <> ''
+                        THEN hh2.DonViTinh
 
-                WHERE ct.maLenh = ?
+                    ELSE hh.DonViTinh
+                END AS donViTinh,
 
-                ORDER BY ct.sttDong ASC
-                LIMIT 1
-            ";
+                nl.TenNguyenLieu AS tenNguyenLieu,
+                nl.DonViTinh AS donViNguyenLieu,
 
-            $stmt = $this->conn->prepare($sqlDanhMuc);
-            $stmt->bind_param('s', $maLenh);
-            $stmt->execute();
+                CASE
+                    WHEN ct.maNguyenLieu IS NOT NULL
+                         AND ct.maNguyenLieu <> ''
+                        THEN NULL
 
-            $result = $stmt->get_result();
-            $dongDanhMuc = $result->fetch_assoc();
+                    WHEN ct.maHang IS NOT NULL
+                         AND ct.maHang <> ''
+                        THEN hh2.DanhMuc
 
-            $stmt->close();
+                    ELSE hh.DanhMuc
+                END AS danhMucHang
 
-            if ($dongDanhMuc) {
-                $lenh['danhMucHang'] = $dongDanhMuc['DanhMuc'] ?? '';
-            }
-        }
+            FROM ChiTietDieuPhoi ct
 
-        // Lấy danh sách chi tiết hàng hóa hoặc nguyên liệu
-        $chiTiet = [];
+            LEFT JOIN BienTheHangHoa bt
+                ON ct.maBienThe = bt.maBienThe
 
-        if (!empty($lenh['maYCXTP'])) {
+            LEFT JOIN HangHoa hh
+                ON bt.maHangHoa = hh.MaHang
 
-            // Chi tiết thành phẩm
-            $sqlChiTiet = "
-                SELECT
-                    ct.maBienThe AS maHang,
-                    hh.TenHang AS tenHang,
-                    bt.mauSac,
-                    bt.kichThuoc,
-                    ct.soLuong,
-                    hh.DonViTinh AS donVi,
+            LEFT JOIN HangHoa hh2
+                ON ct.maHang = hh2.MaHang
 
-                    COALESCE(
-                        ct.maViTriXuat,
-                        ct.maViTriNhap
-                    ) AS maViTri
+            LEFT JOIN NguyenLieu nl
+                ON ct.maNguyenLieu = nl.MaNguyenLieu
 
-                FROM ChiTietDieuPhoi ct
+            WHERE ct.maLenh = ?
 
-                LEFT JOIN BienTheHangHoa bt
-                    ON ct.maBienThe = bt.maBienThe
-
-                LEFT JOIN HangHoa hh
-                    ON bt.maHangHoa = hh.MaHang
-
-                WHERE ct.maLenh = ?
-
-                ORDER BY ct.sttDong ASC
-            ";
-        } else {
-
-            // Chi tiết nguyên liệu
-            $sqlChiTiet = "
-                SELECT
-                    ct.maNguyenLieu AS maHang,
-                    nl.TenNguyenLieu AS tenHang,
-                    NULL AS mauSac,
-                    NULL AS kichThuoc,
-                    ct.soLuong,
-                    nl.DonViTinh AS donVi,
-
-                    COALESCE(
-                        ct.maViTriXuat,
-                        ct.maViTriNhap
-                    ) AS maViTri
-
-                FROM ChiTietDieuPhoi ct
-
-                LEFT JOIN NguyenLieu nl
-                    ON ct.maNguyenLieu = nl.MaNguyenLieu
-
-                WHERE ct.maLenh = ?
-
-                ORDER BY ct.sttDong ASC
-            ";
-        }
+            ORDER BY ct.sttDong ASC
+        ";
 
         $stmt = $this->conn->prepare($sqlChiTiet);
+
+        if (!$stmt) {
+            throw new RuntimeException(
+                'Không thể lấy chi tiết hàng hóa: ' . $this->conn->error
+            );
+        }
+
         $stmt->bind_param('s', $maLenh);
         $stmt->execute();
 
         $result = $stmt->get_result();
+
+        $chiTiet = [];
 
         while ($row = $result->fetch_assoc()) {
             $chiTiet[] = $row;
@@ -346,88 +404,236 @@ class TiepNhanLenhDP
 
         $lenh['chiTiet'] = $chiTiet;
 
+        if (!empty($chiTiet)) {
+            $lenh['danhMucHang'] = $chiTiet[0]['danhMucHang'] ?? '';
+        }
+
         return $lenh;
     }
 
-    // Nhân viên tiếp nhận lệnh điều phối
+    // =========================================
+    // NHÂN VIÊN TIẾP NHẬN LỆNH ĐIỀU PHỐI
+    // =========================================
+
     public function tiepNhanLenh($maLenh, $maNhanVien)
     {
-        $sql = "
-            UPDATE LenhDieuPhoi
-            SET
-                trangThai = 'Đã tiếp nhận',
-                thoiGianTiepNhan = CURRENT_TIMESTAMP
+        try {
 
-            WHERE maLenh = ?
-              AND maNhanVienKho = ?
-              AND trangThai = 'Chờ tiếp nhận'
-        ";
+            $this->conn->begin_transaction();
 
-        $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param('ss', $maLenh, $maNhanVien);
-        $stmt->execute();
+            // =========================================
+            // 1. LẤY LỆNH
+            // =========================================
 
-        $soDongCapNhat = $stmt->affected_rows;
+            $sql = "
+                SELECT
+                    ld.maLenh,
+                    ld.trangThai,
+                    ld.maYCXTP,
+                    ld.maYCXNL,
+                    ld.maYCNhapTP
 
-        $stmt->close();
+                FROM LenhDieuPhoi ld
 
-        if ($soDongCapNhat > 0) {
+                WHERE ld.maLenh = ?
+                  AND ld.maNhanVienKho = ?
+
+                LIMIT 1
+
+                FOR UPDATE
+            ";
+
+            $stmt = $this->conn->prepare($sql);
+
+            if (!$stmt) {
+                throw new RuntimeException(
+                    'Không thể lấy thông tin lệnh: ' . $this->conn->error
+                );
+            }
+
+            $stmt->bind_param('ss', $maLenh, $maNhanVien);
+            $stmt->execute();
+
+            $lenh = $stmt->get_result()->fetch_assoc();
+
+            $stmt->close();
+
+            if (!$lenh) {
+                throw new RuntimeException(
+                    'Không tìm thấy lệnh được phân công cho bạn.'
+                );
+            }
+
+            if (trim($lenh['trangThai'] ?? '') === 'Đã hủy') {
+                throw new RuntimeException(
+                    'Lệnh này đã bị hủy, không thể tiếp nhận.'
+                );
+            }
+
+            if (trim($lenh['trangThai'] ?? '') !== 'Chờ tiếp nhận') {
+                throw new RuntimeException(
+                    'Lệnh đã được tiếp nhận hoặc không còn hợp lệ.'
+                );
+            }
+
+            // =========================================
+            // 2. XÁC ĐỊNH NGHIỆP VỤ
+            // =========================================
+
+            $laXuatThanhPham = !empty($lenh['maYCXTP']);
+            $laXuatNguyenLieu = !empty($lenh['maYCXNL']);
+            $laNhapThanhPham = !empty($lenh['maYCNhapTP']);
+
+            if (
+                !$laXuatThanhPham &&
+                !$laXuatNguyenLieu &&
+                !$laNhapThanhPham
+            ) {
+                throw new RuntimeException(
+                    'Không xác định được loại nghiệp vụ của lệnh.'
+                );
+            }
+
+            // =========================================
+            // 3. LẤY CHI TIẾT LỆNH
+            // =========================================
+
+            $sqlChiTiet = "
+                SELECT
+                    maBienThe,
+                    maNguyenLieu,
+                    maHang,
+                    soLuong
+
+                FROM ChiTietDieuPhoi
+
+                WHERE maLenh = ?
+
+                ORDER BY sttDong ASC
+
+                FOR UPDATE
+            ";
+
+            $stmt = $this->conn->prepare($sqlChiTiet);
+
+            if (!$stmt) {
+                throw new RuntimeException(
+                    'Không thể lấy chi tiết lệnh: ' . $this->conn->error
+                );
+            }
+
+            $stmt->bind_param('s', $maLenh);
+            $stmt->execute();
+
+            $result = $stmt->get_result();
+
+            $chiTiet = [];
+
+            while ($row = $result->fetch_assoc()) {
+                $chiTiet[] = $row;
+            }
+
+            $stmt->close();
+
+            if (empty($chiTiet)) {
+                throw new RuntimeException(
+                    'Lệnh chưa có thông tin chi tiết hàng hóa.'
+                );
+            }
+
+            // =========================================
+            // 4. KIỂM TRA CHI TIẾT HÀNG HÓA
+            // =========================================
+
+            foreach ($chiTiet as $dong) {
+
+                $maBienThe = trim($dong['maBienThe'] ?? '');
+                $maNguyenLieu = trim($dong['maNguyenLieu'] ?? '');
+                $maHang = trim($dong['maHang'] ?? '');
+
+                $soLuong = (float)$dong['soLuong'];
+
+                if ($soLuong <= 0) {
+                    throw new RuntimeException(
+                        'Số lượng chi tiết không hợp lệ.'
+                    );
+                }
+
+                if ($laXuatNguyenLieu && $maNguyenLieu === '') {
+                    throw new RuntimeException(
+                        'Chi tiết xuất nguyên liệu chưa có mã nguyên liệu.'
+                    );
+                }
+
+                if ($laNhapThanhPham && $maHang === '') {
+                    throw new RuntimeException(
+                        'Chi tiết nhập thành phẩm chưa có mã hàng.'
+                    );
+                }
+
+                if ($laXuatThanhPham && $maBienThe === '') {
+                    throw new RuntimeException(
+                        'Chi tiết xuất thành phẩm chưa có mã biến thể.'
+                    );
+                }
+            }
+
+            // =========================================
+            // 5. CẬP NHẬT TRẠNG THÁI LỆNH
+            // =========================================
+
+            $sqlTrangThai = "
+                UPDATE LenhDieuPhoi
+
+                SET
+                    trangThai = 'Đã tiếp nhận',
+                    thoiGianTiepNhan = NOW()
+
+                WHERE maLenh = ?
+                  AND maNhanVienKho = ?
+                  AND trangThai = 'Chờ tiếp nhận'
+            ";
+
+            $stmtTrangThai = $this->conn->prepare($sqlTrangThai);
+
+            if (!$stmtTrangThai) {
+                throw new RuntimeException(
+                    'Không thể chuẩn bị cập nhật trạng thái: ' . $this->conn->error
+                );
+            }
+
+            $stmtTrangThai->bind_param(
+                'ss',
+                $maLenh,
+                $maNhanVien
+            );
+
+            $stmtTrangThai->execute();
+
+            if ($stmtTrangThai->affected_rows !== 1) {
+                $stmtTrangThai->close();
+
+                throw new RuntimeException(
+                    'Không thể cập nhật trạng thái lệnh.'
+                );
+            }
+
+            $stmtTrangThai->close();
+
+            $this->conn->commit();
+
             return [
                 'thanhCong' => true,
-                'thongBao' => 'Tiếp nhận lệnh điều phối thành công.'
+                'thongBao' => 'Tiếp nhận lệnh thành công.'
             ];
-        }
+        } catch (Throwable $e) {
 
-        // Kiểm tra lý do không cập nhật được
-        $sqlKiemTra = "
-            SELECT
-                maNhanVienKho,
-                trangThai
-            FROM LenhDieuPhoi
-            WHERE maLenh = ?
-            LIMIT 1
-        ";
+            $this->conn->rollback();
 
-        $stmt = $this->conn->prepare($sqlKiemTra);
-        $stmt->bind_param('s', $maLenh);
-        $stmt->execute();
-
-        $result = $stmt->get_result();
-        $dong = $result->fetch_assoc();
-
-        $stmt->close();
-
-        if (!$dong) {
             return [
                 'thanhCong' => false,
-                'thongBao' => 'Không tìm thấy lệnh điều phối.'
+                'thongBao' => 'Không thể tiếp nhận lệnh: ' . $e->getMessage()
             ];
         }
-
-        if ($dong['maNhanVienKho'] !== $maNhanVien) {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Bạn không được phân công tiếp nhận lệnh này.'
-            ];
-        }
-
-        if ($dong['trangThai'] === 'Đã hủy') {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Lệnh đã bị hủy, không thể tiếp nhận.'
-            ];
-        }
-
-        if ($dong['trangThai'] === 'Đã tiếp nhận') {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Lệnh này đã được tiếp nhận trước đó.'
-            ];
-        }
-
-        return [
-            'thanhCong' => false,
-            'thongBao' => 'Không thể tiếp nhận lệnh. Vui lòng kiểm tra lại trạng thái.'
-        ];
     }
 }

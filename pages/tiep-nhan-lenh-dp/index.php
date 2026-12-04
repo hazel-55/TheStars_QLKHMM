@@ -17,8 +17,8 @@ $baseUrl = $menuConfig['baseUrl'];
 // THÔNG TIN NHÂN VIÊN KHO KIỂM THỬ
 // =====================================
 // TẠM THỜI: Kiểm thử bằng tài khoản nhân viên Kiệt
-$_SESSION['maNhanVienKho'] = 'KIET000001';
-$_SESSION['tenNhanVienKho'] = 'Nguyễn Tuấn Kiệt';
+$_SESSION['maNhanVienKho'] = 'NVK000002';
+$_SESSION['tenNhanVienKho'] = 'Nguyễn Minh Tuấn';
 
 // Lấy thông tin nhân viên từ session
 $maNhanVien = $_SESSION['maNhanVienKho'];

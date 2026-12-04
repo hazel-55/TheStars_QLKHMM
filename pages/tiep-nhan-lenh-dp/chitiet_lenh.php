@@ -8,15 +8,11 @@ require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/leHoangYen/tiepnhanlenhdp/clstiepnhanlenhdp.php';
 
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
-
 $baseUrl = $menuConfig['baseUrl'];
-// TẠM THỜI: Kiểm thử bằng tài khoản nhân viên Kiệt
-$_SESSION['maNhanVienKho'] = 'KIET000001';
-$_SESSION['tenNhanVienKho'] = 'Nguyễn Tuấn Kiệt';
 
-// Lấy thông tin nhân viên từ session
-$maNhanVien = $_SESSION['maNhanVienKho'];
-$userName = $_SESSION['tenNhanVienKho'];
+// TẠM THỜI: Kiểm thử bằng tài khoản nhân viên Kiệt
+$_SESSION['maNhanVienKho'] = 'NVK000002';
+$_SESSION['tenNhanVienKho'] = 'Nguyễn Minh Tuấn';
 
 $maNhanVien = $_SESSION['maNhanVienKho'];
 $userName = $_SESSION['tenNhanVienKho'];
@@ -28,10 +24,8 @@ $roleConfig = $menuConfig['roles'][$role] ?? [
     'items' => []
 ];
 
-// Khởi tạo class và truyền kết nối database
 $lopTiepNhan = new TiepNhanLenhDP($conn);
 
-// Lấy mã lệnh
 $maLenh = isset($_GET['malenh']) ? trim($_GET['malenh']) : '';
 
 if ($maLenh === '') {
@@ -39,35 +33,60 @@ if ($maLenh === '') {
     exit;
 }
 
-// Xử lý tiếp nhận lệnh
+// =====================================
+// XỬ LÝ TIẾP NHẬN LỆNH
+// =====================================
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['tiepNhanLenh'])) {
 
-        $ketQua = $lopTiepNhan->tiepNhanLenh(
-            $maLenh,
-            $maNhanVien
-        );
+        try {
 
-        $_SESSION['thongbao_tiepnhanlenhdp'] =
-            $ketQua['thongBao'] ?? 'Không thể thực hiện thao tác.';
+            $ketQua = $lopTiepNhan->tiepNhanLenh(
+                $maLenh,
+                $maNhanVien
+            );
 
-        $_SESSION['loai_thongbao_tiepnhanlenhdp'] =
-            !empty($ketQua['thanhCong']) ? 'success' : 'error';
+            $_SESSION['thongbao_tiepnhanlenhdp'] =
+                $ketQua['thongBao'] ?? 'Không thể thực hiện thao tác.';
+
+            $_SESSION['loai_thongbao_tiepnhanlenhdp'] =
+                !empty($ketQua['thanhCong']) ? 'success' : 'error';
+        } catch (Throwable $e) {
+
+            $_SESSION['thongbao_tiepnhanlenhdp'] =
+                'Không thể tiếp nhận lệnh: ' . $e->getMessage();
+
+            $_SESSION['loai_thongbao_tiepnhanlenhdp'] = 'error';
+        }
 
         header('Location: chitiet_lenh.php?malenh=' . urlencode($maLenh));
         exit;
     }
 }
 
-// Lấy thông tin lệnh từ database
-$lenh = $lopTiepNhan->layChiTietLenh(
-    $maLenh,
-    $maNhanVien
-);
+// =====================================
+// LẤY THÔNG TIN LỆNH
+// =====================================
 
-// Không tìm thấy lệnh hoặc lệnh không thuộc nhân viên này
+try {
+
+    $lenh = $lopTiepNhan->layChiTietLenh(
+        $maLenh,
+        $maNhanVien
+    );
+} catch (Throwable $e) {
+
+    die('Không thể tải chi tiết lệnh: ' . htmlspecialchars(
+        $e->getMessage(),
+        ENT_QUOTES,
+        'UTF-8'
+    ));
+}
+
 if ($lenh === null || $lenh === false) {
+
     $_SESSION['thongbao_tiepnhanlenhdp'] =
         'Không tìm thấy lệnh hoặc bạn không được phân công thực hiện lệnh này.';
 
@@ -77,7 +96,10 @@ if ($lenh === null || $lenh === false) {
     exit;
 }
 
-// Nếu lệnh đã bị hủy
+// =====================================
+// KIỂM TRA TRẠNG THÁI LỆNH
+// =====================================
+
 if (($lenh['trangThai'] ?? '') === 'Đã hủy') {
 
     $_SESSION['thongbao_tiepnhanlenhdp'] =
@@ -89,10 +111,16 @@ if (($lenh['trangThai'] ?? '') === 'Đã hủy') {
     exit;
 }
 
-// Danh sách chi tiết
+// =====================================
+// LẤY CHI TIẾT HÀNG HÓA
+// =====================================
+
 $chiTiet = $lenh['chiTiet'] ?? [];
 
-// Chuyển mã nghiệp vụ thành tên dễ đọc
+// =====================================
+// CHUYỂN MÃ NGHIỆP VỤ THÀNH TÊN
+// =====================================
+
 $loaiNghiepVu = $lenh['loaiNghiepVu'] ?? '';
 
 if ($loaiNghiepVu === 'XUAT') {
@@ -103,7 +131,10 @@ if ($loaiNghiepVu === 'XUAT') {
     $tenLoaiNghiepVu = $loaiNghiepVu;
 }
 
-// Xác định trạng thái
+// =====================================
+// TRẠNG THÁI
+// =====================================
+
 $trangThai = $lenh['trangThai'] ?? '';
 
 $classTrangThai = 'tnldp-CHO_TIEP_NHAN';
@@ -114,18 +145,38 @@ if ($trangThai === 'Đã tiếp nhận') {
     $classTrangThai = 'tnldp-DA_HUY';
 }
 
-// Thông báo
+// =====================================
+// THÔNG BÁO
+// =====================================
+
 $thongBao = $_SESSION['thongbao_tiepnhanlenhdp'] ?? '';
 $loaiThongBao = $_SESSION['loai_thongbao_tiepnhanlenhdp'] ?? '';
 
 unset($_SESSION['thongbao_tiepnhanlenhdp']);
 unset($_SESSION['loai_thongbao_tiepnhanlenhdp']);
 
-// Hàm hiển thị dữ liệu an toàn
+// =====================================
+// TỔNG SỐ LƯỢNG
+// =====================================
+
+$tongSoLuong = 0;
+
+foreach ($chiTiet as $hang) {
+    $tongSoLuong += (float)($hang['soLuong'] ?? 0);
+}
+
+// =====================================
+// HÀM HIỂN THỊ DỮ LIỆU AN TOÀN
+// =====================================
+
 function hienThi($giaTri)
 {
+    if ($giaTri === null || $giaTri === '') {
+        return '--';
+    }
+
     return htmlspecialchars(
-        (string)($giaTri ?? ''),
+        (string)$giaTri,
         ENT_QUOTES,
         'UTF-8'
     );
@@ -151,168 +202,185 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= hienThi($baseUrl . '/assets/css/tiepnhanlenhdp.css?v=4') ?>">
+    href="<?= hienThi($baseUrl . '/assets/css/tiepnhanlenhdp.css?v=8') ?>">
 
 <div class="app-main">
     <main class="tnldp-page">
 
-        <!-- TIÊU ĐỀ -->
-        <div class="tnldp-heading">
-            <div>
-                <h1>Chi tiết lệnh điều phối</h1>
-                <p class="tnldp-muted">
-                    Xem thông tin và tiếp nhận lệnh được phân công.
-                </p>
+        <div class="tnldp-card">
+
+            <!-- TIÊU ĐỀ -->
+            <div class="tnldp-header">
+                <div>
+                    <h1 class="tnldp-title">
+                        Chi tiết lệnh điều phối
+                    </h1>
+
+                    <p class="tnldp-muted">
+                        Xem thông tin lệnh và tiếp nhận lệnh được phân công.
+                    </p>
+                </div>
             </div>
 
-            <a href="index.php" class="tnldp-button">
-                Quay lại danh sách
-            </a>
-        </div>
+            <!-- THÔNG BÁO -->
+            <?php if ($thongBao !== ''): ?>
 
-        <!-- THÔNG BÁO -->
-        <?php if ($thongBao !== ''): ?>
-            <div class="<?= $loaiThongBao === 'success'
-                            ? 'tnldp-success'
-                            : 'tnldp-error' ?>">
-                <?= hienThi($thongBao) ?>
-            </div>
-        <?php endif; ?>
+                <div class="<?= $loaiThongBao === 'success'
+                                ? 'tnldp-success'
+                                : 'tnldp-error' ?>">
+                    <?= hienThi($thongBao) ?>
+                </div>
 
-        <!-- THÔNG TIN LỆNH -->
-        <section class="tnldp-card">
+            <?php endif; ?>
 
-            <h2 class="tnldp-card-title">
+            <!-- THÔNG TIN LỆNH ĐIỀU PHỐI -->
+            <h2 class="tnldp-section-title">
                 Thông tin lệnh điều phối
             </h2>
 
-            <div class="tnldp-detail-grid">
+            <div class="tnldp-info">
 
-                <div class="tnldp-detail-box">
-                    <span>Mã lệnh điều phối</span>
-                    <strong><?= hienThi($lenh['maLenh'] ?? '') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Mã lệnh điều phối</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['maLenh'] ?? '') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Mã yêu cầu</span>
-                    <strong><?= hienThi($lenh['maPhieu'] ?? '') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Mã yêu cầu</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['maPhieu'] ?? '') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Loại nghiệp vụ</span>
-                    <strong><?= hienThi($tenLoaiNghiepVu) ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Loại nghiệp vụ</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($tenLoaiNghiepVu) ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Ngày lập lệnh</span>
-                    <strong><?= hienThi($lenh['ngayLap'] ?? '') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Ngày lập lệnh</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['ngayLap'] ?? '') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Mã kho</span>
-                    <strong><?= hienThi($lenh['maKho'] ?? 'Chưa có thông tin') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Mã kho</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['maKho'] ?? '') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Tên kho</span>
-                    <strong><?= hienThi($lenh['tenKho'] ?? 'Chưa có thông tin') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Tên kho</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['tenKho'] ?? 'Chưa có thông tin') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Loại kho</span>
-                    <strong><?= hienThi($lenh['loaiKho'] ?? 'Chưa có thông tin') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Loại kho</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['loaiKho'] ?? '') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Danh mục hàng</span>
-                    <strong><?= hienThi($lenh['danhMucHang'] ?? 'Chưa có thông tin') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Danh mục hàng</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['danhMucHang'] ?? '') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Sức chứa kho</span>
-                    <strong><?= hienThi($lenh['sucChua'] ?? 'Chưa cập nhật') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Sức chứa kho</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['sucChua'] ?? 'Chưa cập nhật') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Địa chỉ kho</span>
-                    <strong><?= hienThi($lenh['diaChi'] ?? 'Chưa cập nhật') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Địa chỉ kho</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['diaChi'] ?? 'Chưa cập nhật') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Mã nhân viên kho</span>
-                    <strong><?= hienThi($lenh['maNhanVienKho'] ?? '') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Mã nhân viên kho</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['maNhanVienKho'] ?? '') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Nhân viên phụ trách</span>
-                    <strong><?= hienThi($lenh['tenNhanVienKho'] ?? 'Chưa có thông tin') ?></strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Nhân viên phụ trách</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['tenNhanVienKho'] ?? 'Chưa có thông tin') ?>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Trạng thái lệnh</span>
-                    <strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Trạng thái lệnh</span>
+                    <div class="tnldp-info-value">
                         <span class="tnldp-badge <?= hienThi($classTrangThai) ?>">
                             <?= hienThi($trangThai) ?>
                         </span>
-                    </strong>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Thời gian tiếp nhận</span>
-                    <strong>
-                        <?= hienThi($lenh['thoiGianTiepNhan'] ?? 'Chưa tiếp nhận') ?>
-                    </strong>
-                </div>
-
-            </div>
-
-            <div class="tnldp-info" style="margin-top: 16px;">
                 <div class="tnldp-info-item">
-                    <strong>Ghi chú điều phối:</strong>
-                    <?= hienThi($lenh['ghiChu'] ?? 'Không có') ?>
+                    <span class="tnldp-info-label">Thời gian tiếp nhận</span>
+                    <div class="tnldp-info-value">
+                        <?= hienThi($lenh['thoiGianTiepNhan'] ?? 'Chưa tiếp nhận') ?>
+                    </div>
                 </div>
+
+                <div class="tnldp-info-item tnldp-info-full">
+                    <span class="tnldp-info-label">Ghi chú điều phối</span>
+                    <div class="tnldp-info-value">
+                        <?= nl2br(hienThi($lenh['ghiChu'] ?? 'Không có')) ?>
+                    </div>
+                </div>
+
             </div>
 
-        </section>
-
-        <!-- THÔNG TIN YÊU CẦU GỐC -->
-        <section class="tnldp-card">
-
-            <h2 class="tnldp-card-title">
+            <!-- THÔNG TIN YÊU CẦU GỐC -->
+            <h2 class="tnldp-section-title">
                 Thông tin yêu cầu gốc
             </h2>
 
-            <div class="tnldp-detail-grid">
+            <div class="tnldp-info">
 
-                <div class="tnldp-detail-box">
-                    <span>Người lập phiếu</span>
-                    <strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Người lập phiếu</span>
+                    <div class="tnldp-info-value">
                         <?= hienThi($lenh['nguoiLapPhieu'] ?? 'Chưa có thông tin') ?>
-                    </strong>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Ngày lập phiếu</span>
-                    <strong>
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">Ngày lập phiếu</span>
+                    <div class="tnldp-info-value">
                         <?= hienThi($lenh['ngayLapPhieu'] ?? 'Chưa có thông tin') ?>
-                    </strong>
+                    </div>
                 </div>
 
-                <div class="tnldp-detail-box">
-                    <span>Ghi chú phiếu</span>
-                    <strong>
-                        <?= hienThi($lenh['ghiChuPhieu'] ?? 'Không có') ?>
-                    </strong>
+                <div class="tnldp-info-item tnldp-info-full">
+                    <span class="tnldp-info-label">Ghi chú phiếu</span>
+                    <div class="tnldp-info-value">
+                        <?= nl2br(hienThi($lenh['ghiChuPhieu'] ?? 'Không có')) ?>
+                    </div>
                 </div>
 
             </div>
 
-        </section>
-
-        <!-- DANH SÁCH HÀNG HÓA -->
-        <section class="tnldp-card">
-
-            <h2 class="tnldp-card-title">
+            <!-- DANH SÁCH HÀNG HÓA -->
+            <h2 class="tnldp-section-title">
                 Danh sách hàng hóa cần thực hiện
             </h2>
 
@@ -338,15 +406,39 @@ renderSidebar(
 
                             <?php foreach ($chiTiet as $index => $hang): ?>
 
+                                <?php
+                                $maHangHienThi = $hang['maHang'] ?? '';
+
+                                if ($maHangHienThi === '') {
+                                    $maHangHienThi = $hang['maNguyenLieu'] ?? '';
+                                }
+
+                                if ($maHangHienThi === '') {
+                                    $maHangHienThi = $hang['maBienThe'] ?? '';
+                                }
+
+                                $tenHangHienThi = $hang['tenHang'] ?? '';
+
+                                if ($tenHangHienThi === '') {
+                                    $tenHangHienThi = $hang['tenNguyenLieu'] ?? '';
+                                }
+
+                                $donViHienThi = $hang['donVi'] ?? '';
+
+                                if ($donViHienThi === '') {
+                                    $donViHienThi = $hang['donViTinh'] ?? '';
+                                }
+                                ?>
+
                                 <tr>
                                     <td><?= $index + 1 ?></td>
 
                                     <td>
-                                        <?= hienThi($hang['maHang'] ?? $hang['maNguyenLieu'] ?? '') ?>
+                                        <?= hienThi($maHangHienThi) ?>
                                     </td>
 
                                     <td>
-                                        <?= hienThi($hang['tenHang'] ?? $hang['tenNguyenLieu'] ?? '') ?>
+                                        <?= hienThi($tenHangHienThi) ?>
                                     </td>
 
                                     <td>
@@ -358,11 +450,16 @@ renderSidebar(
                                     </td>
 
                                     <td>
-                                        <?= hienThi($hang['soLuong'] ?? 0) ?>
+                                        <?= number_format(
+                                            (float)($hang['soLuong'] ?? 0),
+                                            3,
+                                            '.',
+                                            ','
+                                        ) ?>
                                     </td>
 
                                     <td>
-                                        <?= hienThi($hang['donVi'] ?? $hang['donViTinh'] ?? '') ?>
+                                        <?= hienThi($donViHienThi) ?>
                                     </td>
                                 </tr>
 
@@ -382,12 +479,37 @@ renderSidebar(
 
             <?php endif; ?>
 
-        </section>
+            <!-- TỔNG KẾT -->
+            <h2 class="tnldp-section-title tnldp-summary-title">
+                Tổng kết lệnh điều phối
+            </h2>
 
-        <!-- TIẾP NHẬN LỆNH -->
-        <section class="tnldp-card">
+            <div class="tnldp-info">
 
-            <h2 class="tnldp-card-title">
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">
+                        Tổng số dòng hàng hóa
+                    </span>
+
+                    <div class="tnldp-info-value">
+                        <?= count($chiTiet) ?>
+                    </div>
+                </div>
+
+                <div class="tnldp-info-item">
+                    <span class="tnldp-info-label">
+                        Tổng số lượng
+                    </span>
+
+                    <div class="tnldp-info-value">
+                        <?= number_format($tongSoLuong, 3, '.', ',') ?>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- TIẾP NHẬN LỆNH -->
+            <h2 class="tnldp-section-title">
                 Cập nhật trạng thái lệnh
             </h2>
 
@@ -427,7 +549,7 @@ renderSidebar(
 
             </div>
 
-        </section>
+        </div>
 
     </main>
 </div>
