@@ -614,3 +614,15 @@
     text-align: center;
     font-weight: 500;
 }
+
+/* Hoàn tất kiểm định */
+.kd-badge.kd-badge-completed {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+/* Chờ kiểm định */
+.kd-badge.kd-badge-waiting {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
