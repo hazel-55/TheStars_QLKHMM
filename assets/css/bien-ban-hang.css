@@ -108,6 +108,7 @@
 }
 
 .bbh-page .bbh-ht-head input,
+.bbh-page .bbh-ht-head select,
 .bbh-page .bbh-ht-head textarea {
     width: 100%;
     box-sizing: border-box;
@@ -139,4 +140,29 @@
     align-items: center;
     gap: 12px;
     padding: 0 1rem 1rem;
+}
+
+.bbh-page .bbh-ht-head input[readonly] {
+    background: #f3f5f8;
+    color: #4a5668;
+}
+
+.bbh-page .bbh-ht-head input,
+.bbh-page .bbh-ht-head select {
+    height: 44px;
+    margin: 0;
+}
+
+/* Dòng hàng hoàn trả: tên hàng hiện dưới ô đầu tiên nên canh các ô theo mép trên cho thẳng hàng. */
+.bbh-page .bbh-ht td {
+    vertical-align: top;
+}
+
+.bbh-page .bbh-ht td input {
+    height: 40px;
+    margin: 0;
+}
+
+.bbh-page .bbh-ht td .remove {
+    margin-top: 6px;
 }

@@ -42,3 +42,33 @@
 .pdbb-page .pdbb-actions textarea {
     margin-bottom: 0.75rem;
 }
+
+/* Bộ lọc danh sách biên bản chờ phê duyệt */
+.pdbb-page .pdbb-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px 14px;
+    align-items: end;
+    margin-bottom: 14px;
+}
+
+.pdbb-page .pdbb-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pdbb-page .pdbb-filters input,
+.pdbb-page .pdbb-filters select {
+    width: 100%;
+    box-sizing: border-box;
+    height: 36px;
+}
+
+.pdbb-page .pdbb-filter-actions {
+    display: flex;
+    gap: 8px;
+}

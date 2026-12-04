@@ -98,6 +98,13 @@ if (!in_array('phe-duyet-bien-ban-xu-ly', array_column($roleConfig['items'], 'ke
         'icon' => '✓'
     ];
 }
+// Đổi tên mục menu ngay tại trang này (không sửa menuconfig.php chung).
+foreach ($roleConfig['items'] as &$menuItem) {
+    if (($menuItem['key'] ?? '') === 'phe-duyet-bien-ban-xu-ly') {
+        $menuItem['label'] = 'Phê duyệt biên bản xử lý hàng lỗi';
+    }
+}
+unset($menuItem);
 $baseUrl = $menuConfig['baseUrl'];
 $title = 'Phê duyệt biên bản xử lý hàng lỗi';
 renderHeader($title, $user['HoTen'] ?? 'Ban Giám đốc', $roleConfig['roleName'], $baseUrl);
@@ -128,15 +135,25 @@ renderSidebar($roleConfig['items'], 'phe-duyet-bien-ban-xu-ly', $roleConfig['rol
             <section class="card">
                 <div class="card-title"><h2><?= pdbbH($labels[$trangThai]) ?> (<?= count($list) ?>)</h2></div>
                 <?php if ($list): ?>
+                    <div class="pdbb-filters" id="pdbb-filters">
+                        <label>Mã biên bản<input type="search" data-f="ma" placeholder="VD: BBHL260001"></label>
+                        <label>Loại hàng<select data-f="loai"><option value="">Tất cả</option><option>Thành phẩm</option><option>Nguyên phụ liệu</option></select></label>
+                        <label>Ngày lập<input type="date" data-f="ngay"></label>
+                        <label>Người lập<select data-f="nguoi"><option value="">Tất cả</option><?php foreach (array_unique(array_filter(array_map(static fn($r) => $r['nguoiLap'] ?? $r['MaNguoiLap'], $list))) as $nl): ?><option><?= pdbbH($nl) ?></option><?php endforeach; ?></select></label>
+                        <div class="pdbb-filter-actions"><button type="button" class="primary" id="pdbb-search">Tìm</button><button type="button" id="pdbb-reset">Xóa lọc</button></div>
+                    </div>
                     <div class="table-wrap">
                         <table>
-                            <thead><tr><th>Mã biên bản</th><th>Người lập</th><th>Ngày gửi</th><th>Số dòng hàng</th>
+                            <thead><tr><th>Mã biên bản</th><th>Loại hàng</th><th>Người lập</th><th>Ngày lập</th><th>Ngày gửi</th><th>Số dòng hàng</th>
                                 <?php if ($trangThai !== 'CHO_PHE_DUYET'): ?><th>Người xử lý</th><th>Ngày xử lý</th><?php endif; ?><th></th></tr></thead>
-                            <tbody>
+                            <tbody id="pdbb-list">
                             <?php foreach ($list as $row): ?>
-                                <tr>
+                                <tr data-ma="<?= pdbbH($row['MaBienBan']) ?>" data-loai="<?= pdbbH($row['loaiHang'] ?? '') ?>"
+                                    data-ngay="<?= pdbbH(substr((string) $row['NgayLap'], 0, 10)) ?>" data-nguoi="<?= pdbbH($row['nguoiLap'] ?? $row['MaNguoiLap']) ?>">
                                     <td><?= pdbbH($row['MaBienBan']) ?></td>
+                                    <td><?= pdbbH($row['loaiHang'] ?: '—') ?></td>
                                     <td><?= pdbbH($row['nguoiLap'] ?? $row['MaNguoiLap']) ?></td>
+                                    <td><?= pdbbH($row['NgayLap'] ?? '—') ?></td>
                                     <td><?= pdbbH($row['NgayGui'] ?? '—') ?></td>
                                     <td><?= pdbbH($row['soDong']) ?></td>
                                     <?php if ($trangThai !== 'CHO_PHE_DUYET'): ?>
@@ -149,6 +166,7 @@ renderSidebar($roleConfig['items'], 'phe-duyet-bien-ban-xu-ly', $roleConfig['rol
                             </tbody>
                         </table>
                     </div>
+                    <p class="empty" id="pdbb-empty" hidden>Không có biên bản phù hợp.</p>
                 <?php else: ?>
                     <p class="empty">Chưa có biên bản ở trạng thái này.</p>
                 <?php endif; ?>
@@ -177,15 +195,18 @@ renderSidebar($roleConfig['items'], 'phe-duyet-bien-ban-xu-ly', $roleConfig['rol
                 <div class="card-title"><h2>Hàng hóa đề xuất xử lý</h2></div>
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Hàng hóa / Biến thể</th><th>Kho</th><th class="num">Số lượng xử lý</th><th class="num">Tồn hiện tại</th><th>Phương án</th><th>Lý do</th><th>Ghi chú</th></tr></thead>
+                        <thead><tr><th>Hàng hóa / Biến thể</th><th>Danh mục</th><th>Kho / Vị trí</th><th class="num">Tồn hiện tại</th><th>Tình trạng</th><th>Kết quả kiểm định</th><th class="num">Số lượng xử lý</th><th>Phương án</th><th>Lý do</th><th>Ghi chú</th></tr></thead>
                         <tbody>
                         <?php foreach ($hangHoa as $row): ?>
                             <tr>
                                 <td><b><?= pdbbH($row['MaHang']) ?> · <?= pdbbH($row['TenHang']) ?></b><br>
                                     <?= pdbbH($row['MaBienThe'] ?? '') ?><?= $row['mauSac'] ? ' · ' . pdbbH($row['mauSac']) . ' / ' . pdbbH($row['kichThuoc']) : '' ?></td>
-                                <td><?= pdbbH($row['TenKho'] ?? $row['MaKho'] ?? '—') ?></td>
-                                <td class="num"><?= pdbbH(TruyVan::soLuong($row['SoLuong'])) ?> <?= pdbbH($row['DonViTinh']) ?></td>
+                                <td><?= pdbbH($row['DanhMuc'] ?? '—') ?></td>
+                                <td><?= pdbbH($row['TenKho'] ?? $row['MaKho'] ?? '—') ?><br><small><?= pdbbH($row['ViTri'] ?? 'Chưa có vị trí') ?></small></td>
                                 <td class="num"><?= pdbbH(TruyVan::soLuong($row['tonHienTai'] ?? null)) ?></td>
+                                <td><?= pdbbH($row['TinhTrang'] ?? 'Chưa ghi nhận') ?></td>
+                                <td><?= pdbbH($row['KetQuaKD'] ?? 'Chưa có kết quả') ?></td>
+                                <td class="num"><?= pdbbH(TruyVan::soLuong($row['SoLuong'])) ?> <?= pdbbH($row['DonViTinh']) ?></td>
                                 <td><?= pdbbH(PheDuyetBienBan::PHUONG_AN[$row['PhuongAn']] ?? $row['PhuongAn'] ?? '—') ?></td>
                                 <td><?= pdbbH($row['LyDoXuLy'] ?? '') ?></td>
                                 <td><?= pdbbH($row['GhiChu'] ?? '') ?></td>
@@ -222,6 +243,27 @@ renderSidebar($roleConfig['items'], 'phe-duyet-bien-ban-xu-ly', $roleConfig['rol
     </div>
 </main>
 <script>
+(() => {
+    const box = document.getElementById('pdbb-filters'), list = document.getElementById('pdbb-list');
+    if (!box || !list) return;
+    const fields = [...box.querySelectorAll('[data-f]')], empty = document.getElementById('pdbb-empty');
+    const apply = () => {
+        let shown = 0;
+        for (const tr of list.rows) {
+            tr.hidden = !fields.every((f) => {
+                const v = f.value.trim().toLocaleLowerCase('vi');
+                const d = (tr.dataset[f.dataset.f] || '').toLocaleLowerCase('vi');
+                return !v || (f.dataset.f === 'ma' || f.dataset.f === 'loai' ? d.includes(v) : d === v);
+            });
+            if (!tr.hidden) shown++;
+        }
+        empty.hidden = shown > 0;
+    };
+    box.addEventListener('input', apply);
+    document.getElementById('pdbb-search').onclick = apply;
+    document.getElementById('pdbb-reset').onclick = () => { fields.forEach((f) => { f.value = ''; }); apply(); };
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
+})();
 document.getElementById('pdbb-approve')?.addEventListener('submit', (e) => {
     if (!confirm('Xác nhận phê duyệt biên bản xử lý hàng lỗi này?')) e.preventDefault();
 });

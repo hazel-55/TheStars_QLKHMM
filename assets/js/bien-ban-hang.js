@@ -89,6 +89,20 @@ document.querySelectorAll('#bbh-stock tr').forEach((row) => {
             }
         }
     });
+    // Chọn đơn hàng: tự điền khách hàng và chỉ gợi ý hàng có trong đơn.
+    const don = document.getElementById('bbh-don');
+    const list = document.getElementById('bbh-thanhpham');
+    don?.addEventListener('change', () => {
+        const data = (window.BBH_DON || {})[don.value] || { khachHang: '', hang: {} };
+        document.getElementById('bbh-khach').value = data.khachHang;
+        list.replaceChildren(...Object.entries(data.hang).map(([ma, ten]) => {
+            const option = document.createElement('option');
+            option.value = ma;
+            option.textContent = ten;
+            return option;
+        }));
+    });
+
     document.getElementById('bbh-ht-add').addEventListener('click', () => {
         rows.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__i__', String(next++)));
         rows.lastElementChild.querySelector('input').focus();

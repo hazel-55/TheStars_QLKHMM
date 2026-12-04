@@ -57,12 +57,14 @@ renderSidebar(
                 <p>Chỉ được sửa, hủy hoặc gửi khi phiếu đang Nháp.</p>
             </div><a class="button" href="index.php">← Danh sách phiếu</a>
         </div>
+        <?php if (!empty($flash)): ?>
+            <div class="notice success" role="status"><?= h($flash) ?></div><?php endif ?>
         <?php if ($error): ?>
             <div class="notice error"><?= h($error) ?></div><?php endif ?>
         <?php if (!$edit): ?>
             <div class="notice error">Không tìm thấy phiếu. <a href="index.php">Về danh sách</a></div><?php endif; ?>
         <?php if ($edit && $edit['trangThai'] !== 'NHAP'): ?>
-            <div class="notice">Phiếu đã gửi không được sửa. <a
+            <div class="notice">Phiếu đã được gửi Ban Giám đốc, không thể sửa hoặc hủy. <a
                     href="chitiet.php?id=<?= rawurlencode($edit['maYeuCau']) ?>">Xem chi tiết</a></div><?php endif; ?>
         <?php if ($user && $warehouses && $edit && $edit['trangThai'] === 'NHAP'): ?>
             <form method="post" id="requestForm" action="<?= h(basename($_SERVER['SCRIPT_NAME'])) ?>"><input type="hidden"

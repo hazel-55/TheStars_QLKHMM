@@ -51,6 +51,8 @@ renderSidebar(
                 <p>Tạo phiếu mới và lưu nháp hoặc gửi phê duyệt.</p>
             </div><a class="button" href="index.php">← Danh sách phiếu</a>
         </div>
+        <?php if (!empty($flash)): ?>
+            <div class="notice success" role="status"><?= h($flash) ?></div><?php endif ?>
         <?php if ($error): ?>
             <div class="notice error"><?= h($error) ?></div><?php endif ?>
         <?php if ($user && $warehouses): ?>

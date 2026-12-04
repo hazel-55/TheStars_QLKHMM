@@ -54,6 +54,8 @@ renderSidebar(
         </div>
         <?php if ($flash): ?>
             <div class="notice success"><?= h($flash) ?></div><?php endif ?>
+        <?php if (!empty($flash)): ?>
+            <div class="notice success" role="status"><?= h($flash) ?></div><?php endif ?>
         <?php if ($error): ?>
             <div class="notice error"><?= h($error) ?></div><?php endif ?>
         <div class="stats">
@@ -96,5 +98,5 @@ renderSidebar(
     </div>
 </main>
 <?php renderFooter(); ?>
-<script>const CK = <?= json_encode(['products' => $products, 'stock' => $stock, 'rows' => $inputRows, 'readonly' => (bool) $readonly], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
+<script>const CK = <?= json_encode(['rows' => [], 'readonly' => true], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
 <script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js') ?>?v=<?= @filemtime(__DIR__ . '/../../assets/js/app.js') ?>"></script>

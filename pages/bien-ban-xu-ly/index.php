@@ -62,6 +62,7 @@ $editable = false;
 // Lập mới: ?tao=1 (hàng lỗi) hoặc ?tao=1&loai=HOAN_TRA (hoàn trả).
 $loai = $tao && ($_GET['loai'] ?? '') === 'HOAN_TRA' ? 'HOAN_TRA' : 'HANG_LOI';
 $thanhPham = [];
+$donHang = [];
 
 try {
     if (!$user) {
@@ -90,6 +91,7 @@ try {
     } elseif ($editable) {
         $inspectors = BienBanHang::kiemDinhVien($conn);
         $thanhPham = BienBanHang::bienTheThanhPham($conn);
+        $donHang = BienBanHang::donHang($conn);
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {

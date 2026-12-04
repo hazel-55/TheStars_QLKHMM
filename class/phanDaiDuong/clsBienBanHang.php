@@ -195,6 +195,34 @@ class BienBanHang
     }
 
     /**
+     * Đơn hàng của khách (bảng donhangkhachhang) kèm các dòng hàng đã mua (chitietdonhangkhachhang).
+     * @return array maDon => ['maDon','ngayDat','khachHang','trangThai','hang' => [maBienThe => [...]]]
+     */
+    public static function donHang(mysqli $db, ?string $maDon = null): array
+    {
+        $where = $maDon === null ? '' : ' WHERE d.maDon = ?';
+        $params = $maDon === null ? [] : [$maDon];
+        $don = [];
+        foreach (TruyVan::query($db, 'SELECT d.maDon, d.ngayDat, d.thongTinKhachHang AS khachHang, d.trangThai
+                FROM donhangkhachhang d' . $where . ' ORDER BY d.ngayDat DESC, d.maDon DESC', $params)->fetchAll() as $r) {
+            $don[$r['maDon']] = $r + ['hang' => []];
+        }
+        if (!$don) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($don), '?'));
+        foreach (TruyVan::query($db, "SELECT ct.maDon, ct.maBienThe, ct.soLuong, hh.MaHang, hh.TenHang, hh.DonViTinh,
+                    bt.mauSac, bt.kichThuoc
+                FROM chitietdonhangkhachhang ct
+                JOIN bienthehanghoa bt ON bt.maBienThe = ct.maBienThe
+                JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa
+                WHERE ct.maDon IN ($in) ORDER BY hh.TenHang, ct.maBienThe", array_keys($don))->fetchAll() as $r) {
+            $don[$r['maDon']]['hang'][$r['maBienThe']] = $r;
+        }
+        return $don;
+    }
+
+    /**
      * Lưu thông tin hồ sơ hoàn trả (đơn hàng, khách hàng, ngày trả, lý do) và các dòng hàng.
      * Khi gửi kiểm định ($gui) thì mọi thông tin là bắt buộc.
      */
@@ -202,11 +230,20 @@ class BienBanHang
     {
         $text = static fn($key) => is_string($input[$key] ?? null) ? trim($input[$key]) : '';
         $maDon = $text('maDonHang');
-        $khach = $text('khachHang');
         $ngay = $text('ngayHoanTra');
         $lyDo = $text('lyDoHoanTra');
-        if (mb_strlen($maDon) > 30 || mb_strlen($khach) > 100 || mb_strlen($lyDo) > 200) {
-            throw new DomainException('Mã đơn tối đa 30 ký tự, khách hàng tối đa 100 ký tự, lý do tối đa 200 ký tự.');
+        if (mb_strlen($lyDo) > 200) {
+            throw new DomainException('Lý do hoàn trả tối đa 200 ký tự.');
+        }
+        // Đơn hàng phải chọn từ bảng donhangkhachhang; khách hàng lấy theo đơn (không nhập tay).
+        $don = null;
+        $khach = '';
+        if ($maDon !== '') {
+            $don = self::donHang($db, $maDon)[$maDon] ?? null;
+            if (!$don) {
+                throw new DomainException("Không tìm thấy đơn hàng \"$maDon\". Chọn đơn hàng trong danh sách.");
+            }
+            $khach = mb_substr($don['khachHang'], 0, 100);
         }
         if ($ngay !== '') {
             $d = DateTime::createFromFormat('!Y-m-d', $ngay);
@@ -216,9 +253,13 @@ class BienBanHang
             if ($ngay > date('Y-m-d')) {
                 throw new DomainException('Ngày hoàn trả không được sau ngày hôm nay.');
             }
+            if ($don && $ngay < substr((string) $don['ngayDat'], 0, 10)) {
+                throw new DomainException('Ngày hoàn trả không được trước ngày đặt hàng ('
+                    . date('d/m/Y', strtotime($don['ngayDat'])) . ').');
+            }
         }
-        if ($gui && ($maDon === '' || $khach === '' || $ngay === '' || $lyDo === '')) {
-            throw new DomainException('Nhập đủ mã đơn hàng, khách hàng, ngày hoàn trả và lý do hoàn trả trước khi gửi kiểm định.');
+        if ($gui && ($maDon === '' || $ngay === '' || $lyDo === '')) {
+            throw new DomainException('Chọn đơn hàng, nhập ngày hoàn trả và lý do hoàn trả trước khi gửi kiểm định.');
         }
         TruyVan::query($db, 'UPDATE bienbanhanghoantra SET MaDonHang = ?, KhachHang = ?, NgayHoanTra = ?, MoTa = ?
             WHERE MaBienBan = ?', [$maDon ?: null, $khach ?: null, $ngay ?: null, $lyDo, $id]);
@@ -253,6 +294,16 @@ class BienBanHang
                 throw new DomainException("$key: Số lượng hoàn trả phải là số nguyên lớn hơn 0.");
             }
             $qty = (string) (int) $qty;
+            // Hàng hoàn trả phải thuộc đơn hàng đã chọn và không vượt số lượng khách đã mua.
+            if ($don) {
+                $daMua = $don['hang'][$hang['maBienThe'] ?? ''] ?? null;
+                if (!$daMua) {
+                    throw new DomainException("$key không có trong đơn hàng $maDon.");
+                }
+                if ((int) $qty > (int) $daMua['soLuong']) {
+                    throw new DomainException("$key: Số lượng hoàn trả vượt số lượng đã mua trong đơn ({$daMua['soLuong']}).");
+                }
+            }
             if (mb_strlen($note) > 300) {
                 throw new DomainException("$key: Ghi chú tối đa 300 ký tự.");
             }
