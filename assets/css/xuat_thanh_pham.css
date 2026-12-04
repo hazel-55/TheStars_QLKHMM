@@ -1,0 +1,542 @@
+/* =========================
+   XUẤT THÀNH PHẨM
+========================= */
+
+.app-main .xtp-page {
+  padding: 24px;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: #243247;
+  flex: 1 1 auto;
+}
+
+.xtp-page {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.xtp-page *,
+.xtp-page *::before,
+.xtp-page *::after {
+  box-sizing: border-box;
+}
+
+/* =========================
+   CARD
+========================= */
+
+.xtp-card {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+/* =========================
+   HEADER
+========================= */
+
+.xtp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.xtp-title {
+  margin: 0 0 8px;
+  color: #1e293b;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.xtp-muted {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* =========================
+   TÌM KIẾM
+========================= */
+
+.xtp-search-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 22px 0;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 10px;
+}
+
+.xtp-form-group {
+  flex: 1;
+  min-width: 220px;
+}
+
+.xtp-page input[type="text"],
+.xtp-page input[type="number"],
+.xtp-page input[type="date"],
+.xtp-page textarea,
+.xtp-page select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1e293b;
+  font: inherit;
+  outline: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.xtp-page input:focus,
+.xtp-page textarea:focus,
+.xtp-page select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.xtp-form-group input {
+  height: 42px;
+  padding: 0 14px;
+}
+
+/* =========================
+   TIÊU ĐỀ DANH SÁCH
+========================= */
+
+.xtp-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 16px;
+}
+
+.xtp-table-heading h3 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.xtp-table-heading span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* =========================
+   BẢNG
+========================= */
+
+.xtp-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.xtp-list-table {
+  width: 100%;
+  min-width: 1050px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #ffffff;
+}
+
+.xtp-list-table thead th {
+  padding: 16px 14px;
+  background: #edf4ff;
+  color: #334b70;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 1px solid #dbe6f5;
+  white-space: nowrap;
+}
+
+.xtp-list-table tbody td {
+  padding: 16px 14px;
+  color: #475569;
+  font-size: 14px;
+  border-bottom: 1px solid #edf0f5;
+  vertical-align: middle;
+}
+
+.xtp-list-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.xtp-list-table tbody tr {
+  transition: background 0.2s;
+}
+
+.xtp-list-table tbody tr:hover {
+  background: #f7faff;
+}
+
+.xtp-list-table td:last-child {
+  min-width: 180px;
+}
+
+/* =========================
+   TRẠNG THÁI
+========================= */
+
+.xtp-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 20px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* =========================
+   NÚT CHUNG
+========================= */
+
+.xtp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid #d5deea;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.xtp-button:hover {
+  background: #f1f5f9;
+  text-decoration: none;
+}
+
+.xtp-primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 5px rgba(37, 99, 235, 0.16);
+}
+
+.xtp-primary:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.xtp-secondary {
+  background: #ffffff;
+  border-color: #d5deea;
+  color: #334155;
+}
+
+/* =========================
+   NÚT THAO TÁC
+========================= */
+
+.xtp-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.xtp-actions form {
+  margin: 0;
+}
+
+.xtp-action-view,
+.xtp-action-edit,
+.xtp-action-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.xtp-action-view {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.xtp-action-view:hover {
+  background: #bfdbfe;
+}
+
+.xtp-action-edit {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.xtp-action-edit:hover {
+  background: #fde68a;
+}
+
+.xtp-action-delete {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.xtp-action-delete:hover {
+  background: #fecaca;
+}
+
+/* =========================
+   THÔNG BÁO
+========================= */
+
+.xtp-alert {
+  margin-bottom: 18px;
+  padding: 12px 15px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.xtp-error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.xtp-success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.xtp-empty {
+  padding: 32px 16px !important;
+  color: #64748b !important;
+  text-align: center;
+}
+
+/* ================================
+   TRANG SỬA PHIẾU
+================================ */
+
+.xtp-edit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.xtp-edit-info {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 18px;
+  margin-bottom: 25px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.xtp-edit-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.xtp-edit-info span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.xtp-edit-info strong {
+  color: #1e293b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.xtp-edit-section-title {
+  margin: 24px 0 16px;
+  padding-bottom: 10px;
+  color: #243247;
+  font-size: 17px;
+  font-weight: 600;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.xtp-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.xtp-edit-full {
+  grid-column: 1 / -1;
+}
+
+.xtp-edit-form .xtp-form-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.xtp-edit-form .xtp-form-group label span {
+  color: #dc2626;
+}
+
+.xtp-edit-form input,
+.xtp-edit-form textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  outline: none;
+  color: #334155;
+  font-family: inherit;
+  font-size: 14px;
+  background: #ffffff;
+}
+
+.xtp-edit-form input:focus,
+.xtp-edit-form textarea:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.xtp-edit-form textarea {
+  resize: vertical;
+  min-height: 85px;
+}
+
+.xtp-edit-table {
+  min-width: 900px;
+}
+
+.xtp-edit-quantity {
+  width: 115px !important;
+  min-width: 90px;
+  padding: 8px !important;
+  text-align: center;
+}
+
+.xtp-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.xtp-edit-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 768px) {
+  .app-main .xtp-page {
+    padding: 14px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .xtp-card {
+    padding: 16px;
+  }
+
+  .xtp-title {
+    font-size: 21px;
+  }
+
+  .xtp-header {
+    flex-direction: column;
+  }
+
+  .xtp-search-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .xtp-form-group {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .xtp-search-form .xtp-button {
+    width: 100%;
+  }
+
+  .xtp-table-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .xtp-edit-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .xtp-edit-info {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .xtp-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .xtp-edit-full {
+    grid-column: auto;
+  }
+
+  .xtp-edit-actions {
+    flex-direction: column-reverse;
+  }
+
+  .xtp-edit-actions .xtp-button {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+  }
+}
