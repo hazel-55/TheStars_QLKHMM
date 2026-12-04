@@ -128,49 +128,32 @@ class DieuPhoiKho
        4. LẤY DANH SÁCH KHO
     ========================================= */
 
-    public function layDanhSachKho($loaiNghiepVu = '')
+    public function layDanhSachKho($loaiNghiepVu)
     {
-        $sql = "
-            SELECT
-                k.MaKho,
-                k.TenKho,
-                k.LoaiKho,
-                k.SucChua,
-                k.TrangThai,
-                k.DiaChi,
-                k.MaNhanVienKho,
-                nd.HoTen AS tenNhanVienKho
-            FROM Kho k
-            LEFT JOIN NguoiDung nd
-                ON k.MaNhanVienKho = nd.MaNguoiDung
-            WHERE k.TrangThai = 'Hoạt động'
-        ";
-
-        if (
-            $loaiNghiepVu === 'Xuất thành phẩm'
-            || $loaiNghiepVu === 'Nhập thành phẩm'
-        ) {
-            $sql .= "
-                AND k.MaKho IN (
-                    'K006', 'K007', 'K008', 'K009', 'K010'
-                )
-            ";
-        } elseif (
-            $loaiNghiepVu === 'Xuất nguyên liệu'
-            || $loaiNghiepVu === 'Nhập nguyên liệu'
-        ) {
-            $sql .= "
-                AND k.MaKho IN (
-                    'K001', 'K002', 'K003', 'K004', 'K005'
-                )
-            ";
+        if ($loaiNghiepVu === 'Xuất nguyên liệu') {
+            $loaiKho = 'Nguyên liệu';
+        } else {
+            $loaiKho = 'Thành phẩm';
         }
 
-        $sql .= " ORDER BY k.MaKho";
+        $sql = "
+        SELECT
+            k.MaKho,
+            k.TenKho,
+            k.LoaiKho,
+            k.SucChua,
+            k.DiaChi
+        FROM Kho k
+        WHERE k.LoaiKho = ?
+        ORDER BY k.MaKho ASC
+    ";
 
-        return $this->layNhieuDong($sql);
+        return $this->layNhieuDong(
+            $sql,
+            's',
+            [$loaiKho]
+        );
     }
-
     /* =========================================
        5. DANH SÁCH YÊU CẦU CHỜ XỬ LÝ
     ========================================= */
@@ -435,6 +418,7 @@ class DieuPhoiKho
     ========================================= */
 
 
+
     public function lapLenhDieuPhoi($duLieu)
     {
         try {
@@ -457,13 +441,51 @@ class DieuPhoiKho
                 throw new RuntimeException('Loại nghiệp vụ không hợp lệ.');
             }
 
-            if (
-                $loaiNghiepVu !== 'Xuất thành phẩm'
-                && $maKhoChon === ''
-            ) {
+            // Cả 3 nghiệp vụ đều phải chọn kho.
+            if ($maKhoChon === '') {
                 throw new RuntimeException('Vui lòng chọn kho.');
             }
 
+            // Lấy thông tin kho được chọn từ database.
+            $khoDuocChon = $this->layMotDong(
+                "SELECT MaKho, TenKho, LoaiKho
+             FROM Kho
+             WHERE MaKho = ?
+             LIMIT 1",
+                's',
+                [$maKhoChon]
+            );
+
+            if (!$khoDuocChon) {
+                throw new RuntimeException('Kho được chọn không tồn tại.');
+            }
+
+            // Kiểm tra loại kho.
+            if (
+                ($loaiNghiepVu === 'Xuất thành phẩm'
+                    || $loaiNghiepVu === 'Nhập thành phẩm')
+                && $khoDuocChon['LoaiKho'] !== 'Thành phẩm'
+            ) {
+                throw new RuntimeException('Vui lòng chọn kho thành phẩm.');
+            }
+
+            if (
+                $loaiNghiepVu === 'Xuất nguyên liệu'
+                && $khoDuocChon['LoaiKho'] !== 'Nguyên liệu'
+            ) {
+                throw new RuntimeException('Vui lòng chọn kho nguyên liệu.');
+            }
+
+            // Lấy nhân viên được phân công tại kho.
+            $kho = $this->layNhanVienTheoKho($maKhoChon);
+
+            if (!$kho) {
+                throw new RuntimeException(
+                    'Kho chưa được phân công nhân viên kho đang hoạt động.'
+                );
+            }
+
+            // Lấy thông tin yêu cầu.
             $yeuCau = $this->layChiTietYeuCau(
                 $maYeuCau,
                 $loaiNghiepVu
@@ -473,7 +495,10 @@ class DieuPhoiKho
                 throw new RuntimeException('Không tìm thấy yêu cầu.');
             }
 
-            if (($yeuCau['thongTin']['trangThai'] ?? '') !== 'Chờ xử lý') {
+            if (
+                ($yeuCau['thongTin']['trangThai'] ?? '')
+                !== 'Chờ xử lý'
+            ) {
                 throw new RuntimeException(
                     'Yêu cầu không còn ở trạng thái Chờ xử lý.'
                 );
@@ -490,6 +515,7 @@ class DieuPhoiKho
             }
 
             $maNguoiLap = $this->maNguoiLap;
+            $maNhanVienKho = $kho['MaNhanVienKho'];
 
             $maYCXTP = null;
             $maYCXNL = null;
@@ -508,293 +534,151 @@ class DieuPhoiKho
 
             $this->conn->begin_transaction();
 
-            /*
-         * BƯỚC 1: CHIA CHI TIẾT THEO KHO
-         */
+            // Tạo lệnh điều phối.
+            $maLenh = $this->taoMaLenh();
 
-            $nhomTheoKho = [];
+            $sqlLenh = "
+    INSERT INTO LenhDieuPhoi (
+        maLenh,
+        ngayLap,
+        loaiNghiepVu,
+        maNguoiLap,
+        maNhanVienKho,
+        maYCXTP,
+        maYCXNL,
+        maYCNhapTP,
+        trangThai,
+        ghiChu
+    )
+    VALUES (
+        ?, NOW(), ?, ?, ?, ?, ?, ?,
+        'Chờ tiếp nhận', ?
+    )
+";
 
-            if ($loaiNghiepVu === 'Xuất thành phẩm') {
+            $stmtLenh = $this->conn->prepare($sqlLenh);
 
-                foreach ($chiTietNguon as $dong) {
+            if (!$stmtLenh) {
+                throw new RuntimeException(
+                    'Không thể tạo lệnh: ' . $this->conn->error
+                );
+            }
 
+            $stmtLenh->bind_param(
+                'ssssssss',
+                $maLenh,
+                $loaiNghiepVuDB,
+                $maNguoiLap,
+                $maNhanVienKho,
+                $maYCXTP,
+                $maYCXNL,
+                $maYCNhapTP,
+                $ghiChu
+            );
+
+            $stmtLenh->execute();
+            $stmtLenh->close();
+            // Lưu chi tiết lệnh.
+            $sqlChiTiet = "
+            INSERT INTO ChiTietDieuPhoi (
+                maLenh,
+                sttDong,
+                maBienThe,
+                maHang,
+                soLuong,
+                maViTriXuat,
+                maViTriNhap,
+                ghiChu,
+                maNguyenLieu
+            )
+            VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+        ";
+
+            $stmtChiTiet = $this->conn->prepare($sqlChiTiet);
+
+            $stt = 0;
+
+            foreach ($chiTietNguon as $dong) {
+                $stt++;
+
+                $maBienThe = null;
+                $maHang = null;
+                $maNguyenLieu = null;
+                $ghiChuDong = '';
+
+                if ($loaiNghiepVu === 'Xuất thành phẩm') {
                     $maBienThe = trim($dong['maBienThe'] ?? '');
+                    $maHang = trim($dong['MaHang'] ?? '');
 
-                    $soLuongCanXuat = (float)(
+                    $soLuong = (float)(
                         $dong['soLuongYeuCau'] ?? 0
                     );
+                } elseif ($loaiNghiepVu === 'Xuất nguyên liệu') {
+                    $maNguyenLieu = trim($dong['maNguyenLieu'] ?? '');
 
-                    if ($maBienThe === '' || $soLuongCanXuat <= 0) {
-                        throw new RuntimeException(
-                            'Chi tiết thành phẩm không hợp lệ.'
-                        );
-                    }
-
-                    /*
-                 * Tìm kho đang lưu biến thể.
-                 * Ưu tiên kho có số lượng khả dụng.
-                 */
-                    $danhSachKhoCoHang = $this->layNhieuDong(
-                        "SELECT
-                        tk.maKho,
-                        tk.maBienThe,
-                        (tk.soLuongTon - tk.soLuongGiuCho) AS soLuongKhaDung,
-                        k.TenKho,
-                        k.MaNhanVienKho
-                     FROM tonkho tk
-                     JOIN Kho k
-                        ON tk.maKho = k.MaKho
-                     JOIN NguoiDung nd
-                        ON k.MaNhanVienKho = nd.MaNguoiDung
-                     WHERE tk.maBienThe = ?
-                       AND tk.soLuongTon > tk.soLuongGiuCho
-                       AND k.TrangThai = 'Hoạt động'
-                       AND nd.VaiTro = 'NHAN_VIEN_KHO'
-                       AND nd.HoatDong = 1
-                     ORDER BY tk.maKho
-                     FOR UPDATE",
-                        's',
-                        [$maBienThe]
+                    $soLuong = (float)(
+                        $dong['soLuongYeuCau'] ?? 0
                     );
+                } else {
+                    // Nhập thành phẩm: lưu mã hàng vào maHang.
+                    $maHang = trim($dong['maHang'] ?? '');
 
-
-                    if (empty($danhSachKhoCoHang)) {
-                        throw new RuntimeException(
-                            'Không tìm thấy kho có thành phẩm ' .
-                                $maBienThe . ' khả dụng.'
-                        );
-                    }
-
-                    $soLuongConLai = $soLuongCanXuat;
-
-                    foreach ($danhSachKhoCoHang as $kho) {
-
-                        if ($soLuongConLai <= 0) {
-                            break;
-                        }
-
-                        $soLuongKhaDung = (float)$kho['soLuongKhaDung'];
-
-                        if ($soLuongKhaDung <= 0) {
-                            continue;
-                        }
-
-                        $soLuongPhanBo = min(
-                            $soLuongConLai,
-                            $soLuongKhaDung
-                        );
-
-                        $maKho = $kho['maKho'];
-
-                        if (!isset($nhomTheoKho[$maKho])) {
-                            $nhomTheoKho[$maKho] = [
-                                'maNhanVienKho' => $kho['MaNhanVienKho'],
-                                'tenKho' => $kho['TenKho'],
-                                'chiTiet' => []
-                            ];
-                        }
-
-                        $nhomTheoKho[$maKho]['chiTiet'][] = [
-                            'maBienThe' => $maBienThe,
-                            'maNguyenLieu' => null,
-                            'soLuong' => $soLuongPhanBo
-                        ];
-
-                        $soLuongConLai -= $soLuongPhanBo;
-                    }
-
-                    if ($soLuongConLai > 0) {
-                        throw new RuntimeException(
-                            'Thành phẩm ' . $maBienThe .
-                                ' không đủ số lượng khả dụng. Còn thiếu ' .
-                                $soLuongConLai . '.'
-                        );
-                    }
+                    $soLuong = (float)(
+                        $dong['soLuong'] ?? $dong['soLuongYeuCau'] ?? 0
+                    );
                 }
-            } else {
 
-                /*
-             * Các nghiệp vụ khác vẫn dùng kho được chọn.
-             */
-                $kho = $this->layNhanVienTheoKho($maKhoChon);
-
-                if (!$kho) {
+                if ($soLuong <= 0) {
                     throw new RuntimeException(
-                        'Kho chưa được phân công nhân viên hoạt động.'
+                        'Số lượng hàng hóa không hợp lệ.'
                     );
                 }
 
                 if (
-                    ($loaiNghiepVu === 'Xuất nguyên liệu'
-                        && !in_array($maKhoChon, [
-                            'K001',
-                            'K002',
-                            'K003',
-                            'K004',
-                            'K005'
-                        ]))
-                    ||
-                    ($loaiNghiepVu === 'Nhập thành phẩm'
-                        && !in_array($maKhoChon, [
-                            'K006',
-                            'K007',
-                            'K008',
-                            'K009',
-                            'K010'
-                        ]))
+                    $loaiNghiepVu === 'Xuất thành phẩm'
+                    && $maBienThe === ''
                 ) {
-                    throw new RuntimeException('Kho không đúng loại nghiệp vụ.');
+                    throw new RuntimeException(
+                        'Không xác định được mã biến thể thành phẩm.'
+                    );
                 }
 
-                $nhomTheoKho[$maKhoChon] = [
-                    'maNhanVienKho' => $kho['MaNhanVienKho'],
-                    'tenKho' => $kho['TenKho'],
-                    'chiTiet' => []
-                ];
-
-                foreach ($chiTietNguon as $dong) {
-
-                    $maHang = trim(
-                        $dong['maNguyenLieu']
-                            ?? $dong['maHang']
-                            ?? ''
+                if (
+                    $loaiNghiepVu === 'Xuất nguyên liệu'
+                    && $maNguyenLieu === ''
+                ) {
+                    throw new RuntimeException(
+                        'Không xác định được mã nguyên liệu.'
                     );
-
-                    $soLuong = (float)(
-                        $dong['soLuong']
-                        ?? $dong['soLuongYeuCau']
-                        ?? 0
-                    );
-
-                    if ($maHang === '' || $soLuong <= 0) {
-                        throw new RuntimeException(
-                            'Chi tiết điều phối không hợp lệ.'
-                        );
-                    }
-
-                    $maBienThe = null;
-                    $maNguyenLieu = null;
-
-                    if ($loaiNghiepVu === 'Xuất nguyên liệu') {
-                        $maNguyenLieu = $maHang;
-                    }
-
-                    if ($loaiNghiepVu === 'Nhập thành phẩm') {
-                        throw new RuntimeException(
-                            'Nghiệp vụ nhập thành phẩm cần bổ sung cách lưu mã hàng ' .
-                                'vào ChiTietDieuPhoi trước khi sử dụng.'
-                        );
-                    }
-
-                    $nhomTheoKho[$maKhoChon]['chiTiet'][] = [
-                        'maBienThe' => $maBienThe,
-                        'maNguyenLieu' => $maNguyenLieu,
-                        'soLuong' => $soLuong
-                    ];
                 }
-            }
 
-            if (empty($nhomTheoKho)) {
-                throw new RuntimeException(
-                    'Không tìm được kho để tạo lệnh điều phối.'
-                );
-            }
+                if (
+                    $loaiNghiepVu === 'Nhập thành phẩm'
+                    && $maHang === ''
+                ) {
+                    throw new RuntimeException(
+                        'Không xác định được mã hàng thành phẩm.'
+                    );
+                }
 
-            /*
-         * BƯỚC 2: TẠO MỘT LỆNH CHO MỖI KHO
-         */
-
-            $danhSachMaLenh = [];
-
-            foreach ($nhomTheoKho as $maKho => $nhom) {
-
-                $maNhanVienKho = $nhom['maNhanVienKho'];
-                $maLenh = $this->taoMaLenh();
-
-                $sqlLenh = "
-                INSERT INTO LenhDieuPhoi (
-                    maLenh,
-                    ngayLap,
-                    loaiNghiepVu,
-                    maNguoiLap,
-                    maNhanVienKho,
-                    maYCXTP,
-                    maYCXNL,
-                    maYCNhapTP,
-                    trangThai,
-                    ghiChu
-                )
-                VALUES (?, NOW(), ?, ?, ?, ?, ?, ?, 'Chờ tiếp nhận', ?)
-            ";
-
-                $stmtLenh = $this->conn->prepare($sqlLenh);
-
-                $stmtLenh->bind_param(
-                    'ssssssss',
+                $stmtChiTiet->bind_param(
+                    'sissdss',
                     $maLenh,
-                    $loaiNghiepVuDB,
-                    $maNguoiLap,
-                    $maNhanVienKho,
-                    $maYCXTP,
-                    $maYCXNL,
-                    $maYCNhapTP,
-                    $ghiChu
+                    $stt,
+                    $maBienThe,
+                    $maHang,
+                    $soLuong,
+                    $ghiChuDong,
+                    $maNguyenLieu
                 );
 
-                $stmtLenh->execute();
-                $stmtLenh->close();
-
-                $sqlChiTiet = "
-                INSERT INTO ChiTietDieuPhoi (
-                    maLenh,
-                    sttDong,
-                    maBienThe,
-                    soLuong,
-                    maViTriXuat,
-                    maViTriNhap,
-                    ghiChu,
-                    maNguyenLieu
-                )
-                VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)
-            ";
-
-                $stmtChiTiet = $this->conn->prepare($sqlChiTiet);
-
-                $stt = 0;
-
-                foreach ($nhom['chiTiet'] as $dong) {
-
-                    $stt++;
-
-                    $maBienThe = $dong['maBienThe'];
-                    $maNguyenLieu = $dong['maNguyenLieu'];
-                    $soLuong = (float)$dong['soLuong'];
-                    $ghiChuDong = '';
-
-                    $stmtChiTiet->bind_param(
-                        'sisdss',
-                        $maLenh,
-                        $stt,
-                        $maBienThe,
-                        $soLuong,
-                        $ghiChuDong,
-                        $maNguyenLieu
-                    );
-
-                    $stmtChiTiet->execute();
-                }
-
-                $stmtChiTiet->close();
-
-                $danhSachMaLenh[] = $maLenh;
+                $stmtChiTiet->execute();
             }
 
-            /*
-         * BƯỚC 3: CẬP NHẬT PHIẾU NGUỒN
-         */
+            $stmtChiTiet->close();
 
+            // Cập nhật trạng thái phiếu yêu cầu.
             if ($loaiNghiepVu === 'Xuất thành phẩm') {
-
                 $sqlCapNhat = "
                 UPDATE PhieuYeuCauXuatThanhPham
                 SET trangThai = 'Đã xử lý'
@@ -802,7 +686,6 @@ class DieuPhoiKho
                   AND trangThai = 'Chờ xử lý'
             ";
             } elseif ($loaiNghiepVu === 'Xuất nguyên liệu') {
-
                 $sqlCapNhat = "
                 UPDATE PhieuYeuCauXuatNguyenLieu
                 SET TrangThai = 'Đã xử lý'
@@ -810,7 +693,6 @@ class DieuPhoiKho
                   AND TrangThai = 'Chờ xử lý'
             ";
             } else {
-
                 $sqlCapNhat = "
                 UPDATE phieuyeucaunhapthanhpham
                 SET TrangThai = 'Đã xử lý'
@@ -837,11 +719,11 @@ class DieuPhoiKho
 
             return [
                 'thanhCong' => true,
-                'maLenh' => $danhSachMaLenh[0],
-                'danhSachMaLenh' => $danhSachMaLenh,
-                'soLenh' => count($danhSachMaLenh),
-                'thongBao' => 'Đã tạo thành công ' .
-                    count($danhSachMaLenh) . ' lệnh điều phối.'
+                'maLenh' => $maLenh,
+                'danhSachMaLenh' => [$maLenh],
+                'soLenh' => 1,
+                'thongBao' => 'Đã tạo thành công lệnh điều phối cho kho ' .
+                    $kho['TenKho'] . '.'
             ];
         } catch (Throwable $e) {
 
@@ -860,41 +742,6 @@ class DieuPhoiKho
             ];
         }
     }
-
-    /* =========================================
-       10. DANH SÁCH LỆNH ĐIỀU PHỐI
-       Truy ngược kho qua nhân viên.
-    ========================================= */
-
-    public function layDanhSachLenhDieuPhoi()
-    {
-        return $this->layNhieuDong(
-            "SELECT
-            ld.maLenh,
-            ld.ngayLap,
-            ld.loaiNghiepVu,
-            ld.maNguoiLap,
-            nd.HoTen AS tenNguoiLap,
-            ld.maNhanVienKho,
-            nv.HoTen AS tenNhanVienKho,
-            k.MaKho AS maKho,
-            k.TenKho AS tenKho,
-            k.LoaiKho AS loaiKho,
-            ld.maYCXTP,
-            ld.maYCXNL,
-            ld.maYCNhapTP,
-            ld.trangThai,
-            ld.ghiChu
-         FROM LenhDieuPhoi ld
-         LEFT JOIN NguoiDung nd
-            ON ld.maNguoiLap = nd.MaNguoiDung
-         LEFT JOIN NguoiDung nv
-            ON ld.maNhanVienKho = nv.MaNguoiDung
-         LEFT JOIN Kho k
-            ON k.MaNhanVienKho = ld.maNhanVienKho
-         ORDER BY ld.ngayLap DESC"
-        );
-    }
     /* =========================================
        11. CHI TIẾT LỆNH ĐIỀU PHỐI
        Truy ngược kho qua nhân viên.
@@ -904,21 +751,51 @@ class DieuPhoiKho
 
     public function layChiTietLenhDieuPhoi($maLenh)
     {
-        // =========================================
-        // 1. LẤY THÔNG TIN LỆNH VÀ KHO
-        // =========================================
-
         $thongTin = $this->layMotDong(
             "SELECT
             ld.*,
             nd.HoTen AS tenNguoiLap,
             nv.HoTen AS tenNhanVienKho,
 
-            k.MaKho AS maKho,
-            k.TenKho AS tenKho,
-            k.LoaiKho AS loaiKho,
-            k.SucChua AS sucChua,
-            k.DiaChi AS diaChi
+            (
+                SELECT k.MaKho
+                FROM Kho k
+                WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                ORDER BY k.MaKho ASC
+                LIMIT 1
+            ) AS maKho,
+
+            (
+                SELECT k.TenKho
+                FROM Kho k
+                WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                ORDER BY k.MaKho ASC
+                LIMIT 1
+            ) AS tenKho,
+
+            (
+                SELECT k.LoaiKho
+                FROM Kho k
+                WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                ORDER BY k.MaKho ASC
+                LIMIT 1
+            ) AS loaiKho,
+
+            (
+                SELECT k.SucChua
+                FROM Kho k
+                WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                ORDER BY k.MaKho ASC
+                LIMIT 1
+            ) AS sucChua,
+
+            (
+                SELECT k.DiaChi
+                FROM Kho k
+                WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                ORDER BY k.MaKho ASC
+                LIMIT 1
+            ) AS diaChi
 
         FROM LenhDieuPhoi ld
 
@@ -927,9 +804,6 @@ class DieuPhoiKho
 
         LEFT JOIN NguoiDung nv
             ON ld.maNhanVienKho = nv.MaNguoiDung
-
-        LEFT JOIN Kho k
-            ON k.MaNhanVienKho = ld.maNhanVienKho
 
         WHERE ld.maLenh = ?
         LIMIT 1",
@@ -941,24 +815,29 @@ class DieuPhoiKho
             return null;
         }
 
-        // =========================================
-        // 2. LẤY CHI TIẾT HÀNG HÓA
-        // =========================================
-
         $chiTiet = $this->layNhieuDong(
             "SELECT
             ct.maLenh,
             ct.sttDong,
             ct.maBienThe,
             ct.maNguyenLieu,
-            ct.soLuong,
-            ct.ghiChu,
+            ct.maHang,
 
             CASE
                 WHEN ct.maNguyenLieu IS NOT NULL
+                     AND ct.maNguyenLieu <> ''
                     THEN ct.maNguyenLieu
+
+                WHEN ct.maHang IS NOT NULL
+                     AND ct.maHang <> ''
+                    THEN ct.maHang
+
                 ELSE ct.maBienThe
-            END AS maHang,
+            END AS maHangHienThi,
+
+            ct.soLuong,
+            ct.soLuong AS soLuongYeuCau,
+            ct.ghiChu,
 
             bt.mauSac,
             bt.kichThuoc,
@@ -966,18 +845,29 @@ class DieuPhoiKho
 
             CASE
                 WHEN ct.maNguyenLieu IS NOT NULL
+                     AND ct.maNguyenLieu <> ''
                     THEN nl.TenNguyenLieu
+
+                WHEN ct.maHang IS NOT NULL
+                     AND ct.maHang <> ''
+                    THEN hh2.TenHang
+
                 ELSE hh.TenHang
             END AS tenHang,
 
             CASE
                 WHEN ct.maNguyenLieu IS NOT NULL
+                     AND ct.maNguyenLieu <> ''
                     THEN nl.DonViTinh
+
+                WHEN ct.maHang IS NOT NULL
+                     AND ct.maHang <> ''
+                    THEN hh2.DonViTinh
+
                 ELSE hh.DonViTinh
             END AS donVi,
 
-            nl.TenNguyenLieu AS tenNguyenLieu,
-            nl.DonViTinh AS donViNguyenLieu
+            nl.TenNguyenLieu AS tenNguyenLieu
 
         FROM ChiTietDieuPhoi ct
 
@@ -986,6 +876,9 @@ class DieuPhoiKho
 
         LEFT JOIN HangHoa hh
             ON bt.maHangHoa = hh.MaHang
+
+        LEFT JOIN HangHoa hh2
+            ON ct.maHang = hh2.MaHang
 
         LEFT JOIN NguyenLieu nl
             ON ct.maNguyenLieu = nl.MaNguyenLieu
@@ -1009,126 +902,135 @@ class DieuPhoiKho
        Nhân viên tự lấy từ kho.
     ========================================= */
 
-    public function suaLenhDieuPhoi($duLieu)
-    {
-        $maLenh = trim($duLieu['maLenh'] ?? '');
-        $maKho = trim($duLieu['maKho'] ?? '');
-        $ghiChu = trim($duLieu['ghiChu'] ?? '');
+   public function suaLenhDieuPhoi($duLieu)
+{
+    $maLenh = trim($duLieu['maLenh'] ?? '');
+    $maKho = trim($duLieu['maKho'] ?? '');
+    $ghiChu = trim($duLieu['ghiChu'] ?? '');
 
-        if ($maLenh === '' || $maKho === '') {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Vui lòng chọn kho.'
-            ];
-        }
-
-        $lenh = $this->layMotDong(
-            "SELECT
-                maLenh,
-                loaiNghiepVu,
-                maYCXTP,
-                maYCXNL,
-                maYCNhapTP,
-                trangThai
-             FROM LenhDieuPhoi
-             WHERE maLenh = ?",
-            's',
-            [$maLenh]
-        );
-
-        if (!$lenh) {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Lệnh điều phối không tồn tại.'
-            ];
-        }
-
-        if ($lenh['trangThai'] !== 'Chờ tiếp nhận') {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Lệnh đã được tiếp nhận, không thể chỉnh sửa.'
-            ];
-        }
-
-        // Xác định loại yêu cầu của lệnh.
-        if (!empty($lenh['maYCXTP'])) {
-            $loaiYeuCau = 'Xuất thành phẩm';
-        } elseif (!empty($lenh['maYCXNL'])) {
-            $loaiYeuCau = 'Xuất nguyên liệu';
-        } elseif (!empty($lenh['maYCNhapTP'])) {
-            $loaiYeuCau = 'Nhập thành phẩm';
-        } else {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Không xác định được loại yêu cầu của lệnh.'
-            ];
-        }
-
-        // Kiểm tra loại kho.
-        if (
-            ($loaiYeuCau === 'Xuất thành phẩm'
-                || $loaiYeuCau === 'Nhập thành phẩm')
-            && !in_array($maKho, ['K006', 'K007', 'K008', 'K009', 'K010'])
-        ) {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Vui lòng chọn kho thành phẩm.'
-            ];
-        }
-
-        if (
-            ($loaiYeuCau === 'Xuất nguyên liệu'
-                || $loaiYeuCau === 'Nhập nguyên liệu')
-            && !in_array($maKho, ['K001', 'K002', 'K003', 'K004', 'K005'])
-        ) {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Vui lòng chọn kho nguyên liệu.'
-            ];
-        }
-
-        // Tự lấy nhân viên theo kho mới.
-        $kho = $this->layNhanVienTheoKho($maKho);
-
-        if (!$kho) {
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Kho chưa có nhân viên phụ trách hoạt động.'
-            ];
-        }
-
-        $maNhanVienKho = $kho['MaNhanVienKho'];
-
-        try {
-            $this->conn->begin_transaction();
-
-            $this->thucThi(
-                "UPDATE LenhDieuPhoi
-                 SET maNhanVienKho = ?,
-                     ghiChu = ?
-                 WHERE maLenh = ?
-                   AND trangThai = 'Chờ tiếp nhận'",
-                'sss',
-                [$maNhanVienKho, $ghiChu, $maLenh]
-            );
-
-            $this->conn->commit();
-
-            return [
-                'thanhCong' => true,
-                'thongBao' => 'Cập nhật lệnh điều phối thành công.'
-            ];
-        } catch (Throwable $e) {
-
-            $this->conn->rollback();
-
-            return [
-                'thanhCong' => false,
-                'thongBao' => 'Không thể sửa lệnh: ' . $e->getMessage()
-            ];
-        }
+    if ($maLenh === '' || $maKho === '') {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Vui lòng chọn kho.'
+        ];
     }
 
+    $lenh = $this->layMotDong(
+        "SELECT
+            maLenh,
+            maYCXTP,
+            maYCXNL,
+            maYCNhapTP,
+            trangThai
+         FROM LenhDieuPhoi
+         WHERE maLenh = ?",
+        's',
+        [$maLenh]
+    );
+
+    if (!$lenh) {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Lệnh điều phối không tồn tại.'
+        ];
+    }
+
+    if ($lenh['trangThai'] !== 'Chờ tiếp nhận') {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Lệnh đã được tiếp nhận, không thể chỉnh sửa.'
+        ];
+    }
+
+    if (!empty($lenh['maYCXTP'])) {
+        $loaiYeuCau = 'Xuất thành phẩm';
+    } elseif (!empty($lenh['maYCXNL'])) {
+        $loaiYeuCau = 'Xuất nguyên liệu';
+    } elseif (!empty($lenh['maYCNhapTP'])) {
+        $loaiYeuCau = 'Nhập thành phẩm';
+    } else {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Không xác định được loại yêu cầu của lệnh.'
+        ];
+    }
+
+    $khoDuocChon = $this->layMotDong(
+        "SELECT MaKho, TenKho, LoaiKho
+         FROM Kho
+         WHERE MaKho = ?
+         LIMIT 1",
+        's',
+        [$maKho]
+    );
+
+    if (!$khoDuocChon) {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Kho được chọn không tồn tại.'
+        ];
+    }
+
+    if (
+        ($loaiYeuCau === 'Xuất thành phẩm'
+            || $loaiYeuCau === 'Nhập thành phẩm')
+        && $khoDuocChon['LoaiKho'] !== 'Thành phẩm'
+    ) {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Vui lòng chọn kho thành phẩm.'
+        ];
+    }
+
+    if (
+        $loaiYeuCau === 'Xuất nguyên liệu'
+        && $khoDuocChon['LoaiKho'] !== 'Nguyên liệu'
+    ) {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Vui lòng chọn kho nguyên liệu.'
+        ];
+    }
+
+    $kho = $this->layNhanVienTheoKho($maKho);
+
+    if (!$kho) {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Kho chưa có nhân viên phụ trách hoạt động.'
+        ];
+    }
+
+    $maNhanVienKho = $kho['MaNhanVienKho'];
+
+    try {
+        $this->conn->begin_transaction();
+
+        $this->thucThi(
+            "UPDATE LenhDieuPhoi
+             SET maNhanVienKho = ?,
+                 ghiChu = ?
+             WHERE maLenh = ?
+               AND trangThai = 'Chờ tiếp nhận'",
+            'sss',
+            [$maNhanVienKho, $ghiChu, $maLenh]
+        );
+
+        $this->conn->commit();
+
+        return [
+            'thanhCong' => true,
+            'thongBao' => 'Cập nhật lệnh điều phối thành công.'
+        ];
+    } catch (Throwable $e) {
+        $this->conn->rollback();
+
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Không thể sửa lệnh: ' . $e->getMessage()
+        ];
+    }
+}
     /* =========================================
        13. HỦY LỆNH ĐIỀU PHỐI
     ========================================= */
