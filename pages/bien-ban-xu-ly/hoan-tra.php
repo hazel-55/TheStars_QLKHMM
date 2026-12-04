@@ -35,9 +35,12 @@ foreach ($donHang as $ma => $d) {
     $hang = [];
     foreach ($d['hang'] as $bt => $h) {
         $hang[$bt] = $h['TenHang'] . ' · ' . $h['mauSac'] . ' / ' . $h['kichThuoc'] . ' (' . $h['DonViTinh'] . ') — đã mua ' . (int) $h['soLuong'];
-        $htName[$bt] = $hang[$bt];
     }
     $htDonData[$ma] = ['khachHang' => $d['khachHang'], 'hang' => $hang];
+}
+// Một biến thể có thể nằm ở nhiều đơn với số lượng khác nhau: tên hiển thị lấy theo đơn đang chọn.
+foreach ($htDonData[$htDon]['hang'] ?? [] as $bt => $ten) {
+    $htName[$bt] = $ten;
 }
 $htRow = static function ($i, array $row) use ($htName): string {
     $ma = (string) ($row['bienThe'] ?? '');

@@ -25,7 +25,7 @@ document.querySelectorAll('[data-bbh-filters]').forEach((filters) => {
             }
         }
         if (empty) {
-            empty.textContent = 'Không có biên bản phù hợp.';
+            empty.textContent = tableId === 'bbh-stock' ? 'Không có hàng hóa phù hợp.' : 'Không có biên bản phù hợp.';
             empty.hidden = visible > 0;
         }
     };
@@ -73,12 +73,24 @@ document.querySelectorAll('#bbh-stock tr').forEach((row) => {
     const names = window.BBH_TEN_HANG || {};
     let next = Number(rows.dataset.next || rows.rows.length);
 
+    const don = document.getElementById('bbh-don');
+    // Tên hàng lấy theo đơn đang chọn (cùng biến thể ở đơn khác có số lượng đã mua khác).
+    const tenHang = (ma) => {
+        const hangDon = ((window.BBH_DON || {})[don?.value] || {}).hang || {};
+        if (!ma || hangDon[ma]) {
+            return hangDon[ma] || '';
+        }
+        return don?.value ? (names[ma] ? names[ma] + ' — ' : '') + 'không có trong đơn này' : (names[ma] || '');
+    };
+    const capNhatTen = (input) => {
+        const label = input.parentElement.querySelector('.bbh-ht-name');
+        if (label) {
+            label.textContent = tenHang(input.value.trim());
+        }
+    };
     rows.addEventListener('input', (event) => {
         if (event.target.matches('input[list]')) {
-            const label = event.target.parentElement.querySelector('.bbh-ht-name');
-            if (label) {
-                label.textContent = names[event.target.value.trim()] || '';
-            }
+            capNhatTen(event.target);
         }
     });
     rows.addEventListener('click', (event) => {
@@ -90,7 +102,6 @@ document.querySelectorAll('#bbh-stock tr').forEach((row) => {
         }
     });
     // Chọn đơn hàng: tự điền khách hàng và chỉ gợi ý hàng có trong đơn.
-    const don = document.getElementById('bbh-don');
     const list = document.getElementById('bbh-thanhpham');
     don?.addEventListener('change', () => {
         const data = (window.BBH_DON || {})[don.value] || { khachHang: '', hang: {} };
@@ -101,6 +112,7 @@ document.querySelectorAll('#bbh-stock tr').forEach((row) => {
             option.textContent = ten;
             return option;
         }));
+        rows.querySelectorAll('input[list]').forEach(capNhatTen);
     });
 
     document.getElementById('bbh-ht-add').addEventListener('click', () => {
