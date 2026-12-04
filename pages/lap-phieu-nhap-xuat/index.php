@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/../tiep-nhan-lenh-dp/_init.php';
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/nguyenThiHong/phieunhapxuat/clsphieunhapxuat.php';
@@ -60,6 +61,7 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
             <div class="tnldp-error" role="alert"><?= $hienThi($loi) ?></div>
         <?php else: ?>
                 <div class="pnx-table-wrap">
+                    <?php $phanTrang = phanTrang($danhSachLenh, $_GET['page'] ?? null); ?>
                     <table class="tnldp-list-table pnx-table" role="table" aria-label="Danh sách điều phối đã tiếp nhận">
                         <thead>
                             <tr>
@@ -75,7 +77,7 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                             <?php if (!$danhSachLenh): ?>
                                 <tr><td colspan="6" class="tnldp-empty">Không có lệnh phù hợp.</td></tr>
                             <?php endif; ?>
-                            <?php foreach ($danhSachLenh as $lenh): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $lenh): ?>
                                 <?php
                                 $thoiGian = strtotime($lenh['thoiGianTiepNhan'] ?? '');
                                 $maLenhUrl = rawurlencode($lenh['maLenh']);
@@ -112,6 +114,7 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
         <?php endif; ?>
         </section>
     </main>

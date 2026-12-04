@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/_init.php';
 ntpYeuCauVaiTro('QUAN_LY_XUONG');
 $id = ntpMaDuongDan($_GET['id'] ?? null);
@@ -39,9 +40,10 @@ ntpMoTrang('Chi tiết ' . ntpMaPhieu($id));
     </div>
   </section>
   <section class="ntp-card"><div class="ntp-card-header"><h2>Danh sách thành phẩm yêu cầu nhập</h2><span class="ntp-muted"><?= count($chiTiet) ?> mặt hàng</span></div>
-    <div class="ntp-table-scroll"><table class="ntp-table"><thead><tr><th>STT</th><th>Mã thành phẩm</th><th>Tên thành phẩm</th><th>Đơn vị tính</th><th class="ntp-right">Số lượng yêu cầu</th></tr></thead><tbody>
+    <div class="ntp-table-scroll"><table id="ntp-items" class="ntp-table common-pagination-print"><thead><tr><th>STT</th><th>Mã thành phẩm</th><th>Tên thành phẩm</th><th>Đơn vị tính</th><th class="ntp-right">Số lượng yêu cầu</th></tr></thead><tbody>
       <?php foreach ($chiTiet as $i => $line): ?><tr><td><?= $i + 1 ?></td><td><strong>TP<?= str_pad((string)$line['MaThanhPham'], 4, '0', STR_PAD_LEFT) ?></strong></td><td><?= ntpHtml($line['TenThanhPham']) ?></td><td><?= ntpHtml($line['DonViTinh']) ?></td><td class="ntp-right"><strong><?= ntpHtml(ntpFmtQty($line['SoLuongYeuCau'])) ?></strong></td></tr><?php endforeach; ?>
     </tbody></table></div>
+    <?php hienThiPhanTrangDong('ntp-items-pages', $ntpMenu['baseUrl'], '#ntp-items tbody tr'); ?>
     <div class="ntp-summary-strip"><span>Tổng số lượng yêu cầu &nbsp;<strong><?= ntpHtml(ntpFmtQty($tong)) ?></strong></span></div>
   </section>
   <section class="ntp-card ntp-no-print"><div class="ntp-card-header"><h2><?= $nhap ? 'Thao tác với bản nháp' : 'Tiến trình xử lý' ?></h2></div>

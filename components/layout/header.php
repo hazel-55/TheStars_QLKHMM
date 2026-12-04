@@ -24,7 +24,7 @@ function renderHeader(
         <link
             rel="stylesheet"
             href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/layout.css',
+                rtrim($baseUrl, '/') . '/assets/css/layout.css?v=4',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>"

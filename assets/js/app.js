@@ -231,28 +231,16 @@ if (body) {
 }
 
 // Tìm kiếm yêu cầu chuyển kho
-document.querySelector('#search')?.addEventListener(
-    'input',
-    e => {
-        const q = e.target.value.toLocaleLowerCase('vi').trim();
-        const history = document.querySelector('#history');
+const historyBody = document.querySelector('#history');
+if (historyBody) {
+    const filterHistory = phanTrangDong('ck-pagination', Array.from(historyBody.rows));
+    document.querySelector('#search').addEventListener('input', event => {
+        const query = event.target.value.toLocaleLowerCase('vi').trim();
+        const visible = filterHistory(row => row.textContent.toLocaleLowerCase('vi').includes(query));
+        document.querySelector('#noResults').hidden = visible > 0 || !query;
+    });
+}
 
-        if (!history) return;
-
-        let visible = 0;
-
-        for (const r of history.rows) {
-            r.hidden = !r.textContent
-                .toLocaleLowerCase('vi')
-                .includes(q);
-
-            if (!r.hidden) visible++;
-        }
-
-        const noResults = document.querySelector('#noResults');
-
-        if (noResults) {
-            noResults.hidden = visible > 0 || !q;
-        }
-    }
-);
+if (body && document.getElementById('ck-items-pages')) {
+    phanTrangDong('ck-items-pages', Array.from(body.rows));
+}

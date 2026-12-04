@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -366,6 +367,7 @@ function xtpHienThiNgay($ngay)
 
                 <div class="xnl-scroll">
 
+                    <?php $phanTrang = phanTrang($danhSachChiTiet, $_GET['page'] ?? null); ?>
                     <table class="xnl-list-table">
 
                         <thead>
@@ -384,7 +386,7 @@ function xtpHienThiNgay($ngay)
 
                         <tbody>
 
-                            <?php foreach ($danhSachChiTiet as $index => $dong): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $dong): ?>
 
                                 <tr>
 
@@ -440,6 +442,7 @@ function xtpHienThiNgay($ngay)
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
                 <!-- TỔNG KẾT -->
 

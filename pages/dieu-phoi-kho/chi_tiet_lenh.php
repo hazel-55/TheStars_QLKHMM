@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -212,6 +213,7 @@ renderSidebar(
             </div>
 
             <div class="dpk-table-wrapper">
+                <?php $phanTrang = phanTrang($danhSachChiTiet, $_GET['page'] ?? null); ?>
                 <table class="dpk-table">
 
                     <thead>
@@ -234,7 +236,7 @@ renderSidebar(
 
                         <?php if (!empty($danhSachChiTiet)): ?>
 
-                            <?php foreach ($danhSachChiTiet as $index => $item): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $item): ?>
 
                                 <?php
 
@@ -287,6 +289,7 @@ renderSidebar(
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <div class="dpk-note">
                 <strong>Tổng số dòng hàng:</strong>

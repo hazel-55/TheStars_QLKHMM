@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -253,6 +254,7 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangPhieu = phanTrang($chiTietPhieu, $_GET['pagePhieu'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
@@ -266,7 +268,7 @@ renderSidebar(
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietPhieu as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangPhieu['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -314,6 +316,7 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangPhieu, $_GET, 'pagePhieu'); ?>
 
                     <div class="xnl-actions">
                         <a
@@ -354,6 +357,7 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangKeHoach = phanTrang($chiTietKeHoach, $_GET['pageKeHoach'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
@@ -366,7 +370,7 @@ renderSidebar(
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietKeHoach as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangKeHoach['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -406,6 +410,7 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangKeHoach, $_GET, 'pageKeHoach'); ?>
 
                     <form
                         method="post"

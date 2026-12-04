@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (!defined('KIEN_TRANG_QLK')) {
     $thamSo = $_GET;
     $thamSo['tab'] = 'kiem-ke';
@@ -147,6 +148,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
         </form>
 
         <div class="bgd-scroll">
+            <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
             <table aria-label="Danh sách kết quả kiểm kê">
                 <thead>
                     <tr>
@@ -158,7 +160,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($danhSach as $dong): ?>
+                <?php foreach ($phanTrang['duLieu'] as $dong): ?>
                     <?php
                     $link = http_build_query([
                         'tab' => 'kiem-ke',
@@ -194,6 +196,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                 </tbody>
             </table>
         </div>
+        <?php hienThiPhanTrang($phanTrang, $_GET); ?>
     </section>
 
     <?php if ($maPhieu !== '' && !$phieu): ?>
@@ -236,6 +239,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
 
             <h3>Kết quả theo hàng hóa</h3>
             <div class="bgd-scroll bgd-items">
+                <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
                 <table aria-label="Chi tiết kết quả kiểm kê">
                     <thead>
                         <tr>
@@ -247,7 +251,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($chiTiet as $hang): ?>
+                    <?php foreach ($phanTrangHang['duLieu'] as $hang): ?>
                         <tr>
                             <td>
                                 <strong><?= kienH($hang['TenHang']) ?></strong>
@@ -291,6 +295,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
 
             <?php foreach ($giaiTrinhChung as $bienBan): ?>
                 <?php if (trim((string) $bienBan['noiDungGiaiTrinh']) !== ''): ?>

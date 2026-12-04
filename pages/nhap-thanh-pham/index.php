@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/_init.php';
 ntpYeuCauVaiTro('QUAN_LY_XUONG');
 $user = ntpTaiKhoan();
@@ -47,10 +48,11 @@ ntpMoTrang('Yêu cầu nhập thành phẩm');
       </select>
       <div class="ntp-filter-buttons"><button class="ntp-btn primary" type="submit">Tìm kiếm</button><a class="ntp-btn" href="index.php">Xóa lọc</a></div>
     </form>
-    <div class="ntp-table-scroll"><table class="ntp-table">
+    <div class="ntp-table-scroll"><?php $phanTrang = phanTrang($rows, $_GET['page'] ?? null); ?>
+<table class="ntp-table">
       <thead><tr><th>Mã phiếu</th><th>Ngày lập</th><th>Hoàn thành SX</th><th class="ntp-right">Mặt hàng</th><th class="ntp-right">Tổng số lượng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
       <tbody>
-      <?php foreach ($rows as $row): $rowId = (int)$row['MaYeuCau']; $isDraft = $row['TrangThai'] === 'Nháp'; ?>
+      <?php foreach ($phanTrang['duLieu'] as $row): $rowId = (int)$row['MaYeuCau']; $isDraft = $row['TrangThai'] === 'Nháp'; ?>
         <tr>
           <td><a class="ntp-code" href="chi-tiet.php?id=<?= $rowId ?>"><?= ntpHtml(ntpMaPhieu($rowId)) ?></a></td>
           <td><?= ntpHtml(ntpFmtDate($row['NgayLap'], true)) ?></td>
@@ -64,6 +66,7 @@ ntpMoTrang('Yêu cầu nhập thành phẩm');
       <?php if (!$rows): ?><tr><td colspan="7" class="ntp-empty"><div class="ntp-empty-icon" aria-hidden="true">▤</div><strong><?= ($search !== '' || $status !== '') ? 'Không tìm thấy phiếu phù hợp' : 'Chưa có phiếu yêu cầu nào' ?></strong><p><?= ($search !== '' || $status !== '') ? 'Hãy thử tìm kiếm với điều kiện khác.' : 'Hãy bắt đầu bằng cách lập phiếu yêu cầu nhập thành phẩm đầu tiên.' ?></p><?php if ($search === '' && $status === ''): ?><a class="ntp-btn primary" href="lap-phieu.php">＋ Lập phiếu đầu tiên</a><?php else: ?><a class="ntp-btn" href="index.php">Xem tất cả phiếu</a><?php endif; ?></td></tr><?php endif; ?>
       </tbody>
     </table></div>
+<?php hienThiPhanTrang($phanTrang, $_GET); ?>
     <p class="ntp-pagination-hint">Phiếu đã gửi kiểm định chỉ có thể xem, không được sửa hoặc hủy theo quy tắc nghiệp vụ.</p>
   </section>
 </div></main>

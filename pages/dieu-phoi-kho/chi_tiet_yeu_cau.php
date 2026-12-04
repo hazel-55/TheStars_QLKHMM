@@ -1,6 +1,7 @@
 
 <?php
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -299,6 +300,7 @@ renderSidebar(
 
             <div class="dpk-table-wrapper">
 
+                <?php $phanTrang = phanTrang($chiTietYeuCau, $_GET['page'] ?? null); ?>
                 <table class="dpk-table">
 
                     <thead>
@@ -319,7 +321,7 @@ renderSidebar(
 
                     <tbody>
 
-                        <?php foreach ($chiTietYeuCau as $index => $item): ?>
+                        <?php foreach ($phanTrang['duLieu'] as $index => $item): ?>
 
                             <?php
 
@@ -380,6 +382,7 @@ renderSidebar(
                 </table>
 
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <!-- GHI CHÚ -->
 

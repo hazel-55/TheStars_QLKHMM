@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/_init.php';
 
 require_once __DIR__ . '/../../class/common/connect.php';
@@ -377,6 +378,7 @@ renderSidebar(
 
                 <div class="tnldp-scroll">
 
+                    <?php $phanTrang = phanTrang($chiTiet, $_GET['page'] ?? null); ?>
                     <table class="tnldp-item-table">
 
                         <thead>
@@ -393,7 +395,7 @@ renderSidebar(
 
                         <tbody>
 
-                            <?php foreach ($chiTiet as $index => $hang): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $hang): ?>
 
                                 <?php
                                 $maHangHienThi = $hang['maHang'] ?? '';
@@ -459,6 +461,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <?php else: ?>
 

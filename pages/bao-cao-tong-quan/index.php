@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__.'/../lap-phieu-kiem-ke/bootstrap.php';
 require_once __DIR__.'/../../class/tranTrungKien/pheDuyetPhieuKiemKe/clsPheDuyetPhieuKiemKe.php';
 require_once __DIR__.'/../../class/tranTrungKien/baoCaoTongQuan/clsBaoCaoTongQuan.php';
@@ -115,7 +116,11 @@ renderSidebar([
 <td><?=$w['SucChua']===null?'Chưa khai báo':tongQuanSo($w['SucChua']).' '.kienH($w['donViSucChua'] ?: '(chưa có đơn vị)')?></td>
 <td><?=$w['phanTram']===null?'Chưa đủ dữ liệu sức chứa hoặc quy đổi':tongQuanSo($w['phanTram'],2).'%'?></td></tr><?php endforeach ?>
 </tbody></table></div></section>
-<?php if ($totals): ?><section><h2>Phân bố hàng hóa theo kho</h2><div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn hiện tại</th></tr></thead><tbody>
-<?php foreach ($rows as $r): if ($r['MaHang']===null) continue; ?><tr><td><?=kienH($r['TenKho'])?><small><?=kienH($r['MaKho'])?></small></td><th><?=kienH($r['TenHang'])?><small><?=kienH($r['MaHang'])?></small></th><td><?=kienH($r['nhom'])?></td><td><?=kienH($r['DonViTinh'])?></td><td class="num"><?=number_format((int)$r['ton'], 0, ',', '.')?></td></tr><?php endforeach ?>
-</tbody></table></div></section><?php endif; endif ?>
+<?php if ($totals): ?>
+<?php $phanTrang = phanTrang(array_filter($rows, static fn ($r) => $r['MaHang'] !== null), $_GET['page'] ?? null); ?>
+<section><h2>Phân bố hàng hóa theo kho</h2><div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn hiện tại</th></tr></thead><tbody>
+<?php foreach ($phanTrang['duLieu'] as $r): ?><tr><td><?=kienH($r['TenKho'])?><small><?=kienH($r['MaKho'])?></small></td><th><?=kienH($r['TenHang'])?><small><?=kienH($r['MaHang'])?></small></th><td><?=kienH($r['nhom'])?></td><td><?=kienH($r['DonViTinh'])?></td><td class="num"><?=number_format((int)$r['ton'], 0, ',', '.')?></td></tr><?php endforeach ?>
+</tbody></table></div>
+<?php hienThiPhanTrang($phanTrang, $_GET); ?>
+</section><?php endif; endif ?>
 </div></main><?php renderFooter(); ?>

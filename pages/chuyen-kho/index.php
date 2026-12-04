@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -84,9 +85,10 @@ renderSidebar(
                     <p class="empty">Chưa có yêu cầu nào.</p><?php endif ?>
                 <p id="noResults" class="empty" hidden>Không có yêu cầu phù hợp.</p>
             </div>
+            <?php hienThiPhanTrangDong('ck-pagination', $menuConfig['baseUrl']); ?>
         </section>
     </div>
 </main>
 <?php renderFooter(); ?>
 <script>const CK = <?= json_encode(['products' => $products, 'stock' => $stock, 'rows' => $inputRows, 'readonly' => (bool) $readonly], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
-<script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js') ?>"></script>
+<script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js?v=2') ?>" defer></script>

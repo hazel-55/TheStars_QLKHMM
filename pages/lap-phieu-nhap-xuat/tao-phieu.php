@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/../tiep-nhan-lenh-dp/_init.php';
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/nguyenThiHong/phieunhapxuat/clsphieunhapxuat.php';
@@ -72,7 +73,7 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                 <p>Thời gian tạo <strong><?= $hienThi($phieu['ngayTao']) ?></strong></p>
             <?php endif; ?>
             <div class="tnldp-scroll">
-                <table class="tnldp-list-table">
+                <table id="pnx-items" class="tnldp-list-table common-pagination-print">
                     <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><th>Đơn vị</th></tr></thead>
                     <tbody>
                         <?php foreach ($lenh['chiTiet'] as $dong): ?>
@@ -86,6 +87,7 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrangDong('pnx-items-pages', $baseUrl, '#pnx-items tbody tr'); ?>
             <?php if ($daTao): ?>
                 <p>Ghi chú <?= $hienThi($phieu['ghiChu'] ?: '—') ?></p>
                 <button type="button" class="tnldp-button tnldp-primary" data-pnx-print>In phiếu</button>
