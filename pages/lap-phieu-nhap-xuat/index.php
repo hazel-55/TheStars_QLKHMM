@@ -16,8 +16,9 @@ $docBoLoc = static fn ($key) => is_string($_GET[$key] ?? null) ? trim($_GET[$key
 $maLenhTim = $docBoLoc('malenh');
 $loaiTim = $docBoLoc('loai');
 $trangThaiTim = $docBoLoc('trangthai');
+$csrf = $_SESSION['csrfPhieuNhapXuat'] ??= bin2hex(random_bytes(32));
 $cacLoai = ['Nhập kho', 'Xuất thành phẩm', 'Xuất nguyên liệu', 'Xuất kho'];
-$cacTrangThai = ['Đã tiếp nhận', 'Đang thực hiện', 'Hoàn thành'];
+$cacTrangThai = ['Đã tiếp nhận', 'Đang thực hiện', 'Hoàn thành', 'Đã hủy'];
 ['danhSachLenh' => $danhSachLenh, 'loi' => $loi] =
     (new PhieuNhapXuat($conn))->layDanhSachLenhDaTiepNhan($maNhanVien, $maLenhTim, $loaiTim, $trangThaiTim);
 
@@ -81,10 +82,11 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                                 <?php
                                 $thoiGian = strtotime($lenh['thoiGianTiepNhan'] ?? '');
                                 $maLenhUrl = rawurlencode($lenh['maLenh']);
-                                $urlChiTiet = '../tiep-nhan-lenh-dp/chitiet_lenh.php?malenh=' . $maLenhUrl;
+                                $urlChiTiet = '../tiep-nhan-lenh-dp/chitiet_lenh.php?malenh=' . $maLenhUrl . '&nguon=lap-phieu';
                                 $coTheLap = in_array($lenh['loaiNghiepVu'], ['NHAP', 'XUAT'], true);
                                 $tenNutLap = $lenh['loaiNghiepVu'] === 'NHAP' ? 'Tạo phiếu nhập' : 'Tạo phiếu xuất';
                                 $mauTrangThai = match ($lenh['trangThaiPhieu']) {
+                                    'Đã hủy' => 'tnldp-DA_HUY',
                                     'Đang thực hiện' => 'tnldp-CHO_TIEP_NHAN',
                                     default => 'tnldp-DA_TIEP_NHAN',
                                 };
@@ -100,12 +102,15 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                                     <td data-label="Thao tác">
                                         <div class="pnx-actions">
                                         <a class="tnldp-button" href="<?= $hienThi($urlChiTiet) ?>">Xem chi tiết</a>
-                                        <?php if ($coTheLap && $lenh['trangThaiPhieu'] !== 'Hoàn thành'): ?>
-                                            <a class="tnldp-button tnldp-primary" href="tao-phieu.php?malenh=<?= $maLenhUrl ?>">
-                                                <?= $tenNutLap ?>
-                                            </a>
-                                        <?php elseif ($coTheLap && trim($lenh['trangThai']) === 'Đã tiếp nhận'): ?>
+                                        <?php if (in_array($lenh['trangThaiLuu'], ['DA_XAC_NHAN', 'DA_HUY'], true)): ?>
                                             <a class="tnldp-button" href="tao-phieu.php?malenh=<?= $maLenhUrl ?>">Xem phiếu</a>
+                                        <?php elseif ($coTheLap && $lenh['trangThaiLuu'] === 'NHAP'): ?>
+                                            <a class="tnldp-button tnldp-primary" href="tao-phieu.php?malenh=<?= $maLenhUrl ?>"><?= $tenNutLap ?></a>
+                                        <?php elseif ($coTheLap && in_array(trim($lenh['trangThai']), ['Đã tiếp nhận', 'Đang thực hiện'], true)): ?>
+                                            <form method="post" action="tao-phieu.php?malenh=<?= $maLenhUrl ?>">
+                                                <input type="hidden" name="csrf" value="<?= $hienThi($csrf) ?>">
+                                                <button class="tnldp-button tnldp-primary" name="thaotac" value="mo"><?= $tenNutLap ?></button>
+                                            </form>
                                         <?php endif; ?>
                                         </div>
                                     </td>

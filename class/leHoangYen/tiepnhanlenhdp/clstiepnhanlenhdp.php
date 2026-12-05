@@ -121,7 +121,7 @@ class TiepNhanLenhDP
 
           WHERE ld.maLenh = ?
   AND ld.maNhanVienKho = ?
-  AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận', 'Hoàn thành')
+  AND TRIM(COALESCE(ld.trangThai, '')) IN ('Chờ tiếp nhận', 'Đã tiếp nhận', 'Đang thực hiện', 'Hoàn thành')
 
 LIMIT 1
         ";
@@ -287,14 +287,45 @@ LIMIT 1
         // 5. LẤY CHI TIẾT HÀNG HÓA
         // =========================================
 
+        $chiTiet = $this->layDongHangCuaLenh($maLenh, $lenh['maYCXNL'] ?? null);
+        $lenh['chiTiet'] = $chiTiet;
+
+        if (!empty($chiTiet)) {
+            $lenh['danhMucHang'] = $chiTiet[0]['danhMucHang'] ?? '';
+        }
+
+        return $lenh;
+    }
+
+    public function layDongHangCuaLenh(string $maLenh, ?string $maPhieuXuatNguyenLieu): array
+    {
+        // Lệnh cũ có thể thiếu mã biến thể. Chỉ ghép nhóm khi số dòng cùng mã hàng và số lượng khớp phiếu nguồn.
         $sqlChiTiet = "
+            WITH dongLenh AS (
+                SELECT ct.*,
+                    ROW_NUMBER() OVER (PARTITION BY ct.maNguyenLieu, ct.soLuong ORDER BY ct.sttDong) AS thuTu,
+                    COUNT(*) OVER (PARTITION BY ct.maNguyenLieu, ct.soLuong) AS soDong,
+                    COUNT(NULLIF(ct.maBienThe, '')) OVER (PARTITION BY ct.maNguyenLieu, ct.soLuong) AS soDongCoBienThe
+                FROM ChiTietDieuPhoi ct
+                WHERE ct.maLenh = ?
+            ),
+            dongNguon AS (
+                SELECT ck.MaHangHoa, ck.MaBienThe, yc.SoLuongYeuCau,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY ck.MaHangHoa, yc.SoLuongYeuCau ORDER BY yc.MaChiTietYeuCau
+                    ) AS thuTu,
+                    COUNT(*) OVER (PARTITION BY ck.MaHangHoa, yc.SoLuongYeuCau) AS soDong
+                FROM ChiTietYeuCauXuatNguyenLieu yc
+                INNER JOIN ChiTietKeHoachSanXuat ck ON ck.MaChiTietKeHoach = yc.MaChiTietKeHoach
+                WHERE yc.MaYeuCau = ?
+            )
             SELECT
                 ct.maLenh,
                 ct.sttDong,
-                ct.maBienThe,
+                bt.maBienThe,
                 ct.maNguyenLieu,
 
-                COALESCE(NULLIF(ct.maNguyenLieu, ''), ct.maBienThe) AS maHang,
+                COALESCE(hh.MaHang, NULLIF(ct.maNguyenLieu, ''), ct.maBienThe) AS maHang,
 
                 ct.soLuong,
                 ct.soLuong AS soLuongYeuCau,
@@ -302,55 +333,27 @@ LIMIT 1
 
                 bt.mauSac,
                 bt.kichThuoc,
+                bt.kieuDang,
                 bt.maHangHoa,
 
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN nl.TenNguyenLieu
+                hh.TenHang AS tenHang,
+                hh.DonViTinh AS donVi,
+                hh.DanhMuc AS danhMucHang
 
-                    ELSE hh.TenHang
-                END AS tenHang,
+            FROM dongLenh ct
 
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN nl.DonViTinh
-
-                    ELSE hh.DonViTinh
-                END AS donVi,
-
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN nl.DonViTinh
-
-                    ELSE hh.DonViTinh
-                END AS donViTinh,
-
-                nl.TenNguyenLieu AS tenNguyenLieu,
-                nl.DonViTinh AS donViNguyenLieu,
-
-                CASE
-                    WHEN ct.maNguyenLieu IS NOT NULL
-                         AND ct.maNguyenLieu <> ''
-                        THEN NULL
-
-                    ELSE hh.DanhMuc
-                END AS danhMucHang
-
-            FROM ChiTietDieuPhoi ct
+            LEFT JOIN dongNguon nguon
+                ON ct.soDongCoBienThe = 0
+               AND nguon.MaHangHoa = ct.maNguyenLieu
+               AND nguon.SoLuongYeuCau = ct.soLuong
+               AND nguon.soDong = ct.soDong
+               AND nguon.thuTu = ct.thuTu
 
             LEFT JOIN BienTheHangHoa bt
-                ON ct.maBienThe = bt.maBienThe
+                ON bt.maBienThe = COALESCE(NULLIF(ct.maBienThe, ''), nguon.MaBienThe)
 
             LEFT JOIN HangHoa hh
-                ON bt.maHangHoa = hh.MaHang
-
-            LEFT JOIN NguyenLieu nl
-                ON ct.maNguyenLieu = nl.MaNguyenLieu
-
-            WHERE ct.maLenh = ?
+                ON hh.MaHang = COALESCE(bt.maHangHoa, NULLIF(ct.maNguyenLieu, ''))
 
             ORDER BY ct.sttDong ASC
         ";
@@ -363,7 +366,7 @@ LIMIT 1
             );
         }
 
-        $stmt->bind_param('s', $maLenh);
+        $stmt->bind_param('ss', $maLenh, $maPhieuXuatNguyenLieu);
         $stmt->execute();
 
         $result = $stmt->get_result();
@@ -375,14 +378,7 @@ LIMIT 1
         }
 
         $stmt->close();
-
-        $lenh['chiTiet'] = $chiTiet;
-
-        if (!empty($chiTiet)) {
-            $lenh['danhMucHang'] = $chiTiet[0]['danhMucHang'] ?? '';
-        }
-
-        return $lenh;
+        return $chiTiet;
     }
 
     // =========================================
@@ -476,7 +472,7 @@ LIMIT 1
                 SELECT
                     ct.maBienThe,
                     ct.maNguyenLieu,
-                    bt.maHangHoa AS maHang,
+                    COALESCE(bt.maHangHoa, NULLIF(ct.maNguyenLieu, '')) AS maHang,
                     ct.soLuong
 
                 FROM ChiTietDieuPhoi ct

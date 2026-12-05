@@ -73,11 +73,12 @@ class XuatNguyenLieu
             kh.ngaylap,
             kh.ngaypheduyet,
             kh.trangthaipheduyet,
-            py.mayeucau,
-            py.trangthai AS trangthaiphieu
+            EXISTS (
+                SELECT 1
+                FROM phieuyeucauxuatnguyenlieu py
+                WHERE py.makehoach = kh.makehoach
+            ) AS dacophieu
         FROM kehoachsanxuat kh
-        LEFT JOIN phieuyeucauxuatnguyenlieu py
-            ON py.makehoach = kh.makehoach
         WHERE kh.maxuong = ?
           AND LOWER(TRIM(kh.trangthaipheduyet))
               IN ('đã duyệt', 'da duyet')
@@ -159,17 +160,21 @@ class XuatNguyenLieu
         $sql = "
             SELECT
                 ct.machitietkehoach,
-                ct.manguyenlieu,
-                nl.tennguyenlieu,
-                nl.donvitinh,
-                ct.soluongcanxuat,
-                k.makho,
-                k.tenkho
+                hh.MaHang AS manguyenlieu,
+                hh.TenHang AS tennguyenlieu,
+                hh.DonViTinh AS donvitinh,
+                NULLIF(CONCAT_WS(' / ',
+                    NULLIF(TRIM(bt.mauSac), ''),
+                    NULLIF(TRIM(bt.kichThuoc), ''),
+                    NULLIF(TRIM(bt.chatLieu), ''),
+                    NULLIF(TRIM(bt.kieuDang), '')
+                ), '') AS bienthe,
+                ct.soluongcanxuat
             FROM chitietkehoachsanxuat ct
-            INNER JOIN nguyenlieu nl
-                ON ct.manguyenlieu = nl.manguyenlieu
-            LEFT JOIN kho k
-                ON k.manguyenlieu = nl.manguyenlieu
+            INNER JOIN hanghoa hh
+                ON hh.MaHang = ct.mahanghoa
+            LEFT JOIN bienthehanghoa bt
+                ON bt.maBienThe = ct.MaBienThe AND bt.maHangHoa = hh.MaHang
             WHERE ct.makehoach = ?
             ORDER BY ct.machitietkehoach
         ";
@@ -451,15 +456,23 @@ class XuatNguyenLieu
                 ct.mayeucau,
                 ct.machitietkehoach,
                 ct.soluongyeucau,
-                nl.manguyenlieu,
-                nl.tennguyenlieu,
-                nl.donvitinh,
+                hh.MaHang AS manguyenlieu,
+                hh.TenHang AS tennguyenlieu,
+                hh.DonViTinh AS donvitinh,
+                NULLIF(CONCAT_WS(' / ',
+                    NULLIF(TRIM(bt.mauSac), ''),
+                    NULLIF(TRIM(bt.kichThuoc), ''),
+                    NULLIF(TRIM(bt.chatLieu), ''),
+                    NULLIF(TRIM(bt.kieuDang), '')
+                ), '') AS bienthe,
                 khct.soluongcanxuat
             FROM chitietyeucauxuatnguyenlieu ct
-            INNER JOIN chitietkehoachsanxuat khct
+            JOIN chitietkehoachsanxuat khct
                 ON khct.machitietkehoach = ct.machitietkehoach
-            INNER JOIN nguyenlieu nl
-                ON nl.manguyenlieu = khct.manguyenlieu
+            JOIN hanghoa hh
+                ON hh.MaHang = khct.mahanghoa
+            LEFT JOIN bienthehanghoa bt
+                ON bt.maBienThe = khct.MaBienThe AND bt.maHangHoa = hh.MaHang
             WHERE ct.mayeucau = ?
             ORDER BY ct.machitietyeucau
         ";

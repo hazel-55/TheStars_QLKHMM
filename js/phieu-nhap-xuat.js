@@ -1,20 +1,22 @@
-const formPhieu = document.querySelector('[data-pnx-draft]');
+for (const input of document.querySelectorAll('[data-pnx-quantity]')) {
+    const thongBao = document.getElementById(input.getAttribute('aria-describedby'));
+    input.addEventListener('input', () => {
+        const soLuong = input.value;
+        const hopLe = soLuong === '' || (/^[0-9]{1,10}$/.test(soLuong) && Number(soLuong) > 0 && Number(soLuong) <= 2147483647);
+        input.setAttribute('aria-invalid', String(!hopLe));
+        thongBao.textContent = hopLe ? '' : 'Nhập số lượng thực tế là số nguyên dương tối đa 2147483647.';
+    });
+}
 
-if (formPhieu) {
-    const trangThai = formPhieu.querySelector('[data-pnx-status]');
-    let dangLuu = Promise.resolve();
-
-    formPhieu.elements.ghichu.addEventListener('change', () => {
-        const data = new URLSearchParams(new FormData(formPhieu));
-        data.set('thaotac', 'tudong');
-        dangLuu = dangLuu.then(async () => {
-            try {
-                const response = await fetch(formPhieu.action, { method: 'POST', body: data, keepalive: true });
-                trangThai.textContent = response.ok ? 'Đã lưu nháp.' : 'Chưa lưu được bản nháp.';
-            } catch {
-                trangThai.textContent = 'Chưa lưu được bản nháp.';
-            }
-        });
+for (const select of document.querySelectorAll('[data-pnx-stock]')) {
+    const location = document.getElementById(select.dataset.pnxLocation);
+    const stock = document.getElementById(select.dataset.pnxStock);
+    select.addEventListener('change', () => {
+        const option = select.selectedOptions[0];
+        stock.textContent = option?.dataset.stock ?? '—';
+        if (location) {
+            location.textContent = option?.dataset.location || 'Chưa có biến thể';
+        }
     });
 }
 

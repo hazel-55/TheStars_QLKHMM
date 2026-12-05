@@ -261,6 +261,7 @@ renderSidebar(
                                     <th>STT</th>
                                     <th>Mã nguyên liệu</th>
                                     <th>Tên nguyên liệu</th>
+                                    <th>Biến thể</th>
                                     <th>Đơn vị tính</th>
                                     <th>Số lượng theo kế hoạch</th>
                                     <th>Số lượng yêu cầu</th>
@@ -283,6 +284,14 @@ renderSidebar(
                                         <td>
                                             <?= htmlspecialchars(
                                                 (string) $chiTiet['tennguyenlieu'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= htmlspecialchars(
+                                                (string) ($chiTiet['bienthe'] ?? '—'),
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>
@@ -364,6 +373,7 @@ renderSidebar(
                                     <th>STT</th>
                                     <th>Mã nguyên liệu</th>
                                     <th>Tên nguyên liệu</th>
+                                    <th>Biến thể</th>
                                     <th>Đơn vị tính</th>
                                     <th>Số lượng cần xuất</th>
                                 </tr>
@@ -385,6 +395,14 @@ renderSidebar(
                                         <td>
                                             <?= htmlspecialchars(
                                                 (string) $chiTiet['tennguyenlieu'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= htmlspecialchars(
+                                                (string) ($chiTiet['bienthe'] ?? '—'),
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>

@@ -130,7 +130,7 @@ $form = [
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-$hangHoa = new HangHoa($conn);
+$hangHoa = new HangHoa($conn, $coQuyenQuanLy ? null : $maNguoiDung);
 
 try {
     $danhSachDanhMuc = $hangHoa->layDanhSachDanhMuc();
@@ -345,7 +345,7 @@ renderSidebar(
                     </select>
 
                     <select name="maKho">
-                        <option value="">Tất cả kho</option>
+                        <option value=""><?= $coQuyenQuanLy ? 'Tất cả kho' : 'Kho phụ trách' ?></option>
 
                         <?php foreach ($danhSachKho as $kho): ?>
                             <option

@@ -49,6 +49,29 @@
     white-space: normal;
 }
 
+.tnldp-badge.pnx-status-neutral {
+    background: #f1f5f9;
+    color: #334155;
+    border-color: #cbd5e1;
+}
+
+.tnldp-badge.pnx-status-approved {
+    background: #dbeafe;
+    color: #1e40af;
+    border-color: #bfdbfe;
+}
+
+.tnldp-button.tnldp-danger {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fff5f5;
+}
+
+.tnldp-button.tnldp-danger:hover {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
 @container (max-width: 36rem) {
     .pnx-table,
     .pnx-table tbody,
@@ -102,6 +125,57 @@
     border-radius: 8px;
     font: inherit;
     box-sizing: border-box;
+}
+
+.pnx-meta {
+    margin: 0;
+}
+
+.pnx-meta dt {
+    color: #64748b;
+    font-size: .875rem;
+}
+
+.pnx-meta dd {
+    margin: .2rem 0 .65rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.pnx-meta dd:last-child {
+    margin-bottom: 0;
+}
+
+.tnldp-list-table.pnx-receipt-table {
+    min-width: 720px;
+}
+
+.pnx-receipt-table select,
+.pnx-qty {
+    max-width: 100%;
+    min-height: 36px;
+    padding: .35rem .5rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.pnx-qty {
+    width: 7rem;
+}
+
+.pnx-row-error {
+    color: #b91c1c;
+}
+
+.pnx-receipt-table .pnx-location {
+    white-space: pre-line;
+}
+
+.pnx-note-label {
+    display: block;
+    margin-top: 1rem;
+    font-weight: 600;
 }
 
 @media print {

@@ -254,6 +254,27 @@ class DieuPhoiKho
        6. LẤY CHI TIẾT YÊU CẦU
     ========================================= */
 
+    public function layTonKhoTheoMatHang(array $maKho, array $maHang): array
+    {
+        if (!$maKho || !$maHang) {
+            return [];
+        }
+
+        $thamSoKho = implode(', ', array_fill(0, count($maKho), '?'));
+        $thamSoHang = implode(', ', array_fill(0, count($maHang), '?'));
+        $thamSo = array_merge($maKho, $maHang);
+
+        return $this->layNhieuDong(
+            "SELECT tk.maKho, bt.maHangHoa, tk.maBienThe, SUM(tk.soLuongTon) AS soLuongTon
+             FROM TonKho tk
+             INNER JOIN BienTheHangHoa bt ON bt.maBienThe = tk.maBienThe
+             WHERE tk.maKho IN ($thamSoKho) AND bt.maHangHoa IN ($thamSoHang)
+             GROUP BY tk.maKho, bt.maHangHoa, tk.maBienThe",
+            str_repeat('s', count($thamSo)),
+            $thamSo
+        );
+    }
+
     public function layChiTietYeuCau($maYeuCau, $loaiNghiepVu)
     {
         if ($loaiNghiepVu === 'Xuất thành phẩm') {
@@ -284,6 +305,8 @@ class DieuPhoiKho
                     ct.ghiChu,
                     bt.mauSac,
                     bt.kichThuoc,
+                    bt.chatLieu,
+                    bt.kieuDang,
                     hh.MaHang,
                     hh.TenHang,
                     hh.DanhMuc,
@@ -321,17 +344,25 @@ class DieuPhoiKho
                     ct.MaChiTietYeuCau,
                     ct.MaChiTietKeHoach,
                     ct.SoLuongYeuCau AS soLuongYeuCau,
-                    ck.MaNguyenLieu AS maNguyenLieu,
-                    ck.MaNguyenLieu AS maHang,
-                    nl.TenNguyenLieu AS tenNguyenLieu,
-                    nl.TenNguyenLieu AS tenHang,
-                    nl.DonViTinh AS donViTinh,
-                    nl.DonViTinh AS donVi
+                    hh.MaHang AS maNguyenLieu,
+                    hh.MaHang AS maHang,
+                    ck.MaBienThe AS maBienThe,
+                    hh.TenHang AS tenNguyenLieu,
+                    hh.TenHang AS tenHang,
+                    bt.mauSac,
+                    bt.kichThuoc,
+                    bt.chatLieu,
+                    bt.kieuDang,
+                    hh.DonViTinh AS donViTinh,
+                    hh.DonViTinh AS donVi
                  FROM ChiTietYeuCauXuatNguyenLieu ct
                  INNER JOIN ChiTietKeHoachSanXuat ck
                     ON ct.MaChiTietKeHoach = ck.MaChiTietKeHoach
-                 INNER JOIN NguyenLieu nl
-                    ON ck.MaNguyenLieu = nl.MaNguyenLieu
+                 INNER JOIN HangHoa hh
+                    ON hh.MaHang = ck.MaHangHoa
+                 LEFT JOIN BienTheHangHoa bt
+                    ON bt.maBienThe = ck.MaBienThe
+                   AND bt.maHangHoa = hh.MaHang
                  WHERE ct.MaYeuCau = ?",
                 's',
                 [$maYeuCau]
@@ -584,14 +615,13 @@ class DieuPhoiKho
                 maLenh,
                 sttDong,
                 maBienThe,
-                maHang,
                 soLuong,
                 maViTriXuat,
                 maViTriNhap,
                 ghiChu,
                 maNguyenLieu
             )
-            VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+            VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)
         ";
 
             $stmtChiTiet = $this->conn->prepare($sqlChiTiet);
@@ -602,26 +632,25 @@ class DieuPhoiKho
                 $stt++;
 
                 $maBienThe = null;
-                $maHang = null;
                 $maNguyenLieu = null;
                 $ghiChuDong = '';
 
                 if ($loaiNghiepVu === 'Xuất thành phẩm') {
                     $maBienThe = trim($dong['maBienThe'] ?? '');
-                    $maHang = trim($dong['MaHang'] ?? '');
 
                     $soLuong = (float)(
                         $dong['soLuongYeuCau'] ?? 0
                     );
                 } elseif ($loaiNghiepVu === 'Xuất nguyên liệu') {
                     $maNguyenLieu = trim($dong['maNguyenLieu'] ?? '');
+                    $maBienThe = $dong['maBienThe'] ?? null;
 
                     $soLuong = (float)(
                         $dong['soLuongYeuCau'] ?? 0
                     );
                 } else {
-                    // Nhập thành phẩm: lưu mã hàng vào maHang.
-                    $maHang = trim($dong['maHang'] ?? '');
+                    // Chi tiết điều phối lưu mã hàng trực tiếp trong maNguyenLieu.
+                    $maNguyenLieu = trim($dong['maHang'] ?? '');
 
                     $soLuong = (float)(
                         $dong['soLuong'] ?? $dong['soLuongYeuCau'] ?? 0
@@ -654,7 +683,7 @@ class DieuPhoiKho
 
                 if (
                     $loaiNghiepVu === 'Nhập thành phẩm'
-                    && $maHang === ''
+                    && $maNguyenLieu === ''
                 ) {
                     throw new RuntimeException(
                         'Không xác định được mã hàng thành phẩm.'
@@ -662,11 +691,10 @@ class DieuPhoiKho
                 }
 
                 $stmtChiTiet->bind_param(
-                    'sissdss',
+                    'sisdss',
                     $maLenh,
                     $stt,
                     $maBienThe,
-                    $maHang,
                     $soLuong,
                     $ghiChuDong,
                     $maNguyenLieu
@@ -821,19 +849,7 @@ class DieuPhoiKho
             ct.sttDong,
             ct.maBienThe,
             ct.maNguyenLieu,
-            ct.maHang,
-
-            CASE
-                WHEN ct.maNguyenLieu IS NOT NULL
-                     AND ct.maNguyenLieu <> ''
-                    THEN ct.maNguyenLieu
-
-                WHEN ct.maHang IS NOT NULL
-                     AND ct.maHang <> ''
-                    THEN ct.maHang
-
-                ELSE ct.maBienThe
-            END AS maHangHienThi,
+            COALESCE(NULLIF(ct.maNguyenLieu, ''), ct.maBienThe) AS maHangHienThi,
 
             ct.soLuong,
             ct.soLuong AS soLuongYeuCau,
@@ -843,31 +859,10 @@ class DieuPhoiKho
             bt.kichThuoc,
             bt.maHangHoa,
 
-            CASE
-                WHEN ct.maNguyenLieu IS NOT NULL
-                     AND ct.maNguyenLieu <> ''
-                    THEN nl.TenNguyenLieu
-
-                WHEN ct.maHang IS NOT NULL
-                     AND ct.maHang <> ''
-                    THEN hh2.TenHang
-
-                ELSE hh.TenHang
-            END AS tenHang,
-
-            CASE
-                WHEN ct.maNguyenLieu IS NOT NULL
-                     AND ct.maNguyenLieu <> ''
-                    THEN nl.DonViTinh
-
-                WHEN ct.maHang IS NOT NULL
-                     AND ct.maHang <> ''
-                    THEN hh2.DonViTinh
-
-                ELSE hh.DonViTinh
-            END AS donVi,
-
-            nl.TenNguyenLieu AS tenNguyenLieu
+            COALESCE(hh2.TenHang, nl.TenNguyenLieu, hh.TenHang) AS tenHang,
+            COALESCE(hh2.DonViTinh, nl.DonViTinh, hh.DonViTinh) AS donVi,
+            COALESCE(hh2.TenHang, nl.TenNguyenLieu) AS tenNguyenLieu,
+            COALESCE(hh2.DonViTinh, nl.DonViTinh) AS donViNguyenLieu
 
         FROM ChiTietDieuPhoi ct
 
@@ -878,7 +873,7 @@ class DieuPhoiKho
             ON bt.maHangHoa = hh.MaHang
 
         LEFT JOIN HangHoa hh2
-            ON ct.maHang = hh2.MaHang
+            ON ct.maNguyenLieu = hh2.MaHang
 
         LEFT JOIN NguyenLieu nl
             ON ct.maNguyenLieu = nl.MaNguyenLieu

@@ -5,7 +5,7 @@ class HangHoa
 {
     private mysqli $conn;
 
-    public function __construct(mysqli $conn)
+    public function __construct(mysqli $conn, private ?string $maNhanVienKho = null)
     {
         $this->conn = $conn;
     }
@@ -21,9 +21,10 @@ class HangHoa
 
     public function layDanhSachKho(): array
     {
-        $sql = "SELECT MaKho, TenKho FROM kho ORDER BY TenKho";
-
-        return $this->conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+        return $this->conn->execute_query(
+            'SELECT MaKho, TenKho FROM kho WHERE (? IS NULL OR MaNhanVienKho = ?) ORDER BY TenKho',
+            [$this->maNhanVienKho, $this->maNhanVienKho]
+        )->fetch_all(MYSQLI_ASSOC);
     }
 
     public function layDanhSachHangHoa(
@@ -37,7 +38,9 @@ class HangHoa
                            SELECT SUM(t.soLuongTon)
                            FROM bienthehanghoa b
                            JOIN tonkho t ON t.maBienThe = b.maBienThe
+                           JOIN kho k ON k.MaKho = t.maKho
                            WHERE b.maHangHoa = h.MaHang
+                           AND (? IS NULL OR (k.MaNhanVienKho = ? AND (? = '' OR t.maKho = ?)))
                        ), 0) AS soLuongTon
                 FROM hanghoa h
                 LEFT JOIN danhmuchanghoa d
@@ -45,12 +48,14 @@ class HangHoa
                 WHERE (h.MaHang LIKE ? OR h.TenHang LIKE ?)
                 AND (? = '' OR h.maDanhMuc = ?)
                 AND (
-                    ? = '' OR EXISTS (
+                    (? IS NULL AND ? = '') OR EXISTS (
                         SELECT 1
                         FROM bienthehanghoa b
                         JOIN tonkho t ON t.maBienThe = b.maBienThe
+                        JOIN kho k ON k.MaKho = t.maKho
                         WHERE b.maHangHoa = h.MaHang
-                        AND t.maKho = ?
+                        AND (? IS NULL OR k.MaNhanVienKho = ?)
+                        AND (? = '' OR t.maKho = ?)
                     )
                 )
                 ORDER BY h.MaHang";
@@ -59,11 +64,19 @@ class HangHoa
 
         $stmt = $this->conn->prepare($sql);
         $stmt->bind_param(
-            "ssssss",
+            "ssssssssssssss",
+            $this->maNhanVienKho,
+            $this->maNhanVienKho,
+            $maKho,
+            $maKho,
             $timKiem,
             $timKiem,
             $maDanhMuc,
             $maDanhMuc,
+            $this->maNhanVienKho,
+            $maKho,
+            $this->maNhanVienKho,
+            $this->maNhanVienKho,
             $maKho,
             $maKho
         );
@@ -83,10 +96,16 @@ class HangHoa
                 LEFT JOIN danhmuchanghoa d
                     ON d.maDanhMuc = h.maDanhMuc
                 WHERE h.MaHang = ?
+                AND (? IS NULL OR EXISTS (
+                    SELECT 1 FROM bienthehanghoa b
+                    JOIN tonkho t ON t.maBienThe = b.maBienThe
+                    JOIN kho k ON k.MaKho = t.maKho
+                    WHERE b.maHangHoa = h.MaHang AND k.MaNhanVienKho = ?
+                ))
                 LIMIT 1";
 
         $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param("s", $maHang);
+        $stmt->bind_param("sss", $maHang, $this->maNhanVienKho, $this->maNhanVienKho);
         $stmt->execute();
 
         $data = $stmt->get_result()->fetch_assoc();
@@ -97,13 +116,18 @@ class HangHoa
 
     public function layBienThe(string $maHang): array
     {
-        $sql = "SELECT *
-                FROM bienthehanghoa
-                WHERE maHangHoa = ?
-                ORDER BY maBienThe";
+        $sql = "SELECT b.*
+                FROM bienthehanghoa b
+                WHERE b.maHangHoa = ?
+                AND (? IS NULL OR EXISTS (
+                    SELECT 1 FROM tonkho t
+                    JOIN kho k ON k.MaKho = t.maKho
+                    WHERE t.maBienThe = b.maBienThe AND k.MaNhanVienKho = ?
+                ))
+                ORDER BY b.maBienThe";
 
         $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param("s", $maHang);
+        $stmt->bind_param("sss", $maHang, $this->maNhanVienKho, $this->maNhanVienKho);
         $stmt->execute();
 
         $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -122,10 +146,11 @@ class HangHoa
                     ON b.maBienThe = t.maBienThe
                 JOIN kho k ON k.MaKho = t.maKho
                 WHERE b.maHangHoa = ?
+                AND (? IS NULL OR k.MaNhanVienKho = ?)
                 ORDER BY k.TenKho, b.maBienThe";
 
         $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param("s", $maHang);
+        $stmt->bind_param("sss", $maHang, $this->maNhanVienKho, $this->maNhanVienKho);
         $stmt->execute();
 
         $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
