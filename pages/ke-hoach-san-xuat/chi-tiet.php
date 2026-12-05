@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/_init.php';
 
 // Lấy mã kế hoạch từ URL
@@ -56,8 +57,8 @@ function khDinhDangSoLuong($soLuong): string
     }
 
     return number_format(
-        (float) $soLuong,
-        2,
+        (int) $soLuong,
+        0,
         ',',
         '.'
     );
@@ -285,6 +286,7 @@ khMoTrang('Chi tiết kế hoạch sản xuất');
 
             <div class="ntp-table-scroll">
 
+                <?php $phanTrang = phanTrang($chiTiet, $_GET['page'] ?? null); ?>
                 <table class="ntp-table">
 
                     <thead>
@@ -299,7 +301,7 @@ khMoTrang('Chi tiết kế hoạch sản xuất');
 
                     <tbody>
 
-                        <?php foreach ($chiTiet as $i => $ct): ?>
+                        <?php foreach ($phanTrang['duLieu'] as $i => $ct): ?>
 
                             <tr>
 
@@ -346,6 +348,7 @@ khMoTrang('Chi tiết kế hoạch sản xuất');
                 </table>
 
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
         </section>
 

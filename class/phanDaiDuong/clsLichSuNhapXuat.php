@@ -15,7 +15,7 @@ class LichSuNhapXuat
             'phieu' => 'SELECT MaPhieu AS Ma, NgayLap, TrangThai, GhiChu, MoTa, NULL AS MaKeHoach,
                             NgayHoanThanhSanXuat FROM phieuyeucaunhapthanhpham',
             // Kho nhập = kho ghi trên phiếu; phiếu cũ chưa ghi thì lấy kho của danh mục hàng.
-            'hang' => 'SELECT ct.MaPhieu AS MaPhieu, ct.MaHang, hh.TenHang, hh.DonViTinh, ct.SoLuong,
+            'hang' => 'SELECT ct.MaPhieu AS MaPhieu, ct.MaHang, ct.MaHang AS MaHangGoc, hh.TenHang, hh.DonViTinh, ct.SoLuong,
                            k.MaKho, k.TenKho
                        FROM chitietyeucaunhapthanhpham ct
                        JOIN phieuyeucaunhapthanhpham p ON p.MaPhieu = ct.MaPhieu
@@ -26,18 +26,19 @@ class LichSuNhapXuat
         'XUAT' => [
             'phieu' => 'SELECT MaYeuCau AS Ma, NgayLap, TrangThai, GhiChu, NULL AS MoTa, MaKeHoach,
                             NULL AS NgayHoanThanhSanXuat FROM phieuyeucauxuatnguyenlieu',
-            // Kho xuất = kho ghi trên phiếu; phiếu cũ chưa ghi thì lấy kho gắn với nguyên liệu,
-            // hoặc kho của danh mục hàng hóa cùng tên nguyên liệu.
-            'hang' => "SELECT ct.MaYeuCau AS MaPhieu, kh.MaNguyenLieu AS MaHang, nl.TenNguyenLieu AS TenHang,
-                           nl.DonViTinh, ct.SoLuongYeuCau AS SoLuong, k.MaKho, k.TenKho
+            // Nguyên liệu nằm trong bảng hanghoa (chitietkehoachsanxuat.MaHangHoa / MaBienThe).
+            // Kho xuất = kho ghi trên phiếu; phiếu chưa ghi thì lấy kho của danh mục hàng.
+            // Có biến thể thì ghi kèm màu / kích thước để phân biệt các dòng cùng mã hàng.
+            'hang' => "SELECT ct.MaYeuCau AS MaPhieu, COALESCE(kh.MaBienThe, hh.MaHang) AS MaHang, hh.MaHang AS MaHangGoc,
+                           CONCAT(hh.TenHang, IF(bt.maBienThe IS NULL, '', CONCAT(' · ', bt.mauSac, ' / ', bt.kichThuoc))) AS TenHang,
+                           hh.DonViTinh, ct.SoLuongYeuCau AS SoLuong, k.MaKho, k.TenKho
                        FROM chitietyeucauxuatnguyenlieu ct
                        JOIN phieuyeucauxuatnguyenlieu p ON p.MaYeuCau = ct.MaYeuCau
                        LEFT JOIN chitietkehoachsanxuat kh ON kh.MaChiTietKeHoach = ct.MaChiTietKeHoach
-                       LEFT JOIN nguyenlieu nl ON nl.MaNguyenLieu = kh.MaNguyenLieu
-                       LEFT JOIN kho k ON k.MaKho = COALESCE(p.maKhoXuat,
-                           (SELECT k1.MaKho FROM kho k1 WHERE k1.MaNguyenLieu = kh.MaNguyenLieu LIMIT 1),
-                           (SELECT dm.maKho FROM hanghoa h JOIN danhmuchanghoa dm ON dm.maDanhMuc = h.maDanhMuc
-                            WHERE h.TenHang LIKE CONCAT(nl.TenNguyenLieu, '%') ORDER BY h.MaHang LIMIT 1))",
+                       LEFT JOIN hanghoa hh ON hh.MaHang = kh.MaHangHoa
+                       LEFT JOIN bienthehanghoa bt ON bt.maBienThe = kh.MaBienThe
+                       LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
+                       LEFT JOIN kho k ON k.MaKho = COALESCE(p.maKhoXuat, dm.maKho)",
         ],
     ];
 
@@ -94,9 +95,8 @@ class LichSuNhapXuat
             // Phiếu phải có ít nhất một dòng hàng thuộc kho của tôi.
             $hangWhere = ['d.MaPhieu = p.Ma', self::dieuKienKho($khoCuaToi, $loc['kho'], $params)];
             if ($loc['hang'] !== '') {
-                $hangWhere[] = '(d.MaHang LIKE ? OR d.TenHang LIKE ?)';
-                $params[] = '%' . $loc['hang'] . '%';
-                $params[] = '%' . $loc['hang'] . '%';
+                $hangWhere[] = '(d.MaHang LIKE ? OR d.MaHangGoc LIKE ? OR d.TenHang LIKE ?)';
+                array_push($params, '%' . $loc['hang'] . '%', '%' . $loc['hang'] . '%', '%' . $loc['hang'] . '%');
             }
             $where[] = "EXISTS (SELECT 1 FROM ({$nguon['hang']}) d WHERE " . implode(' AND ', $hangWhere) . ')';
 

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -253,12 +254,14 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangPhieu = phanTrang($chiTietPhieu, $_GET['pagePhieu'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
                                     <th>STT</th>
                                     <th>Mã nguyên liệu</th>
                                     <th>Tên nguyên liệu</th>
+                                    <th>Biến thể</th>
                                     <th>Đơn vị tính</th>
                                     <th>Số lượng theo kế hoạch</th>
                                     <th>Số lượng yêu cầu</th>
@@ -266,7 +269,7 @@ renderSidebar(
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietPhieu as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangPhieu['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -281,6 +284,14 @@ renderSidebar(
                                         <td>
                                             <?= htmlspecialchars(
                                                 (string) $chiTiet['tennguyenlieu'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= htmlspecialchars(
+                                                (string) ($chiTiet['bienthe'] ?? '—'),
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>
@@ -314,6 +325,7 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangPhieu, $_GET, 'pagePhieu'); ?>
 
                     <div class="xnl-actions">
                         <a
@@ -354,19 +366,21 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangKeHoach = phanTrang($chiTietKeHoach, $_GET['pageKeHoach'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
                                     <th>STT</th>
                                     <th>Mã nguyên liệu</th>
                                     <th>Tên nguyên liệu</th>
+                                    <th>Biến thể</th>
                                     <th>Đơn vị tính</th>
                                     <th>Số lượng cần xuất</th>
                                 </tr>
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietKeHoach as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangKeHoach['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -381,6 +395,14 @@ renderSidebar(
                                         <td>
                                             <?= htmlspecialchars(
                                                 (string) $chiTiet['tennguyenlieu'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= htmlspecialchars(
+                                                (string) ($chiTiet['bienthe'] ?? '—'),
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>
@@ -406,6 +428,7 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangKeHoach, $_GET, 'pageKeHoach'); ?>
 
                     <form
                         method="post"

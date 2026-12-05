@@ -34,6 +34,7 @@
     </tbody>
 </table></div>
 <p class="empty" data-bbh-empty="bbh-stock" <?= $stock ? 'hidden' : '' ?>>Không có hàng hóa phù hợp.</p>
+<?php hienThiPhanTrangDong('bbh-stock-pages', $baseUrl); ?>
 <?php if ($saved): ?>
     <p class="notice">Các dòng sau không còn trong tồn kho lỗi và sẽ được bỏ khỏi bản nháp khi lưu: <?= bbh(implode(', ', array_keys($saved))) ?>.</p>
 <?php endif; ?>

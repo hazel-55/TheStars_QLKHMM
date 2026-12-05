@@ -626,3 +626,25 @@
     background-color: #fee2e2;
     color: #991b1b;
 }
+.kd-cancel {
+    margin-top: 1rem;
+}
+
+.kd-button.kd-danger {
+    background: #b91c1c;
+    border-color: #b91c1c;
+    color: #fff;
+}
+
+.kd-button.kd-danger:hover {
+    background: #991b1b;
+    border-color: #991b1b;
+    color: #fff;
+}
+
+.kd-cancel textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0.5rem 0 0.75rem;
+}

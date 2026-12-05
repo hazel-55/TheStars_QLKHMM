@@ -1,5 +1,7 @@
 <?php
 /** UC Lập biên bản xử lý hàng lỗi / hoàn trả - Quản lý kho. (Phê duyệt: pages/phe-duyet-bien-ban-xu-ly/) */
+require_once __DIR__ . '/../../class/common/pagination.php';
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -174,6 +176,7 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                 </tbody>
             </table></div>
             <p class="empty" data-bbh-empty="bbh-list" <?= $list ? 'hidden' : '' ?>><?= $list ? 'Không có biên bản phù hợp.' : 'Chưa có biên bản nào. Bấm “+ Lập biên bản hàng lỗi” hoặc “+ Lập biên bản hoàn trả” để bắt đầu.' ?></p>
+            <?php hienThiPhanTrangDong('bbh-list-pages', $baseUrl); ?>
         </section>
     <?php endif; ?>
 
@@ -217,7 +220,8 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                 <div class="table-wrap"><table>
                     <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><?php if ($loai === 'HANG_LOI'): ?><th>Kho / Biến thể</th><th>Phương án</th><th>Lý do</th><th>Ghi chú</th><?php endif; ?></tr></thead>
                     <tbody>
-                    <?php foreach ($details as $row): ?>
+                    <?php $phanTrangHang = phanTrang($details, $_GET['pageHang'] ?? null); ?>
+                    <?php foreach ($phanTrangHang['duLieu'] as $row): ?>
                         <tr>
                             <td><?= bbh($row['MaHang']) ?></td>
                             <td><?= bbh($row['TenHang']) ?></td>
@@ -232,6 +236,7 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                     <?php endforeach; ?>
                     </tbody>
                 </table></div>
+                <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
                 <?php if (!$details): ?><p class="empty">Chưa có dòng hàng.</p><?php endif; ?>
             <?php endif; ?>
         </section>

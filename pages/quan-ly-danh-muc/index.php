@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
@@ -704,6 +705,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrangDong('dm-pagination', $baseUrl); ?>
 
             <?php else: ?>
 
@@ -981,7 +983,7 @@ renderSidebar(
 
 <script
     src="<?= h(
-        $baseUrl . '/assets/js/quan-ly-danh-muc.js?v=2'
+        $baseUrl . '/assets/js/quan-ly-danh-muc.js?v=3'
     ) ?>"
 ></script>
 

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -142,6 +143,9 @@ renderSidebar(
                             <tbody id="lines"></tbody>
                         </table>
                     </div>
+                    <?php if ($readonly): ?>
+                        <?php hienThiPhanTrangDong('ck-items-pages', $menuConfig['baseUrl']); ?>
+                    <?php endif; ?>
                     <div class="form-bottom"><span id="emptyHint"></span><span>Lập yêu cầu chưa làm thay đổi tồn kho.</span>
                     </div>
                 </section>
@@ -156,7 +160,7 @@ renderSidebar(
             </form>
         <?php endif; ?>
         <script>const CK = <?= json_encode(['rows' => $lineRows, 'readonly' => (bool) $readonly, 'api' => 'hang-trong-kho.php'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
-        <script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js') ?>?v=<?= @filemtime(__DIR__ . '/../../assets/js/app.js') ?>"></script>
+        <script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js') ?>?v=<?= @filemtime(__DIR__ . '/../../assets/js/app.js') ?>" defer></script>
     </div>
 </main>
 <?php renderFooter(); ?>

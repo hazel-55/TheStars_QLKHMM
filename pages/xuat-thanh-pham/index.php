@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -160,6 +161,7 @@ renderSidebar(
                 <!-- Bảng danh sách -->
                 <div class="xtp-scroll">
 
+                    <?php $phanTrang = phanTrang($danhSachDonHang, $_GET['page'] ?? null); ?>
                     <table class="xtp-list-table">
 
                         <thead>
@@ -190,7 +192,7 @@ renderSidebar(
                                 <?php
                                 $stt = 1;
 
-                                foreach ($danhSachDonHang as $donHang):
+                                foreach ($phanTrang['duLieu'] as $donHang):
 
                                     // Hỗ trợ cả tên cột thường và camelCase
                                     $maDon = $donHang['madon'] ?? $donHang['maDon'] ?? '';
@@ -270,6 +272,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <?php endif; ?>
 

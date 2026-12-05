@@ -4,7 +4,19 @@ document.querySelectorAll('[data-bbh-filters]').forEach((filters) => {
     const fields = Array.from(filters.querySelectorAll('[data-bbh-field]'));
     const empty = document.querySelector('[data-bbh-empty="' + tableId + '"]');
 
-    // Lọc trên các dòng đang hiển thị trong bảng (lọc ngay khi gõ, hoặc bấm Tìm / Enter).
+    // Phân trang chung của nhóm (assets/js/pagination.js) nếu trang có thanh phân trang cho bảng này.
+    const filterRows = document.getElementById(tableId + '-pages') && typeof phanTrangDong === 'function'
+        ? phanTrangDong(tableId + '-pages', Array.from(rows))
+        : null;
+    const match = (row) => fields.every((field) => {
+        const key = field.dataset.bbhField;
+        const value = field.value.trim().toLocaleLowerCase('vi');
+        const source = key === 'search' ? row.textContent : (row.dataset[key] || '');
+        const normalized = source.toLocaleLowerCase('vi');
+        return !value || (field.type === 'search' ? normalized.includes(value) : normalized === value);
+    });
+
+    // Lọc ngay khi gõ, hoặc bấm Tìm / Enter.
     const apply = () => {
         if (!rows.length) {
             // Bảng không có dữ liệu: giữ nguyên thông báo "chưa có hồ sơ" do server in ra.
@@ -12,16 +24,14 @@ document.querySelectorAll('[data-bbh-filters]').forEach((filters) => {
             return;
         }
         let visible = 0;
-        for (const row of rows) {
-            row.hidden = !fields.every((field) => {
-                const key = field.dataset.bbhField;
-                const value = field.value.trim().toLocaleLowerCase('vi');
-                const source = key === 'search' ? row.textContent : (row.dataset[key] || '');
-                const normalized = source.toLocaleLowerCase('vi');
-                return !value || (field.type === 'search' ? normalized.includes(value) : normalized === value);
-            });
-            if (!row.hidden) {
-                visible++;
+        if (filterRows) {
+            visible = filterRows(match);
+        } else {
+            for (const row of rows) {
+                row.hidden = !match(row);
+                if (!row.hidden) {
+                    visible++;
+                }
             }
         }
         if (empty) {
