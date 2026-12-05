@@ -120,7 +120,6 @@ $form = [
     'TenHang' => '',
     'maDanhMuc' => '',
     'DonViTinh' => '',
-    'QuyCach' => '',
     'kieuDang' => '',
     'mauSac' => '',
     'kichThuoc' => '',
@@ -296,6 +295,7 @@ renderSidebar(
                 Quay về trang chủ
             </a>
         </div>
+
         <p class="hh-muted">
             Theo dõi thông tin hàng hóa, biến thể và số lượng tồn kho.
         </p>
@@ -445,7 +445,6 @@ renderSidebar(
                     'Tên hàng hóa' => $chiTiet['TenHang'],
                     'Danh mục' => $chiTiet['tenDanhMuc'],
                     'Đơn vị tính' => $chiTiet['DonViTinh'],
-                    'Quy cách' => $chiTiet['QuyCach'],
                     'Kiểu dáng' => $chiTiet['kieuDang'],
                     'Trạng thái' => hhTrangThai($chiTiet['trangThai']),
                     'Mô tả' => $chiTiet['moTa']
@@ -662,13 +661,6 @@ renderSidebar(
                                    value="<?= hhEscape($form['DonViTinh']) ?>"
                                    placeholder="Cái, mét, cuộn, kg..."
                                    required>
-                        </div>
-
-                        <div class="hh-field">
-                            <label for="QuyCach">Quy cách</label>
-                            <input type="text" id="QuyCach"
-                                   name="QuyCach" maxlength="200"
-                                   value="<?= hhEscape($form['QuyCach']) ?>">
                         </div>
 
                         <div class="hh-field">

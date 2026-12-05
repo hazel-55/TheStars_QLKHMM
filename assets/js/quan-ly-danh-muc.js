@@ -134,14 +134,15 @@ document.addEventListener("DOMContentLoaded", function () {
                 const giaTri = Number(sucChua.value);
 
                 if (
-                    !Number.isFinite(giaTri) ||
-                    giaTri <= 0
+                    !Number.isInteger(giaTri) ||
+                    giaTri <= 0 ||
+                    giaTri > 2147483647
                 ) {
 
                     event.preventDefault();
 
                     alert(
-                        "Sức chứa phải lớn hơn 0."
+                        "Sức chứa phải là số nguyên dương hợp lệ."
                     );
 
                     sucChua.focus();

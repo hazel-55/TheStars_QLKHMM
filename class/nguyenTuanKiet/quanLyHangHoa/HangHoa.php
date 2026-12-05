@@ -40,7 +40,8 @@ class HangHoa
                            JOIN tonkho t ON t.maBienThe = b.maBienThe
                            JOIN kho k ON k.MaKho = t.maKho
                            WHERE b.maHangHoa = h.MaHang
-                           AND (? IS NULL OR (k.MaNhanVienKho = ? AND (? = '' OR t.maKho = ?)))
+                           AND (? IS NULL OR k.MaNhanVienKho = ?)
+                           AND (? = '' OR t.maKho = ?)
                        ), 0) AS soLuongTon
                 FROM hanghoa h
                 LEFT JOIN danhmuchanghoa d
@@ -167,7 +168,6 @@ class HangHoa
             'TenHang',
             'maDanhMuc',
             'DonViTinh',
-            'QuyCach',
             'kieuDang',
             'mauSac',
             'kichThuoc',
@@ -200,10 +200,6 @@ class HangHoa
         if ($data['DonViTinh'] === '' ||
             mb_strlen($data['DonViTinh']) > 20) {
             $loi['DonViTinh'] = 'Đơn vị tính không hợp lệ.';
-        }
-
-        if (mb_strlen($data['QuyCach']) > 200) {
-            $loi['QuyCach'] = 'Quy cách không vượt quá 200 ký tự.';
         }
 
         if (mb_strlen($data['kieuDang']) > 100) {
@@ -280,9 +276,6 @@ class HangHoa
         $maBienThe = $this->taoMa('BT');
         $tenDanhMuc = $this->layTenDanhMuc($data['maDanhMuc']);
 
-        $quyCach = $data['QuyCach'] !== ''
-            ? $data['QuyCach'] : 'Chưa cung cấp';
-
         $mauSac = $data['mauSac'] !== ''
             ? $data['mauSac'] : 'Không áp dụng';
 
@@ -293,18 +286,17 @@ class HangHoa
 
         try {
             $sql = "INSERT INTO hanghoa (
-                        MaHang, TenHang, DanhMuc, QuyCach,
+                        MaHang, TenHang, DanhMuc,
                         DonViTinh, trangThai, moTa,
                         maDanhMuc, kieuDang
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
             $stmt = $this->conn->prepare($sql);
             $stmt->bind_param(
-                "sssssssss",
+                "ssssssss",
                 $maHang,
                 $data['TenHang'],
                 $tenDanhMuc,
-                $quyCach,
                 $data['DonViTinh'],
                 $data['trangThai'],
                 $data['moTa'],
@@ -361,13 +353,9 @@ class HangHoa
 
         $tenDanhMuc = $this->layTenDanhMuc($data['maDanhMuc']);
 
-        $quyCach = $data['QuyCach'] !== ''
-            ? $data['QuyCach'] : 'Chưa cung cấp';
-
         $sql = "UPDATE hanghoa
                 SET TenHang = ?,
                     DanhMuc = ?,
-                    QuyCach = ?,
                     DonViTinh = ?,
                     trangThai = ?,
                     moTa = ?,
@@ -377,10 +365,9 @@ class HangHoa
 
         $stmt = $this->conn->prepare($sql);
         $stmt->bind_param(
-            "sssssssss",
+            "ssssssss",
             $data['TenHang'],
             $tenDanhMuc,
-            $quyCach,
             $data['DonViTinh'],
             $data['trangThai'],
             $data['moTa'],

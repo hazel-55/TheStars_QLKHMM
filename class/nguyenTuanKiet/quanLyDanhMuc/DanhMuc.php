@@ -88,9 +88,9 @@ class DanhMuc
         if (
             !is_numeric($data['SucChua']) ||
             $data['SucChua'] <= 0 ||
-            $data['SucChua'] >= 1e16 ||
+            $data['SucChua'] > 2147483647 ||
             !preg_match(
-                '/^[0-9]+(\.[0-9]{1,2})?$/D',
+                '/^[0-9]+$/D',
                 $data['SucChua']
             )
         ) {
@@ -310,7 +310,18 @@ class DanhMuc
     {
         $this->kiemTraDanhMuc($data);
 
+        if (!in_array(
+            (string) ($data['maloaihang'] ?? ''),
+            ['1', '2'],
+            true
+        )) {
+            throw new InvalidArgumentException(
+                'Vui lòng chọn loại hàng hợp lệ.'
+            );
+        }
+
         $maDanhMuc = $this->taoMa('DM');
+        $maLoaiHang = (int) $data['maloaihang'];
         $tenDanhMuc = $data['tenDanhMuc'];
         $moTa = $data['moTa'];
 
@@ -318,16 +329,18 @@ class DanhMuc
                 (
                     maDanhMuc,
                     tenDanhMuc,
+                    maloaihang,
                     moTa
                 )
-                VALUES (?, ?, ?)";
+                VALUES (?, ?, ?, ?)";
 
         $stmt = $this->conn->prepare($sql);
 
         $stmt->bind_param(
-            "sss",
+            "ssis",
             $maDanhMuc,
             $tenDanhMuc,
+            $maLoaiHang,
             $moTa
         );
 

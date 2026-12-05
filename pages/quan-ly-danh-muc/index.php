@@ -146,6 +146,7 @@ $form = [
     'DiaChi' => '',
     'TrangThai' => 'Hoạt động',
     'tenDanhMuc' => '',
+    'maloaihang' => '',
     'moTa' => ''
 ];
 
@@ -277,6 +278,8 @@ try {
                 'TrangThai' => layDuLieu('TrangThai'),
 
                 'tenDanhMuc' => layDuLieu('tenDanhMuc'),
+
+                'maloaihang' => layDuLieu('maloaihang'),
 
                 'moTa' => layDuLieu('moTa')
             ];
@@ -705,6 +708,7 @@ renderSidebar(
                     </table>
 
                 </div>
+
                 <?php hienThiPhanTrangDong('dm-pagination', $baseUrl); ?>
 
             <?php else: ?>
@@ -846,8 +850,9 @@ renderSidebar(
                                 type="number"
                                 id="SucChua"
                                 name="SucChua"
-                                min="0.01"
-                                step="0.01"
+                                min="1"
+                                max="2147483647"
+                                step="1"
                                 value="<?= h($form['SucChua']) ?>"
                                 required
                             >
@@ -930,6 +935,22 @@ renderSidebar(
                             >
 
                         </div>
+
+                        <?php if ($mode === 'add'): ?>
+
+                            <div class="dm-field">
+
+                                <label for="maloaihang">Loại hàng *</label>
+
+                                <select id="maloaihang" name="maloaihang" required>
+                                    <option value="">-- Chọn loại hàng --</option>
+                                    <option value="1" <?= (string) $form['maloaihang'] === '1' ? 'selected' : '' ?>>Nguyên liệu</option>
+                                    <option value="2" <?= (string) $form['maloaihang'] === '2' ? 'selected' : '' ?>>Thành phẩm</option>
+                                </select>
+
+                            </div>
+
+                        <?php endif; ?>
 
                         <div class="dm-field">
 
