@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -198,6 +199,7 @@ renderSidebar(
 
             <div class="xtp-scroll">
 
+                <?php $phanTrang = phanTrang($dsPhieu, $_GET['page'] ?? null); ?>
                 <table class="xtp-list-table">
 
                     <thead>
@@ -218,7 +220,7 @@ renderSidebar(
 
                         <?php if (!empty($dsPhieu)): ?>
 
-                            <?php foreach ($dsPhieu as $index => $phieu): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $phieu): ?>
 
                                 <?php
                                 $trangThai = trim($phieu['trangThai'] ?? '');
@@ -335,6 +337,7 @@ renderSidebar(
                 </table>
 
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
         </div>
 

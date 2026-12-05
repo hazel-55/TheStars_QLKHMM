@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -126,6 +127,7 @@ renderSidebar(
                 </form>
 
                 <div class="xnl-scroll">
+                    <?php $phanTrang = phanTrang($danhSachKeHoach, $_GET['page'] ?? null); ?>
                     <table class="xnl-list-table">
                         <thead>
                             <tr>
@@ -148,7 +150,7 @@ renderSidebar(
                                 </tr>
                             <?php else: ?>
 
-                                <?php foreach ($danhSachKeHoach as $index => $keHoach): ?>
+                                <?php foreach ($phanTrang['duLieu'] as $index => $keHoach): ?>
                                     <?php
                                     $trangThai = trim(
                                         (string) ($keHoach['trangthaipheduyet'] ?? '')
@@ -164,7 +166,7 @@ renderSidebar(
                                         true
                                     );
 
-                                    $daCoPhieu = !empty($keHoach['mayeucau']);
+                                    $daCoPhieu = (bool) $keHoach['dacophieu'];
                                     ?>
 
                                     <tr>
@@ -244,6 +246,7 @@ renderSidebar(
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <?php endif; ?>
 

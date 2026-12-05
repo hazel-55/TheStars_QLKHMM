@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 define('KIEN_TRANG_QLK', true);
 if (($_GET['tab'] ?? '') === 'kiem-ke') {
     require __DIR__ . '/../theo-doi-ket-qua-kiem-ke/index.php';
@@ -96,12 +97,14 @@ kienRenderLayout('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'QUAN_
 <?php foreach (['tongTon','tongNhap','tongXuat','tongDieuChinh'] as $col): ?><td class="num"><?=kienH(soBaoCao($r[$col]))?></td><?php endforeach ?>
 </tr><?php endforeach ?></tbody></table></div></section>
 <section><h2>Chi tiết theo kho và biến thể</h2>
-<div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh</th></tr></thead>
-<tbody><?php foreach ($rows as $r): ?><tr>
+<div class="bc-scroll"><?php $phanTrang = phanTrang($rows, $_GET['page'] ?? null); ?>
+<table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh</th></tr></thead>
+<tbody><?php foreach ($phanTrang['duLieu'] as $r): ?><tr>
 <td><?=kienH($r['TenKho'])?><small><?=kienH($r['MaKho'])?></small></td>
 <td><strong><?=kienH($r['TenHang'])?></strong><small><?=kienH(implode(' · ', [$r['MaHang'],$r['maBienThe'],$r['mauSac'],$r['kichThuoc']]))?></small></td>
 <td><?=kienH($r['nhomHang'])?></td><td><?=kienH($r['DonViTinh'])?></td>
 <?php foreach (['ton','nhap','xuat','dieuChinh'] as $col): ?><td class="num"><?=kienH(soBaoCao($r[$col]))?></td><?php endforeach ?>
-</tr><?php endforeach ?></tbody></table></div></section>
+</tr><?php endforeach ?></tbody></table></div>
+<?php hienThiPhanTrang($phanTrang, $_GET); ?></section>
 <?php endif ?>
 </div></main><?php renderFooter(); ?>

@@ -3,7 +3,7 @@
 
     const api = {};
 
-    api.summarize = function (required, unit, groups) {
+    api.summarize = function (required, groups) {
         let assigned = 0;
         let pass = 0;
         let fail = 0;
@@ -12,10 +12,9 @@
         const conclusions = groups.map(group => {
             const raw = String(group.qty);
             const qty = Number(raw);
-            const validQuantity = /^\d{1,9}(?:\.\d{1,3})?$/.test(raw)
-                && Number.isFinite(qty)
+            const validQuantity = /^\d{1,10}(?:\.0{1,3})?$/.test(raw)
                 && qty > 0
-                && (unit === 'Mét' || Number.isInteger(qty));
+                && qty <= 2147483647;
 
             if (!validQuantity) {
                 valid = false;
@@ -31,28 +30,27 @@
                 : 'Chưa hoàn tất';
 
             if (validQuantity) {
-                const amount = Math.round(qty * 1000);
-                assigned += amount;
+                assigned += qty;
 
                 if (conclusion === 'Đạt') {
-                    pass += amount;
+                    pass += qty;
                 }
 
                 if (conclusion === 'Không đạt') {
-                    fail += amount;
+                    fail += qty;
                 }
             }
 
             return conclusion;
         });
 
-        const total = Math.round(Number(required) * 1000);
+        const total = Number(required);
 
         return {
             assigned,
             pass,
             fail,
-            pending: Math.max(0, total - assigned),
+            pending: Math.max(0, total - pass - fail),
             total,
             valid,
             conclusions,
@@ -75,7 +73,19 @@
         }
 
         const readonly = container.dataset.readonly === '1';
-        const format = value => (value / 1000).toLocaleString('vi-VN');
+        const cancelToggle = document.getElementById('kd-cancel-toggle');
+        const cancelForm = document.getElementById('kd-cancel-form');
+        if (cancelToggle && cancelForm) {
+            cancelToggle.addEventListener('click', () => {
+                cancelForm.hidden = !cancelForm.hidden;
+                cancelToggle.setAttribute('aria-expanded', String(!cancelForm.hidden));
+                if (!cancelForm.hidden) {
+                    cancelForm.elements.lyDoHuy.focus();
+                }
+            });
+        }
+
+        const format = value => value.toLocaleString('vi-VN');
         const readGroups = item => Array.from(
             item.querySelector('.kd-groups').children
         ).filter(group => group.classList.contains('kd-group'));
@@ -84,7 +94,6 @@
             const groups = readGroups(item);
             const summary = api.summarize(
                 item.dataset.qty,
-                item.dataset.unit,
                 groups.map(group => ({
                     qty: group.querySelector('.kd-qty').value,
                     results: Array.from(
@@ -114,12 +123,12 @@
 
             if (!summary.valid) {
                 message.textContent =
-                    'Kiểm tra số lượng: phải lớn hơn 0, đơn vị đếm phải nguyên.';
+                    'Kiểm tra số lượng: phải là số nguyên lớn hơn 0.';
             } else if (summary.assigned > summary.total) {
                 message.textContent = 'Tổng nhóm vượt số lượng yêu cầu.';
-            } else if (summary.pending > 0) {
+            } else if (summary.assigned < summary.total) {
                 message.textContent =
-                    'Còn ' + format(summary.pending) + ' '
+                    'Còn ' + format(summary.total - summary.assigned) + ' '
                     + item.dataset.unit + ' chưa phân nhóm.';
             } else if (summary.complete) {
                 message.textContent =
@@ -139,14 +148,13 @@
         const items = Array.from(container.querySelectorAll('.kd-item'));
 
         items.forEach(item => {
+            if (readonly) {
+                return;
+            }
             item.addEventListener('input', () => update(item));
             item.addEventListener('change', () => update(item));
 
             item.addEventListener('click', event => {
-                if (readonly) {
-                    return;
-                }
-
                 const remove = event.target.closest('.kd-remove');
                 if (remove) {
                     remove.closest('.kd-group').remove();

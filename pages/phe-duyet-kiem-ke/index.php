@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/../lap-phieu-kiem-ke/bootstrap.php';
 require_once __DIR__ . '/../../class/tranTrungKien/pheDuyetPhieuKiemKe/clsPheDuyetPhieuKiemKe.php';
 
@@ -164,6 +165,7 @@ kienRenderLayout('Phê duyệt phiếu kiểm kê', $giamDoc['HoTen'], 'BGD', 'p
         </form>
 
         <div class="bgd-scroll">
+            <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
             <table aria-label="Danh sách phiếu kiểm kê">
                 <thead>
                     <tr>
@@ -175,7 +177,7 @@ kienRenderLayout('Phê duyệt phiếu kiểm kê', $giamDoc['HoTen'], 'BGD', 'p
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($danhSach as $dong): ?>
+                <?php foreach ($phanTrang['duLieu'] as $dong): ?>
                     <?php $link = http_build_query($boLoc + ['ma' => $dong['maPhieuKiemKe']]); ?>
                     <tr class="<?= $maPhieu === $dong['maPhieuKiemKe'] ? 'bgd-selected' : '' ?>">
                         <td>
@@ -200,6 +202,7 @@ kienRenderLayout('Phê duyệt phiếu kiểm kê', $giamDoc['HoTen'], 'BGD', 'p
                 </tbody>
             </table>
         </div>
+        <?php hienThiPhanTrang($phanTrang, $_GET); ?>
     </section>
 
     <?php if ($phieu): ?>
@@ -231,6 +234,7 @@ kienRenderLayout('Phê duyệt phiếu kiểm kê', $giamDoc['HoTen'], 'BGD', 'p
 
             <h3>Đối chiếu hàng hóa</h3>
             <div class="bgd-scroll bgd-items">
+                <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
                 <table aria-label="Đối chiếu số lượng kiểm kê">
                     <thead>
                         <tr>
@@ -241,7 +245,7 @@ kienRenderLayout('Phê duyệt phiếu kiểm kê', $giamDoc['HoTen'], 'BGD', 'p
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($chiTiet as $hang): ?>
+                    <?php foreach ($phanTrangHang['duLieu'] as $hang): ?>
                         <tr>
                             <td>
                                 <strong><?= kienH($hang['TenHang']) ?></strong>
@@ -270,6 +274,7 @@ kienRenderLayout('Phê duyệt phiếu kiểm kê', $giamDoc['HoTen'], 'BGD', 'p
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
 
             <?php if ($giaiTrinh): ?>
                 <h3>Giải trình tổng thể</h3>

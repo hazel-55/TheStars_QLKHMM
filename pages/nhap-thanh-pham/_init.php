@@ -108,7 +108,7 @@ function ntpFmtDate(mixed $date, bool $dateTime = false): string
 }
 function ntpFmtQty(mixed $val): string
 {
-    return number_format((float) $val, 2, ',', '.');
+    return number_format((int) $val, 0, ',', '.');
 }
 function ntpMoTrang(string $tieuDe, string $active = 'nhap-thanh-pham'): void
 {

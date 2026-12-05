@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (!defined('KIEN_TRANG_QLK')) {
     $thamSo = $_GET;
     $thamSo['tab'] = 'kiem-ke';
@@ -112,6 +113,7 @@ kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KH
         </form>
 
         <div class="bgd-scroll">
+            <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
             <table aria-label="Danh sách kết quả kiểm kê">
                 <thead>
                     <tr>
@@ -123,7 +125,7 @@ kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KH
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($danhSach as $dong): ?>
+                <?php foreach ($phanTrang['duLieu'] as $dong): ?>
                     <?php
                     $link = http_build_query([
                         'tab' => 'kiem-ke',
@@ -159,6 +161,7 @@ kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KH
                 </tbody>
             </table>
         </div>
+        <?php hienThiPhanTrang($phanTrang, $_GET); ?>
     </section>
 
     <?php if ($maPhieu !== '' && !$phieu): ?>
@@ -201,6 +204,7 @@ kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KH
 
             <h3>Kết quả theo hàng hóa</h3>
             <div class="bgd-scroll bgd-items">
+                <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
                 <table aria-label="Chi tiết kết quả kiểm kê">
                     <thead>
                         <tr>
@@ -212,7 +216,7 @@ kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KH
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($chiTiet as $hang): ?>
+                    <?php foreach ($phanTrangHang['duLieu'] as $hang): ?>
                         <tr>
                             <td>
                                 <strong><?= kienH($hang['TenHang']) ?></strong>
@@ -256,6 +260,7 @@ kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KH
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
 
             <?php foreach ($giaiTrinhChung as $bienBan): ?>
                 <?php if (trim((string) $bienBan['noiDungGiaiTrinh']) !== ''): ?>

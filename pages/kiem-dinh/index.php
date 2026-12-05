@@ -1,21 +1,15 @@
 <?php
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
+require_once __DIR__ . '/_init.php';
 
 require_once __DIR__ . '/../../class/common/connect.php';
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/../../class/nguyenThiHong/yeuCauKiemDinh/clskiemdinh.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
-
-// Tạm thời chạy thử local.
-$maNhanVien = 'NVKD001';
-$userName = 'Nguyễn Thị Hồng';
-$role = 'KIEM_DINH';
 
 $roleConfig = $menuConfig['roles'][$role] ?? [
     'roleName' => 'Chưa xác định vai trò',
@@ -32,6 +26,7 @@ $trangThaiLoc = is_string($_GET['trangThai'] ?? null)
 
 $danhSachTrangThai = [
     'Chờ kiểm định',
+    'Đang kiểm định',
     'Hoàn tất kiểm định',
     'Đã hủy',
 ];
@@ -53,6 +48,9 @@ try {
 } catch (RuntimeException $e) {
     $loi = $e->getMessage();
 }
+
+$phanTrang = phanTrang($danhSach, $_GET['page'] ?? null);
+$boLoc = ['tuKhoa' => $tuKhoa, 'trangThai' => $trangThaiLoc];
 
 renderHeader(
     'Phiếu yêu cầu kiểm định',
@@ -161,7 +159,7 @@ renderSidebar(
                     </thead>
 
                     <tbody>
-                        <?php foreach ($danhSach as $dong): ?>
+                        <?php foreach ($phanTrang['duLieu'] as $dong): ?>
                             <?php
                             $trangThaiPhieu = $dong['TrangThai'];
                             $classTrangThai = match ($trangThaiPhieu) {
@@ -170,10 +168,9 @@ renderSidebar(
                                 default => '',
                             };
 
-                            $urlChiTiet = 'chitiet.php?' . http_build_query([
+                            $urlChiTiet = 'chitiet.php?' . http_build_query($boLoc + [
                                 'maPhieu' => $dong['MaPhieu'],
-                                'tuKhoa' => $tuKhoa,
-                                'trangThai' => $trangThaiLoc,
+                                'page' => $phanTrang['trang'],
                             ]);
                             ?>
                             <tr>
@@ -210,6 +207,7 @@ renderSidebar(
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrang($phanTrang, $boLoc); ?>
         </section>
     </div>
 </main>
