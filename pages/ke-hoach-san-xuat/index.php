@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/_init.php';
 
 // Lấy thông tin tìm kiếm và lọc
@@ -204,6 +205,7 @@ khMoTrang('Kế hoạch sản xuất');
             <!-- Bảng dữ liệu -->
             <div class="ntp-table-scroll">
 
+                <?php $phanTrang = phanTrang($rows, $_GET['page'] ?? null); ?>
                 <table class="ntp-table">
 
                     <thead>
@@ -222,7 +224,7 @@ khMoTrang('Kế hoạch sản xuất');
 
                     <tbody>
 
-                        <?php foreach ($rows as $row): ?>
+                        <?php foreach ($phanTrang['duLieu'] as $row): ?>
 
                             <?php
                             $ma = $row['MaKeHoach'];
@@ -356,6 +358,7 @@ khMoTrang('Kế hoạch sản xuất');
                 </table>
 
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
         </section>
 

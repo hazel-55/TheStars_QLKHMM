@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -93,7 +94,7 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=21',
+                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=22',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -144,8 +145,9 @@ renderSidebar(
                 </p>
             </div>
 
-            <a href="index.php" class="xtp-button xtp-secondary">
-                Quay lại
+            <a href="index.php" class="xtp-back-button">
+                <i class="fas fa-arrow-left"></i>
+                ← Quay lại
             </a>
         </div>
 
@@ -196,6 +198,7 @@ renderSidebar(
 
             <div class="xtp-scroll">
 
+                <?php $phanTrang = phanTrang($dsPhieu, $_GET['page'] ?? null); ?>
                 <table class="xtp-list-table">
 
                     <thead>
@@ -216,7 +219,7 @@ renderSidebar(
 
                         <?php if (!empty($dsPhieu)): ?>
 
-                            <?php foreach ($dsPhieu as $index => $phieu): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $phieu): ?>
 
                                 <?php
                                 $trangThai = trim($phieu['trangThai'] ?? '');
@@ -333,6 +336,7 @@ renderSidebar(
                 </table>
 
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
         </div>
 

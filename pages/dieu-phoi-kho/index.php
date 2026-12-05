@@ -1,6 +1,7 @@
 ```php
 <?php
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -375,6 +376,7 @@ renderSidebar(
                 <!-- BẢNG PHIẾU -->
                 <div class="dpk-table-wrapper">
 
+                    <?php $phanTrang = phanTrang($danhSachLoc, $_GET['page'] ?? null); ?>
                     <table class="dpk-table">
 
                         <thead>
@@ -414,7 +416,7 @@ renderSidebar(
 
                             <?php else: ?>
 
-                                <?php foreach ($danhSachLoc as $index => $yeuCau): ?>
+                                <?php foreach ($phanTrang['duLieu'] as $index => $yeuCau): ?>
 
                                     <?php
                                     $maYeuCau = $yeuCau['maYeuCau'] ?? '';
@@ -459,8 +461,8 @@ renderSidebar(
 
                                         <td>
                                             <?= number_format(
-                                                (float) $tongSoLuong,
-                                                3,
+                                                (int) $tongSoLuong,
+                                                0,
                                                 ',',
                                                 '.'
                                             ) ?>
@@ -500,6 +502,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
                 <!-- GHI CHÚ -->
                 <div class="dpk-note">

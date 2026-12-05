@@ -264,8 +264,9 @@ renderSidebar(
 
                 <a href="index.php" class="xtp-button">
                     <i class="fas fa-arrow-left"></i>
-                    Quay lại
+                    ← Quay lại
                 </a>
+
             </div>
 
             <?php if ($loi !== ''): ?>
@@ -539,7 +540,7 @@ renderSidebar(
                             onclick="return confirm('Bạn có chắc chắn muốn lập yêu cầu xuất thành phẩm cho đơn hàng này không?');">
 
                             <i class="fas fa-check"></i>
-                            Xác nhận lập yêu cầu
+                            Lập yêu cầu
 
                         </button>
 

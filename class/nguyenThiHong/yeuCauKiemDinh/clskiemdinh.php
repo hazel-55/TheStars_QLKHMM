@@ -81,32 +81,23 @@ class KiemDinh
         return $giaTri;
     }
     /*
-     * Đổi số lượng sang phần nghìn để cộng chính xác.
-     * Ví dụ: 1.250 mét -> 1250.
-     * Yêu cầu PHP 64-bit.
+     * Chuẩn hóa số lượng trước khi lưu vào cột INT.
      */
     private function doiSoLuong($giaTri): int
     {
         if (
             !is_scalar($giaTri) ||
             !preg_match(
-                '/^\d{1,9}(?:\.\d{1,3})?$/D',
+                '/^\d{1,10}(?:\.0{1,3})?$/D',
                 (string) $giaTri
-            )
+            ) ||
+            (int) $giaTri > 2147483647
         ) {
             throw new InvalidArgumentException(
-                'Số lượng không hợp lệ, tối đa 3 chữ số thập phân.'
+                'Số lượng phải là số nguyên trong phạm vi cho phép.'
             );
         }
-        $phan = explode('.', (string) $giaTri);
-        return ((int) $phan[0] * 1000)
-            + (int) str_pad($phan[1] ?? '', 3, '0');
-    }
-    private function veSoThapPhan(int $giaTri): string
-    {
-        return intdiv($giaTri, 1000)
-            . '.'
-            . str_pad((string) ($giaTri % 1000), 3, '0', STR_PAD_LEFT);
+        return (int) $giaTri;
     }
     /* ==================== XEM DANH SÁCH ==================== */
     public function layDanhSachPhieu(
@@ -168,7 +159,6 @@ class KiemDinh
                 ct.*,
                 h.TenHang,
                 h.DanhMuc,
-                h.QuyCach,
                 h.DonViTinh
              FROM ChiTietYeuCauKiemDinh ct
              JOIN HangHoa h ON h.MaHang = ct.MaHang
@@ -264,14 +254,6 @@ class KiemDinh
                     'Số lượng mỗi nhóm phải lớn hơn 0.'
                 );
             }
-            if (
-                $hang['DonViTinh'] !== 'Mét' &&
-                $soLuong % 1000 !== 0
-            ) {
-                throw new InvalidArgumentException(
-                    'Đơn vị đếm như cuộn/cái phải nhập số lượng nguyên.'
-                );
-            }
             $ketQuaGuiLen = $nhom['TieuChi'] ?? [];
             if (!is_array($ketQuaGuiLen)) {
                 throw new InvalidArgumentException(
@@ -346,7 +328,7 @@ class KiemDinh
                 $tongKhongDat += $soLuong;
             }
             $nhomDaKiemTra[] = [
-                'SoLuong' => $this->veSoThapPhan($soLuong),
+                'SoLuong' => $soLuong,
                 'KetLuan' => $ketLuan,
                 'GhiChu' => $this->kiemTraGhiChu(
                     $nhom['GhiChu'] ?? '',
@@ -375,8 +357,8 @@ class KiemDinh
         }
         return [
             'Nhom' => $nhomDaKiemTra,
-            'SoLuongDat' => $this->veSoThapPhan($tongDat),
-            'SoLuongKhongDat' => $this->veSoThapPhan($tongKhongDat),
+            'SoLuongDat' => $tongDat,
+            'SoLuongKhongDat' => $tongKhongDat,
         ];
     }
     /* ==================== LƯU KẾT QUẢ ==================== */
@@ -506,7 +488,7 @@ class KiemDinh
                         "INSERT INTO NhomKiemDinh
                             (MaCTKD, SoLuong, KetLuan, GhiChu)
                          VALUES (?, ?, ?, ?)",
-                        'isss',
+                        'iiss',
                         [
                             $maCTKD,
                             $nhom['SoLuong'],
@@ -542,7 +524,7 @@ class KiemDinh
                      SET SoLuongDat = ?,
                          SoLuongKhongDat = ?
                      WHERE MaCTKD = ?",
-                    'ssi',
+                    'iii',
                     [
                         $ketQua['SoLuongDat'],
                         $ketQua['SoLuongKhongDat'],
@@ -576,6 +558,58 @@ class KiemDinh
                     $maNhanVien,
                     $hoanTat ? 'Hoàn tất kiểm định' : 'Lưu nháp',
                 ]
+            );
+            $this->conn->commit();
+        } catch (Throwable $e) {
+            $this->conn->rollback();
+            throw $e;
+        }
+    }
+
+    private function huyPhieu(string $maPhieu, string $maNhanVien, int $phienBan, mixed $lyDo): void
+    {
+        $this->kiemTraNhanVien($maNhanVien);
+        $lyDo = $this->kiemTraGhiChu($lyDo, 300);
+        if ($lyDo === '') {
+            throw new InvalidArgumentException('Vui lòng nhập lý do hủy phiếu.');
+        }
+
+        $this->conn->begin_transaction();
+        try {
+            $phieu = $this->layMotDong(
+                "SELECT TrangThai, PhienBan, GhiChu
+                 FROM PhieuYeuCauKiemDinh
+                 WHERE MaPhieu = ? AND NguoiThucHien = ?
+                 FOR UPDATE",
+                'ss',
+                [$maPhieu, $maNhanVien]
+            );
+            if (!$phieu || $phieu['TrangThai'] !== 'Hoàn tất kiểm định') {
+                throw new RuntimeException('Chỉ có thể hủy phiếu đã hoàn tất được giao cho bạn.');
+            }
+            if ((int) $phieu['PhienBan'] !== $phienBan) {
+                throw new RuntimeException('Phiếu đã thay đổi. Hãy tải lại trước khi hủy.');
+            }
+
+            $ghiChuCu = trim($phieu['GhiChu'] ?? '');
+            $ghiChu = $ghiChuCu === '' ? $lyDo : $ghiChuCu . "\nLý do hủy: " . $lyDo;
+            if (mb_strlen($ghiChu, 'UTF-8') > 300) {
+                throw new InvalidArgumentException('Lý do hủy và ghi chú hiện có vượt quá 300 ký tự.');
+            }
+
+            $this->thucThi(
+                "UPDATE PhieuYeuCauKiemDinh
+                 SET TrangThai = 'Đã hủy', GhiChu = ?, NgayCapNhat = CURRENT_TIMESTAMP,
+                     PhienBan = PhienBan + 1
+                 WHERE MaPhieu = ? AND NguoiThucHien = ?",
+                'sss',
+                [$ghiChu, $maPhieu, $maNhanVien]
+            );
+            $this->thucThi(
+                "INSERT INTO LichSuKiemDinh (MaYCKD, NguoiThucHien, HanhDong)
+                 VALUES (?, ?, 'Hủy phiếu kiểm định')",
+                'ss',
+                [$maPhieu, $maNhanVien]
             );
             $this->conn->commit();
         } catch (Throwable $e) {
@@ -641,7 +675,7 @@ class KiemDinh
                     throw new RuntimeException('Không xác định được phiếu.');
                 }
                 $hanhDong = $post['hanhDong'] ?? '';
-                if (!in_array($hanhDong, ['luu_nhap', 'hoan_tat'], true)) {
+                if (!in_array($hanhDong, ['luu_nhap', 'hoan_tat', 'huy'], true)) {
                     throw new InvalidArgumentException('Thao tác không hợp lệ.');
                 }
                 $phienBanGuiLen = $post['phienBan'] ?? '';
@@ -653,39 +687,44 @@ class KiemDinh
                         'Phiên bản phiếu không hợp lệ.'
                     );
                 }
-                $json = $post['duLieu'] ?? null;
-                if (!is_string($json) || strlen($json) > 2000000) {
-                    throw new InvalidArgumentException(
-                        'Dữ liệu biểu mẫu không hợp lệ hoặc quá lớn.'
-                    );
-                }
-                $duLieuDaNhap = json_decode(
-                    $json,
-                    true,
-                    64,
-                    JSON_THROW_ON_ERROR
-                );
-                if (!is_array($duLieuDaNhap)) {
-                    throw new InvalidArgumentException(
-                        'Dữ liệu kiểm định không hợp lệ.'
-                    );
-                }
-                if ($hanhDong === 'luu_nhap') {
-                    $this->luuNhap(
-                        $maPhieu,
-                        $maNhanVien,
-                        (int) $phienBanGuiLen,
-                        $duLieuDaNhap
-                    );
-                    $thongBao = 'Đã lưu nháp. Phiếu đang kiểm định.';
+                if ($hanhDong === 'huy') {
+                    $this->huyPhieu($maPhieu, $maNhanVien, (int) $phienBanGuiLen, $post['lyDoHuy'] ?? '');
+                    $thongBao = 'Đã hủy phiếu kiểm định.';
                 } else {
-                    $this->hoanTatKiemDinh(
-                        $maPhieu,
-                        $maNhanVien,
-                        (int) $phienBanGuiLen,
-                        $duLieuDaNhap
+                    $json = $post['duLieu'] ?? null;
+                    if (!is_string($json) || strlen($json) > 2000000) {
+                        throw new InvalidArgumentException(
+                            'Dữ liệu biểu mẫu không hợp lệ hoặc quá lớn.'
+                        );
+                    }
+                    $duLieuDaNhap = json_decode(
+                        $json,
+                        true,
+                        64,
+                        JSON_THROW_ON_ERROR
                     );
-                    $thongBao = 'Đã hoàn tất kiểm định.';
+                    if (!is_array($duLieuDaNhap)) {
+                        throw new InvalidArgumentException(
+                            'Dữ liệu kiểm định không hợp lệ.'
+                        );
+                    }
+                    if ($hanhDong === 'luu_nhap') {
+                        $this->luuNhap(
+                            $maPhieu,
+                            $maNhanVien,
+                            (int) $phienBanGuiLen,
+                            $duLieuDaNhap
+                        );
+                        $thongBao = 'Đã lưu nháp. Phiếu đang kiểm định.';
+                    } else {
+                        $this->hoanTatKiemDinh(
+                            $maPhieu,
+                            $maNhanVien,
+                            (int) $phienBanGuiLen,
+                            $duLieuDaNhap
+                        );
+                        $thongBao = 'Đã hoàn tất kiểm định.';
+                    }
                 }
                 $duLieuDaNhap = null;
                 $phieu = $this->layChiTietPhieu(

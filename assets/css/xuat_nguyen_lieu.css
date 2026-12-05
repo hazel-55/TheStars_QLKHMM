@@ -581,3 +581,64 @@
 .xnl-page .xnl-list-table .xnl-actions {
   flex-wrap: nowrap;
 }
+/* ===== 3 NÚT THAO TÁC CUỐI CHI TIẾT PHIẾU ===== */
+
+.xnl-page .xnl-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  flex-wrap: nowrap;
+  margin-top: 24px;
+}
+
+.xnl-page .xnl-actions > a.xnl-button {
+  flex: 0 0 auto;
+}
+
+.xnl-page .xnl-actions > form {
+  display: flex;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.xnl-page .xnl-actions > form button {
+  flex: 0 0 auto;
+}
+
+/* Trên màn hình nhỏ */
+@media (max-width: 600px) {
+  .xnl-page .xnl-actions {
+    flex-wrap: wrap;
+  }
+}
+/* ÉP 3 NÚT CUỐI TRANG NẰM NGANG NHAU */
+.xnl-page .xnl-card .xnl-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+  margin-top: 24px !important;
+}
+
+.xnl-page .xnl-card .xnl-actions > a,
+.xnl-page .xnl-card .xnl-actions > form {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin: 0 !important;
+}
+
+.xnl-page .xnl-card .xnl-actions > form button {
+  width: auto !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 600px) {
+  .xnl-page .xnl-card .xnl-actions {
+    flex-wrap: wrap !important;
+  }
+}

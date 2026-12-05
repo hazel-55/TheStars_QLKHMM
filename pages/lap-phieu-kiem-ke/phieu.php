@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 require __DIR__ . '/bootstrap.php';
 try {
     $model = new clsLapPhieuKiemKe(kienDb());
@@ -118,6 +119,7 @@ kienLayoutStart($title, $user, $menuConfig, $baseUrl);
         </td></tr>
       <?php endforeach; ?>
       </tbody></table></div>
+      <?php hienThiPhanTrangDong('kk-pagination', $baseUrl); ?>
     </section>
     <section class="kk-card"><div class="kk-card-head"><h2>3. Tổng hợp kiểm kê</h2></div>
       <div class="kk-metrics"><div><span>Số dòng được chọn</span><strong id="metric-count">0</strong></div><div><span>Số dòng kiểm kê thừa</span><strong id="metric-plus">0</strong></div><div><span>Số dòng kiểm kê thiếu</span><strong id="metric-minus">0</strong></div></div>
@@ -132,5 +134,5 @@ kienLayoutStart($title, $user, $menuConfig, $baseUrl);
   <?php elseif ($chosenKho !== ''): ?><div class="kk-alert info">Kho này chưa có tồn kho hoạt động để kiểm kê. Vui lòng chọn kho khác.</div>
   <?php else: ?><div class="kk-alert info">Bắt đầu bằng việc chọn một kho hoạt động để tải danh sách hàng hóa.</div><?php endif; ?>
 </div></main>
-<script src="<?=kienH($baseUrl.'/assets/js/lap-phieu-kiem-ke.js?v=2')?>" defer></script>
+<script src="<?=kienH($baseUrl.'/assets/js/lap-phieu-kiem-ke.js?v=3')?>" defer></script>
 <?php renderFooter(); ?>

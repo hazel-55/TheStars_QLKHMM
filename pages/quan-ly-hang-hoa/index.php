@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -367,6 +368,7 @@ renderSidebar(
                 </form>
 
                 <div class="hh-scroll">
+                    <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
                     <table class="hh-table">
                         <thead>
                             <tr>
@@ -380,7 +382,7 @@ renderSidebar(
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($danhSach as $item): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $item): ?>
                                 <?php
                                 $ma = rawurlencode($item['MaHang']);
                                 ?>
@@ -421,6 +423,7 @@ renderSidebar(
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
             </section>
 
         <?php elseif ($mode === 'view' && $chiTiet): ?>
@@ -468,6 +471,7 @@ renderSidebar(
                 <h2>Thông tin biến thể</h2>
 
                 <div class="hh-scroll">
+                    <?php $phanTrangBienThe = phanTrang($danhSachBienThe, $_GET['pageBienThe'] ?? null); ?>
                     <table class="hh-table">
                         <thead>
                             <tr>
@@ -478,7 +482,7 @@ renderSidebar(
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($danhSachBienThe as $bt): ?>
+                            <?php foreach ($phanTrangBienThe['duLieu'] as $bt): ?>
                                 <tr>
                                     <td><?= hhEscape($bt['maBienThe']) ?></td>
                                     <td><?= hhEscape($bt['mauSac']) ?></td>
@@ -495,6 +499,7 @@ renderSidebar(
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrangBienThe, $_GET, 'pageBienThe'); ?>
 
                 <?php if ($coQuyenQuanLy): ?>
                     <?php foreach ($danhSachBienThe as $bt): ?>
@@ -549,6 +554,7 @@ renderSidebar(
                 <h2>Thông tin tồn kho</h2>
 
                 <div class="hh-scroll">
+                    <?php $phanTrangTonKho = phanTrang($danhSachTonKho, $_GET['pageTonKho'] ?? null); ?>
                     <table class="hh-table">
                         <thead>
                             <tr>
@@ -561,7 +567,7 @@ renderSidebar(
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($danhSachTonKho as $ton): ?>
+                            <?php foreach ($phanTrangTonKho['duLieu'] as $ton): ?>
                                 <tr>
                                     <td><?= hhEscape($ton['TenKho']) ?></td>
                                     <td><?= hhEscape($ton['maBienThe']) ?></td>
@@ -580,6 +586,7 @@ renderSidebar(
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrangTonKho, $_GET, 'pageTonKho'); ?>
 
                 <div class="hh-form-actions">
                     <a class="hh-button"

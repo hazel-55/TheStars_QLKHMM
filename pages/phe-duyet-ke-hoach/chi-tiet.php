@@ -1,8 +1,10 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__.'/_init.php';
 $id=khMaDuongDan($_GET['id']??'');
 try {$d=$pd->chiTiet($id);$kh=$d['keHoach'];} catch(Throwable $e){khThongBao('Không thể tải kế hoạch.','error');khDiChuyen('index.php');}
 $pending=in_array($kh['TrangThaiPheDuyet'],['Cho duyet','Chờ phê duyệt'],true);
+$phanTrang = phanTrang($d['chiTiet'], $_GET['page'] ?? null);
 pdMoTrang('Chi tiết phê duyệt');
 ?>
 <h1>Chi tiết kế hoạch <?=khHtml($id)?></h1><a class="ntp-btn" href="index.php">← Quay lại</a>
@@ -11,8 +13,10 @@ pdMoTrang('Chi tiết phê duyệt');
 <tr><th><?=khHtml($label)?></th><td><?=khHtml($kh[$k]??'—')?></td></tr><?php endforeach; ?>
 </tbody></table></section>
 <section class="ntp-card"><h2>Nguyên liệu</h2><table class="ntp-table"><thead><tr><th>Mã</th><th>Tên</th><th>Đơn vị</th><th>Số lượng</th></tr></thead><tbody>
-<?php foreach($d['chiTiet'] as $r): ?><tr><?php foreach(['MaNguyenLieu','TenNguyenLieu','DonViTinh','SoLuongCanXuat'] as $k): ?><td><?=khHtml($r[$k]??'—')?></td><?php endforeach; ?></tr><?php endforeach; ?>
-</tbody></table></section>
+<?php foreach($phanTrang['duLieu'] as $r): ?><tr><?php foreach(['MaNguyenLieu','TenNguyenLieu','DonViTinh','SoLuongCanXuat'] as $k): ?><td><?=khHtml($r[$k]??'—')?></td><?php endforeach; ?></tr><?php endforeach; ?>
+</tbody></table>
+<?php hienThiPhanTrang($phanTrang, $_GET); ?>
+</section>
 <?php if($pending): ?><section class="ntp-card"><h2>Kết quả phê duyệt</h2>
 <form method="post" action="xu-ly.php" onsubmit="return confirm('Xác nhận phê duyệt kế hoạch?')">
 <input type="hidden" name="csrf" value="<?=khHtml(khCsrf())?>"><input type="hidden" name="id" value="<?=khHtml($id)?>"><button class="ntp-btn primary" name="action" value="duyet">Phê duyệt</button></form>

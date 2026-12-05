@@ -87,25 +87,27 @@ class DieuPhoiKho
        2. LẤY NHÂN VIÊN THEO KHO
     ========================================= */
 
+
     public function layNhanVienTheoKho($maKho)
     {
         return $this->layMotDong(
             "SELECT
-                k.MaKho,
-                k.TenKho,
-                k.MaNhanVienKho,
-                nd.HoTen AS tenNhanVienKho
-             FROM Kho k
-             INNER JOIN NguoiDung nd
-                ON k.MaNhanVienKho = nd.MaNguoiDung
-             WHERE k.MaKho = ?
-               AND k.TrangThai = 'Hoạt động'
-               AND nd.VaiTro = 'NHAN_VIEN_KHO'
-               AND nd.HoatDong = 1",
+            k.MaKho,
+            k.TenKho,
+            k.MaNhanVienKho,
+            nd.HoTen AS tenNhanVienKho
+         FROM Kho k
+         LEFT JOIN NguoiDung nd
+            ON k.MaNhanVienKho = nd.MaNguoiDung
+         WHERE k.MaKho = ?
+           AND k.TrangThai = 'Hoạt động'
+           AND nd.VaiTro = 'NHAN_VIEN_KHO'
+           AND nd.HoatDong = 1",
             's',
             [$maKho]
         );
     }
+
 
     /* =========================================
        3. LẤY DANH SÁCH NHÂN VIÊN KHO

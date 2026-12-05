@@ -1,21 +1,18 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../../class/common/pagination.php';
+require_once __DIR__ . '/_init.php';
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/leHoangYen/tiepnhanlenhdp/clstiepnhanlenhdp.php';
 
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
-
 $baseUrl = $menuConfig['baseUrl'];
 
-$maNhanVien = $_SESSION['maNhanVienKho'] ?? '';
-$userName = $_SESSION['hoTen'] ?? '';
-$role = $_SESSION['vaiTro'] ?? '';
-
-$roleConfig = $menuConfig['roles'][$role];
+$roleConfig = $menuConfig['roles'][$role] ?? [
+    'roleName' => 'Nhân viên kho',
+    'items' => []
+];
 
 $lopTiepNhan = new TiepNhanLenhDP($conn);
 
@@ -155,7 +152,7 @@ unset($_SESSION['loai_thongbao_tiepnhanlenhdp']);
 $tongSoLuong = 0;
 
 foreach ($chiTiet as $hang) {
-    $tongSoLuong += (float)($hang['soLuong'] ?? 0);
+    $tongSoLuong += (int)($hang['soLuong'] ?? 0);
 }
 
 // =====================================
@@ -381,6 +378,7 @@ renderSidebar(
 
                 <div class="tnldp-scroll">
 
+                    <?php $phanTrang = phanTrang($chiTiet, $_GET['page'] ?? null); ?>
                     <table class="tnldp-item-table">
 
                         <thead>
@@ -397,7 +395,7 @@ renderSidebar(
 
                         <tbody>
 
-                            <?php foreach ($chiTiet as $index => $hang): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $hang): ?>
 
                                 <?php
                                 $maHangHienThi = $hang['maHang'] ?? '';
@@ -444,8 +442,8 @@ renderSidebar(
 
                                     <td>
                                         <?= number_format(
-                                            (float)($hang['soLuong'] ?? 0),
-                                            3,
+                                            (int)($hang['soLuong'] ?? 0),
+                                            0,
                                             '.',
                                             ','
                                         ) ?>
@@ -463,6 +461,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <?php else: ?>
 
@@ -495,7 +494,7 @@ renderSidebar(
                     </span>
 
                     <div class="tnldp-info-value">
-                        <?= number_format($tongSoLuong, 3, '.', ',') ?>
+                        <?= number_format($tongSoLuong, 0, '.', ',') ?>
                     </div>
                 </div>
 

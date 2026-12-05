@@ -146,33 +146,32 @@ class YeuCauXuatThanhPham
     public function layChiTietDonHang($maDon)
     {
         $sql = "
-            SELECT
-                ct.maDon,
-                ct.maBienThe,
-                bt.maHangHoa,
-                h.MaHang,
-                h.TenHang,
-                h.DanhMuc,
-                h.maDanhMuc,
-                dm.tenDanhMuc,
-                bt.mauSac,
-                bt.kichThuoc,
-                ct.soLuong,
-                ct.donGia,
-                ct.thanhTien,
-                ct.ghiChu,
-                h.DonViTinh
-            FROM ChiTietDonHangKhachHang ct
-            INNER JOIN BienTheHangHoa bt
-                ON ct.maBienThe = bt.maBienThe
-            INNER JOIN HangHoa h
-                ON bt.maHangHoa = h.MaHang
-            LEFT JOIN DanhMucHangHoa dm
-                ON h.maDanhMuc = dm.maDanhMuc
-            WHERE ct.maDon = ?
-            ORDER BY h.TenHang, bt.mauSac, bt.kichThuoc
-        ";
-
+    SELECT
+        ct.maDon,
+        ct.maBienThe,
+        bt.maHangHoa,
+        h.MaHang,
+        h.TenHang,
+        h.DanhMuc,
+        h.maDanhMuc,
+        dm.tenDanhMuc,
+        bt.mauSac,
+        bt.kichThuoc,
+        ct.soLuong,
+        ct.donGia,
+        ct.thanhTien,
+        ct.ghiChu,
+        h.DonViTinh
+    FROM ChiTietDonHangKhachHang ct
+    LEFT JOIN BienTheHangHoa bt
+        ON ct.maBienThe = bt.maBienThe
+    LEFT JOIN HangHoa h
+        ON bt.maHangHoa = h.MaHang
+    LEFT JOIN DanhMucHangHoa dm
+        ON h.maDanhMuc = dm.maDanhMuc
+    WHERE ct.maDon = ?
+    ORDER BY h.TenHang, bt.mauSac, bt.kichThuoc
+";
         return $this->layNhieuDong($sql, 's', [$maDon]);
     }
 
@@ -564,9 +563,8 @@ class YeuCauXuatThanhPham
 
             FROM PhieuYeuCauXuatThanhPham p
 
-            INNER JOIN DonHangKhachHang d
-                ON p.maDon = d.maDon
-
+           LEFT JOIN DonHangKhachHang d
+    ON p.maDon = d.maDon
             LEFT JOIN NguoiDung nd1
                 ON p.maNguoiLap = nd1.MaNguoiDung
 
@@ -612,27 +610,27 @@ class YeuCauXuatThanhPham
     {
         $phieu = $this->layMotDong(
             "
-            SELECT
-                p.*,
-                nd1.HoTen AS tenNguoiLap,
-                nd2.HoTen AS tenNguoiTiepNhan,
-                d.thongTinKhachHang,
-                d.ngayDat,
-                d.thongTinGiaoHang
+        SELECT
+            p.*,
+            nd1.HoTen AS tenNguoiLap,
+            nd2.HoTen AS tenNguoiTiepNhan,
+            d.thongTinKhachHang,
+            d.ngayDat,
+            d.thongTinGiaoHang
 
-            FROM PhieuYeuCauXuatThanhPham p
+        FROM PhieuYeuCauXuatThanhPham p
 
-            INNER JOIN DonHangKhachHang d
-                ON p.maDon = d.maDon
+        LEFT JOIN DonHangKhachHang d
+            ON p.maDon = d.maDon
 
-            LEFT JOIN NguoiDung nd1
-                ON p.maNguoiLap = nd1.MaNguoiDung
+        LEFT JOIN NguoiDung nd1
+            ON p.maNguoiLap = nd1.MaNguoiDung
 
-            LEFT JOIN NguoiDung nd2
-                ON p.maNguoiTiepNhan = nd2.MaNguoiDung
+        LEFT JOIN NguoiDung nd2
+            ON p.maNguoiTiepNhan = nd2.MaNguoiDung
 
-            WHERE p.maPhieu = ?
-            ",
+        WHERE p.maPhieu = ?
+        ",
             's',
             [$maPhieu]
         );
@@ -643,40 +641,39 @@ class YeuCauXuatThanhPham
 
         $phieu['chiTiet'] = $this->layNhieuDong(
             "
-            SELECT
-                ct.maPhieu,
-                ct.maBienThe,
-                ct.soLuongYeuCau,
-                ct.ghiChu,
-                bt.maHangHoa,
-                bt.mauSac,
-                bt.kichThuoc,
-                h.MaHang,
-                h.TenHang,
-                h.DanhMuc,
-                dm.tenDanhMuc,
-                h.DonViTinh
+        SELECT
+            ct.maPhieu,
+            ct.maBienThe,
+            ct.soLuongYeuCau,
+            ct.ghiChu,
+            bt.maHangHoa,
+            bt.mauSac,
+            bt.kichThuoc,
+            h.MaHang,
+            h.TenHang,
+            h.DanhMuc,
+            dm.tenDanhMuc,
+            h.DonViTinh
 
-            FROM ChiTietYeuCauXuatThanhPham ct
+        FROM ChiTietYeuCauXuatThanhPham ct
 
-            INNER JOIN BienTheHangHoa bt
-                ON ct.maBienThe = bt.maBienThe
+        LEFT JOIN BienTheHangHoa bt
+            ON ct.maBienThe = bt.maBienThe
 
-            INNER JOIN HangHoa h
-                ON bt.maHangHoa = h.MaHang
+        LEFT JOIN HangHoa h
+            ON bt.maHangHoa = h.MaHang
 
-            LEFT JOIN DanhMucHangHoa dm
-                ON h.maDanhMuc = dm.maDanhMuc
+        LEFT JOIN DanhMucHangHoa dm
+            ON h.maDanhMuc = dm.maDanhMuc
 
-            WHERE ct.maPhieu = ?
-            ",
+        WHERE ct.maPhieu = ?
+        ",
             's',
             [$maPhieu]
         );
 
         return $phieu;
     }
-
     // ==========================================
     // 9. SỬA YÊU CẦU XUẤT THÀNH PHẨM
     // ==========================================

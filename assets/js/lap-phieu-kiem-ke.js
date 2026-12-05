@@ -70,19 +70,19 @@
   });
   const search = document.getElementById('kk-search');
   const visibleLabel = document.getElementById('kk-visible-count');
+  const locDong = phanTrangDong('kk-pagination', rows, (row, visible) => {
+    row.hidden = !visible;
+    row.nextElementSibling.hidden = !visible;
+  });
   if (search) search.addEventListener('input', () => {
     const term = search.value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    let count = 0;
-    for (const row of rows) {
+    const count = locDong(row => {
       const hay = row.textContent.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-      const visible = hay.includes(term);
-      row.hidden = !visible;
-      row.nextElementSibling.hidden = !visible;
-      if (visible) count++;
-    }
-    if (visibleLabel) visibleLabel.textContent = format(count)+' / '+format(rows.length)+' dòng hiển thị';
+      return hay.includes(term);
+    });
+    if (visibleLabel) visibleLabel.textContent = format(count)+' / '+format(rows.length)+' dòng phù hợp';
   });
-  if (visibleLabel) visibleLabel.textContent = format(rows.length)+' dòng hiển thị';
+  if (visibleLabel) visibleLabel.textContent = format(rows.length)+' dòng hàng';
   // Chỉ gửi thông tin những dòng được chọn: giảm max_input_vars khi danh mục nhiều SKU.
   const form = document.getElementById('kiemke-form');
   if (form) form.addEventListener('submit', () => {

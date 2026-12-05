@@ -1,7 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../../class/common/pagination.php';
+require_once __DIR__ . '/_init.php';
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/leHoangYen/tiepnhanlenhdp/clstiepnhanlenhdp.php';
@@ -13,11 +12,10 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
 
-$maNhanVien = $_SESSION['maNhanVienKho'] ?? '';
-$userName = $_SESSION['hoTen'] ?? '';
-$role = $_SESSION['vaiTro'] ?? '';
-
-$roleConfig = $menuConfig['roles'][$role];
+$roleConfig = $menuConfig['roles'][$role] ?? [
+    'roleName' => 'Nhân viên kho',
+    'items' => []
+];
 
 // Khởi tạo class với kết nối database
 $tiepNhanLenh = new TiepNhanLenhDP($conn);
@@ -201,6 +199,7 @@ renderSidebar(
                 <!-- BẢNG DANH SÁCH -->
                 <div class="tnldp-scroll">
 
+                    <?php $phanTrang = phanTrang($danhSachLenh, $_GET['page'] ?? null); ?>
                     <table class="tnldp-list-table">
 
                         <thead>
@@ -228,7 +227,7 @@ renderSidebar(
 
                             <?php else: ?>
 
-                                <?php foreach ($danhSachLenh as $index => $lenh): ?>
+                                <?php foreach ($phanTrang['duLieu'] as $index => $lenh): ?>
 
                                     <?php
                                     $maLenh = $lenh['maLenh'] ?? '';
@@ -320,6 +319,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             </section>
 

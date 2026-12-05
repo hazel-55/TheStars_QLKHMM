@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -167,7 +168,7 @@ unset($_SESSION['loai_thongbao_xuat_thanh_pham']);
 $tongSoLuong = 0;
 
 foreach ($danhSachChiTiet as $dong) {
-    $tongSoLuong += (float)$dong['soLuongYeuCau'];
+    $tongSoLuong += (int)$dong['soLuongYeuCau'];
 }
 
 /* ==============================
@@ -215,7 +216,7 @@ function xtpHienThiNgay($ngay)
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                $baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=3',
+                $baseUrl . '/assets/css/xuat_nguyen_lieu.css?v4',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -223,9 +224,6 @@ function xtpHienThiNgay($ngay)
 <div class="app-main">
     <main class="xnl-page">
 
-        <a class="xnl-back" href="index.php">
-            ← Quay lại danh sách yêu cầu
-        </a>
 
         <div class="xnl-card">
 
@@ -365,6 +363,7 @@ function xtpHienThiNgay($ngay)
 
                 <div class="xnl-scroll">
 
+                    <?php $phanTrang = phanTrang($danhSachChiTiet, $_GET['page'] ?? null); ?>
                     <table class="xnl-list-table">
 
                         <thead>
@@ -383,7 +382,7 @@ function xtpHienThiNgay($ngay)
 
                         <tbody>
 
-                            <?php foreach ($danhSachChiTiet as $index => $dong): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $dong): ?>
 
                                 <tr>
 
@@ -415,8 +414,8 @@ function xtpHienThiNgay($ngay)
 
                                     <td>
                                         <?= number_format(
-                                            (float)$dong['soLuongYeuCau'],
-                                            3,
+                                            (int)$dong['soLuongYeuCau'],
+                                            0,
                                             '.',
                                             ','
                                         ) ?>
@@ -439,6 +438,7 @@ function xtpHienThiNgay($ngay)
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
                 <!-- TỔNG KẾT -->
 
@@ -464,7 +464,7 @@ function xtpHienThiNgay($ngay)
                         </span>
 
                         <div class="xnl-info-value">
-                            <?= number_format($tongSoLuong, 3, '.', ',') ?>
+                            <?= number_format($tongSoLuong, 0, '.', ',') ?>
                         </div>
                     </div>
 

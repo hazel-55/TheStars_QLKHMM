@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -94,7 +95,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=3', ENT_QUOTES, 'UTF-8') ?>">
+    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=5', ENT_QUOTES, 'UTF-8') ?>">
 
 <div class="app-main">
     <main class="xnl-page">
@@ -248,6 +249,7 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangPhieu = phanTrang($chiTietPhieu, $_GET['pagePhieu'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
@@ -261,7 +263,7 @@ renderSidebar(
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietPhieu as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangPhieu['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -309,6 +311,7 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangPhieu, $_GET, 'pagePhieu'); ?>
 
                     <div class="xnl-actions">
                         <a
@@ -349,6 +352,7 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangKeHoach = phanTrang($chiTietKeHoach, $_GET['pageKeHoach'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
@@ -361,7 +365,7 @@ renderSidebar(
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietKeHoach as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangKeHoach['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -401,6 +405,7 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangKeHoach, $_GET, 'pageKeHoach'); ?>
 
                     <form
                         method="post"

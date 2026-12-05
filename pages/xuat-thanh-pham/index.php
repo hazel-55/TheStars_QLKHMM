@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -69,7 +70,7 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=3',
+                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=4',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -91,7 +92,7 @@ renderSidebar(
                     </p>
                 </div>
 
-                <a class="xtp-button"
+                <a class="xtp-button xtp-primary"
                     href="danh_sach_phieu.php">
                     <i class="fas fa-list"></i>
                     Danh sách phiếu yêu cầu
@@ -154,6 +155,7 @@ renderSidebar(
                 <!-- Bảng danh sách -->
                 <div class="xtp-scroll">
 
+                    <?php $phanTrang = phanTrang($danhSachDonHang, $_GET['page'] ?? null); ?>
                     <table class="xtp-list-table">
 
                         <thead>
@@ -184,7 +186,7 @@ renderSidebar(
                                 <?php
                                 $stt = 1;
 
-                                foreach ($danhSachDonHang as $donHang):
+                                foreach ($phanTrang['duLieu'] as $donHang):
 
                                     // Hỗ trợ cả tên cột thường và camelCase
                                     $maDon = $donHang['madon'] ?? $donHang['maDon'] ?? '';
@@ -248,7 +250,7 @@ renderSidebar(
                                                 href="lap_yeu_cau.php?madon=<?= urlencode((string)$maDon) ?>">
 
                                                 <i class="fas fa-eye"></i>
-                                                Xem chi tiết
+                                                Lập yêu cầu
 
                                             </a>
                                         </td>
@@ -264,6 +266,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <?php endif; ?>
 

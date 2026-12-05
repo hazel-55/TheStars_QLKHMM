@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
@@ -168,6 +169,7 @@ renderSidebar($menu, 'bien-ban-hang', $roleName);
                 </tbody>
             </table></div>
             <p class="empty" data-bbh-empty="bbh-list" <?= $list ? 'hidden' : '' ?>>Không có hồ sơ phù hợp.</p>
+            <?php hienThiPhanTrangDong('bbh-list-pages', $baseUrl); ?>
         </section>
     <?php endif; ?>
 
@@ -209,7 +211,8 @@ renderSidebar($menu, 'bien-ban-hang', $roleName);
                 <div class="table-wrap"><table>
                     <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><?php if ($loai === 'HANG_LOI'): ?><th>Kho / Biến thể</th><th>Phương án</th><th>Lý do</th><th>Ghi chú</th><?php endif; ?></tr></thead>
                     <tbody>
-                    <?php foreach ($details as $row): ?>
+                    <?php $phanTrangHang = phanTrang($details, $_GET['pageHang'] ?? null); ?>
+                    <?php foreach ($phanTrangHang['duLieu'] as $row): ?>
                         <tr>
                             <td><?= bbh($row['MaHang']) ?></td>
                             <td><?= bbh($row['TenHang']) ?></td>
@@ -224,6 +227,7 @@ renderSidebar($menu, 'bien-ban-hang', $roleName);
                     <?php endforeach; ?>
                     </tbody>
                 </table></div>
+                <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
                 <?php if (!$details): ?><p class="empty">Chưa có dòng hàng.</p><?php endif; ?>
             <?php endif; ?>
         </section>
