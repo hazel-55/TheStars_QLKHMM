@@ -224,3 +224,90 @@ body {
         padding: 18px 16px;
     }
 }
+
+.common-pagination {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, max-content) 2.5rem;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1.25rem auto 0;
+}
+
+.common-pagination-pages {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.common-pagination[hidden],
+[data-pagination-row][hidden] {
+    display: none;
+}
+
+.common-pagination-prev,
+.common-pagination-next {
+    grid-row: 1;
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.common-pagination-prev {
+    grid-column: 1;
+}
+
+.common-pagination-next {
+    grid-column: 3;
+}
+
+.common-pagination a,
+.common-pagination button,
+.common-pagination [aria-current="page"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #374151;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.common-pagination button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.common-pagination a:hover,
+.common-pagination a:focus-visible,
+.common-pagination button:not([aria-current="page"]):hover,
+.common-pagination button:not([aria-current="page"]):focus-visible {
+    background: #f3f4f6;
+    border-color: #9ca3af;
+}
+
+.common-pagination [aria-current="page"] {
+    background: #e5e7eb;
+    border-color: #9ca3af;
+    color: #111827;
+    font-weight: 600;
+}
+
+@media print {
+    .common-pagination {
+        display: none !important;
+    }
+
+    .common-pagination-print tbody tr[hidden] {
+        display: table-row !important;
+    }
+}

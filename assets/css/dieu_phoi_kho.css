@@ -150,6 +150,34 @@
   padding: 0 12px;
 }
 
+.dpk-stock-dialog {
+  width: min(760px, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  color: inherit;
+  background: #fff;
+}
+
+.dpk-stock-dialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.dpk-stock-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dpk-stock-dialog-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
 .dpk-table-wrapper {
   width: 100%;
   overflow-x: auto;

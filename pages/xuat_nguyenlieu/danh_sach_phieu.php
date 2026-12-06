@@ -1,5 +1,6 @@
 ```php
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -133,6 +134,7 @@ renderSidebar(
                 </form>
 
                 <div class="xnl-scroll">
+                    <?php $phanTrang = phanTrang($dsPhieu, $_GET['page'] ?? null); ?>
                     <table class="xnl-list-table">
                         <thead>
                             <tr>
@@ -155,7 +157,7 @@ renderSidebar(
                                 </tr>
                             <?php else: ?>
 
-                                <?php foreach ($dsPhieu as $index => $phieu): ?>
+                                <?php foreach ($phanTrang['duLieu'] as $index => $phieu): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -250,6 +252,7 @@ renderSidebar(
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <?php endif; ?>
 

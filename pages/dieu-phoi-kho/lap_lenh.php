@@ -16,13 +16,22 @@ function thongBaoDieuPhoi($noiDung, $loai = 'error', $maLenh = '')
     $_SESSION['loai_thongbao_dieuphoi'] = $loai;
 
     if ($loai === 'success' && $maLenh !== '') {
-        header('Location: chi_tiet_lenh.php?maLenh=' . urlencode($maLenh));
+
+        header(
+            'Location: chi_tiet_lenh.php?maLenh=' .
+                urlencode($maLenh)
+        );
     } else {
+
         header('Location: index.php');
     }
 
     exit;
 }
+
+/* =========================================
+   1. KIỂM TRA REQUEST
+========================================= */
 
 if (
     $_SERVER['REQUEST_METHOD'] !== 'POST'
@@ -32,14 +41,31 @@ if (
     exit;
 }
 
-$maYeuCau = trim($_POST['maYeuCau'] ?? $_POST['maPhieu'] ?? '');
+/* =========================================
+   2. LẤY DỮ LIỆU FORM
+========================================= */
+
+$maYeuCau = trim(
+    $_POST['maYeuCau']
+        ?? $_POST['maPhieu']
+        ?? ''
+);
+
 $loaiNghiepVu = trim($_POST['loaiNghiepVu'] ?? '');
 $maKho = trim($_POST['maKho'] ?? '');
 $ghiChu = trim($_POST['ghiChu'] ?? '');
 
-if ($maYeuCau === '' || $loaiNghiepVu === '') {
-    thongBaoDieuPhoi('Vui lòng kiểm tra thông tin phiếu yêu cầu.');
+if ($maYeuCau === '') {
+    thongBaoDieuPhoi('Không tìm thấy mã yêu cầu.');
 }
+
+if ($maKho === '') {
+    thongBaoDieuPhoi('Vui lòng chọn kho.');
+}
+
+/* =========================================
+   3. KIỂM TRA LOẠI NGHIỆP VỤ
+========================================= */
 
 $danhSachLoai = [
     'Xuất thành phẩm',
@@ -51,16 +77,9 @@ if (!in_array($loaiNghiepVu, $danhSachLoai, true)) {
     thongBaoDieuPhoi('Loại nghiệp vụ không hợp lệ.');
 }
 
-/*
- * Xuất thành phẩm:
- * Không cần chọn kho vì class tự tìm kho qua bảng tonkho.
- *
- * Các nghiệp vụ còn lại:
- * Vẫn cần chọn kho.
- */
-if ($loaiNghiepVu !== 'Xuất thành phẩm' && $maKho === '') {
-    thongBaoDieuPhoi('Vui lòng chọn kho.');
-}
+/* =========================================
+   4. ĐÓNG GÓI DỮ LIỆU
+========================================= */
 
 $duLieu = [
     'maYeuCau' => $maYeuCau,
@@ -68,6 +87,10 @@ $duLieu = [
     'maKho' => $maKho,
     'ghiChu' => $ghiChu
 ];
+
+/* =========================================
+   5. GỌI CLASS LẬP LỆNH
+========================================= */
 
 try {
 
@@ -78,13 +101,9 @@ try {
         && !empty($ketQua['thanhCong'])
         && !empty($ketQua['maLenh'])
     ) {
-        $soLenh = (int)($ketQua['soLenh'] ?? 1);
-
-        $thongBao = $ketQua['thongBao']
-            ?? 'Lập lệnh điều phối thành công.';
 
         thongBaoDieuPhoi(
-            $thongBao,
+            $ketQua['thongBao'] ?? 'Lập lệnh điều phối thành công.',
             'success',
             $ketQua['maLenh']
         );
@@ -95,7 +114,9 @@ try {
     );
 } catch (Throwable $e) {
 
-    error_log('Lỗi lập lệnh điều phối: ' . $e->getMessage());
+    error_log(
+        'Lỗi lập lệnh điều phối: ' . $e->getMessage()
+    );
 
     thongBaoDieuPhoi(
         'Lỗi khi lưu lệnh điều phối: ' . $e->getMessage()
