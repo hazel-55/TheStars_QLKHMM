@@ -25,7 +25,7 @@ class YeuCauNhapThanhPham {
     }
     public function check($ok,$msg){ if(!$ok) throw new InvalidArgumentException($msg); }
     public function date($v){ $d=DateTime::createFromFormat('!Y-m-d',$v); $this->check($d && $d->format('Y-m-d')===$v,'Ngày không hợp lệ'); return $v; }
-    public function qty($v,$scale=2){ $this->check(is_scalar($v)&&preg_match('/^\d{1,8}(\.\d{1,'.$scale.'})?$/D',(string)$v)&&(float)$v>0,'Số lượng phải lớn hơn 0 và đúng định dạng'); return $v; }
+    public function qty($v,$scale=0){ $this->check(is_scalar($v)&&preg_match('/^[0-9]{1,10}$/D',(string)$v)&&(float)$v>0&&(float)$v<=2147483647,'Số lượng phải là số nguyên dương'); return (int)$v; }
     public function login($name,$pass){ $u=$this->one('SELECT * FROM nguoidung WHERE tenDangNhap=? AND HoatDong=1',[$name]); return $u && password_verify($pass,$u['matKhauHash']) ? $u : null; }
 
     public function save($mode,$u,$p){
@@ -44,7 +44,7 @@ class YeuCauNhapThanhPham {
                 else {
                     $this->check(in_array($action,['draft','send']),'Thao tác không hợp lệ'); $new=$id===''; if($new)$id=$this->id($prefix);
 
-                        $h=$p['goods']??'';$this->check($this->one("SELECT MaHang FROM hanghoa WHERE MaHang=? AND (loaiHang='THANH_PHAM' OR MaHang LIKE 'TP%' OR DanhMuc='Thành phẩm')",[$h]),'Chọn thành phẩm');$v=$this->qty($p['amount']??'',3);$d=$this->date($p['completed']??'');$this->check($d<=date('Y-m-d'),'Ngày hoàn thành không được ở tương lai');$st=$draft?'Nháp':'Chờ kiểm định';
+                        $h=$p['goods']??'';$this->check($this->one("SELECT h.MaHang FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$h]),'Chọn thành phẩm');$v=$this->qty($p['amount']??'');$d=$this->date($p['completed']??'');$this->check($d<=date('Y-m-d'),'Ngày hoàn thành không được ở tương lai');$st=$draft?'Nháp':'Chờ kiểm định';
                         if($new)$this->query('INSERT INTO phieuyeucaunhapthanhpham(MaPhieu,MoTa,NgayLap,NgayHoanThanhSanXuat,GhiChu,TrangThai) VALUES(?,?,NOW(),?,?,?)',[$id,'Nhập thành phẩm',$d,$note,$st]); else $this->query('UPDATE phieuyeucaunhapthanhpham SET NgayHoanThanhSanXuat=?,GhiChu=?,TrangThai=? WHERE MaPhieu=?',[$d,$note,$st,$id]);
                         $s=$this->query('INSERT INTO chitietyeucaunhapthanhpham(MaPhieu,MaHang,SoLuong) VALUES(?,?,?)',[$id,$h,$v]);$ct=$s->insert_id;
                         if(!$draft){$kd=$this->one("SELECT MaNguoiDung FROM nguoidung WHERE VaiTro='KIEM_DINH' AND HoatDong=1 ORDER BY (tenDangNhap='kiemdinh') DESC,MaNguoiDung LIMIT 1");$this->check($kd,'Không có nhân viên kiểm định');$kid=$this->id('YCKD');$this->query('INSERT INTO phieuyeucaukiemdinh(MaPhieu,NguoiGui,NguoiThucHien,MaYCNhapTP,MucDichKD) VALUES(?,?,?,?,?)',[$kid,$u['MaNguoiDung'],$kd['MaNguoiDung'],$id,'Kiểm định thành phẩm nhập kho']);$this->query('INSERT INTO chitietyeucaukiemdinh(MaYCKD,MaHang,MaCTYCNhapTP,SoLuongYeuCauKiemDinh) VALUES(?,?,?,?)',[$kid,$h,$ct,$v]);}

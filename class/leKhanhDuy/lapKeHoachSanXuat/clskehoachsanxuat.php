@@ -25,7 +25,7 @@ class KeHoachSanXuat {
     }
     public function check($ok,$msg){ if(!$ok) throw new InvalidArgumentException($msg); }
     public function date($v){ $d=DateTime::createFromFormat('!Y-m-d',$v); $this->check($d && $d->format('Y-m-d')===$v,'Ngày không hợp lệ'); return $v; }
-    public function qty($v,$scale=2){ $this->check(is_scalar($v)&&preg_match('/^\d{1,8}(\.\d{1,'.$scale.'})?$/D',(string)$v)&&(float)$v>0,'Số lượng phải lớn hơn 0 và đúng định dạng'); return $v; }
+    public function qty($v,$scale=0){ $this->check(is_scalar($v)&&preg_match('/^[0-9]{1,10}$/D',(string)$v)&&(float)$v>0&&(float)$v<=2147483647,'Số lượng phải là số nguyên dương'); return (int)$v; }
     public function login($name,$pass){ $u=$this->one('SELECT * FROM nguoidung WHERE tenDangNhap=? AND HoatDong=1',[$name]); return $u && password_verify($pass,$u['matKhauHash']) ? $u : null; }
 
     public function save($mode,$u,$p){
@@ -47,7 +47,18 @@ class KeHoachSanXuat {
                         $x=$p['workshop']??''; $this->check($this->one('SELECT MaXuong FROM xuongsanxuat WHERE MaXuong=?',[$x]),'Chọn xưởng'); $a=$this->date($p['start']??'');$b=$this->date($p['end']??'');$this->check($a<=$b,'Ngày kết thúc phải sau ngày bắt đầu'); $st=$draft?'Nháp':'Cho duyet'; $sl=$this->qty($p['product_qty']??'');
                         $tp=$p['product']??null; $tp=$tp?:null; if($tp)$this->check($this->one('SELECT MaThanhPham FROM thanhpham WHERE MaThanhPham=?',[$tp]),'Thành phẩm không hợp lệ');
                         if($new)$this->query('INSERT INTO kehoachsanxuat(MaKeHoach,MaXuong,NgayLap,TrangThaiPheDuyet,NgayBatDau,NgayKetThuc,GhiChu,MaThanhPham,SoLuongThanhPham) VALUES(?,?,CURDATE(),?,?,?,?,?,?)',[$id,$x,$st,$a,$b,$note,$tp,$sl]); else $this->query('UPDATE kehoachsanxuat SET MaXuong=?,TrangThaiPheDuyet=?,NgayBatDau=?,NgayKetThuc=?,GhiChu=?,MaThanhPham=?,SoLuongThanhPham=? WHERE MaKeHoach=?',[$x,$st,$a,$b,$note,$tp,$sl,$id]);
-                        $count=0; foreach($p['qty']??[] as $k=>$v){if($v==='')continue; $this->qty($v);$this->check($this->one('SELECT MaNguyenLieu FROM nguyenlieu WHERE MaNguyenLieu=?',[$k]),'Nguyên liệu không hợp lệ');$this->query('INSERT INTO chitietkehoachsanxuat VALUES(?,?,?,?)',[$this->id('CT'),$id,$k,$v]);$count++;} $this->check($count>0,'Chọn ít nhất một nguyên liệu');
+                        $count=0;
+                        $this->check(is_array($p['qty']??null),'Danh sách nguyên liệu không hợp lệ');
+                        foreach($p['qty'] as $key=>$v){
+                            if($v==='')continue;
+                            $v=$this->qty($v);
+                            [$h,$bt]=array_pad(explode('|',(string)$key,2),2,'');
+                            $this->check($this->one("SELECT h.MaHang FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=1 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$h]),'Nguyên liệu không hợp lệ');
+                            if($bt!=='')$this->check($this->one("SELECT maBienThe FROM bienthehanghoa WHERE maBienThe=? AND maHangHoa=? AND trangThai='HOAT_DONG'",[$bt,$h]),'Biến thể không thuộc nguyên liệu');
+                            $this->query('INSERT INTO chitietkehoachsanxuat(MaChiTietKeHoach,MaKeHoach,MaHangHoa,MaBienThe,SoLuongCanXuat) VALUES(?,?,?,?,?)',[$this->id('CT'),$id,$h,$bt!==''?$bt:null,$v]);
+                            $count++;
+                        }
+                        $this->check($count>0,'Chọn ít nhất một nguyên liệu');
 
                 }
             $this->conn->commit(); return $id;
