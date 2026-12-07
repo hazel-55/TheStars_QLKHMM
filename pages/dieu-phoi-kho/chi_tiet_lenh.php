@@ -85,6 +85,7 @@ $maPhieu = $lenh['maYCXTP']
 $laNguyenLieu = !empty($lenh['maYCXNL']);
 $laXuatThanhPham = !empty($lenh['maYCXTP']);
 $laNhapThanhPham = !empty($lenh['maYCNhapTP']);
+$laXuLyHangLoi = !empty($lenh['maBBHangLoi']);
 
 if ($laNguyenLieu) {
     $loaiNghiepVu = 'Xuất nguyên liệu';
@@ -95,6 +96,9 @@ if ($laNguyenLieu) {
 } elseif ($laNhapThanhPham) {
     $loaiNghiepVu = 'Nhập thành phẩm';
     $tenLoaiPhieu = 'Yêu cầu nhập thành phẩm';
+} elseif ($laXuLyHangLoi) {
+    $loaiNghiepVu = 'Xử lý hàng lỗi';
+    $tenLoaiPhieu = 'Biên bản xử lý hàng lỗi';
 } else {
     $loaiNghiepVu = $lenh['loaiNghiepVu'] ?? '';
     $tenLoaiPhieu = $loaiNghiepVu;

@@ -73,60 +73,44 @@ document.querySelectorAll('#bbh-stock tr').forEach((row) => {
     update();
 });
 
-// Biên bản hoàn trả: thêm / xóa dòng hàng, hiện tên hàng khi chọn mã.
+// Biên bản hoàn trả: chọn đơn hàng thì tự điền khách hàng và tự hiện toàn bộ hàng + số lượng của đơn.
 (() => {
     const rows = document.getElementById('bbh-ht-rows');
-    const template = document.getElementById('bbh-ht-template');
-    if (!rows || !template) {
+    const don = document.getElementById('bbh-don');
+    if (!rows || !don) {
         return;
     }
-    const names = window.BBH_TEN_HANG || {};
-    let next = Number(rows.dataset.next || rows.rows.length);
+    const cell = (child, className) => {
+        const td = document.createElement('td');
+        if (className) {
+            td.className = className;
+        }
+        td.append(...[].concat(child));
+        return td;
+    };
+    const hidden = (name, value) => Object.assign(document.createElement('input'), { type: 'hidden', name, value });
 
-    const don = document.getElementById('bbh-don');
-    // Tên hàng lấy theo đơn đang chọn (cùng biến thể ở đơn khác có số lượng đã mua khác).
-    const tenHang = (ma) => {
-        const hangDon = ((window.BBH_DON || {})[don?.value] || {}).hang || {};
-        if (!ma || hangDon[ma]) {
-            return hangDon[ma] || '';
-        }
-        return don?.value ? (names[ma] ? names[ma] + ' — ' : '') + 'không có trong đơn này' : (names[ma] || '');
-    };
-    const capNhatTen = (input) => {
-        const label = input.parentElement.querySelector('.bbh-ht-name');
-        if (label) {
-            label.textContent = tenHang(input.value.trim());
-        }
-    };
-    rows.addEventListener('input', (event) => {
-        if (event.target.matches('input[list]')) {
-            capNhatTen(event.target);
-        }
-    });
-    rows.addEventListener('click', (event) => {
-        if (event.target.matches('[data-bbh-ht-remove]')) {
-            event.target.closest('tr').remove();
-            if (!rows.rows.length) {
-                document.getElementById('bbh-ht-add').click();
-            }
-        }
-    });
-    // Chọn đơn hàng: tự điền khách hàng và chỉ gợi ý hàng có trong đơn.
-    const list = document.getElementById('bbh-thanhpham');
-    don?.addEventListener('change', () => {
+    don.addEventListener('change', () => {
         const data = (window.BBH_DON || {})[don.value] || { khachHang: '', hang: {} };
         document.getElementById('bbh-khach').value = data.khachHang;
-        list.replaceChildren(...Object.entries(data.hang).map(([ma, ten]) => {
-            const option = document.createElement('option');
-            option.value = ma;
-            option.textContent = ten;
-            return option;
+        const entries = Object.entries(data.hang);
+        if (!entries.length) {
+            const tr = document.createElement('tr');
+            tr.className = 'bbh-ht-empty';
+            const td = cell(don.value ? 'Đơn hàng này chưa có hàng hóa.' : 'Chọn đơn hàng để hiện danh sách hàng.', 'muted');
+            td.colSpan = 3;
+            tr.append(td);
+            rows.replaceChildren(tr);
+            return;
+        }
+        rows.replaceChildren(...entries.map(([ma, h], i) => {
+            const tr = document.createElement('tr');
+            tr.append(
+                cell([hidden(`ht[${i}][bienThe]`, ma), ma]),
+                cell(h.ten),
+                cell([hidden(`ht[${i}][sl]`, h.daMua), `${h.daMua} ${h.donVi}`], 'num')
+            );
+            return tr;
         }));
-        rows.querySelectorAll('input[list]').forEach(capNhatTen);
-    });
-
-    document.getElementById('bbh-ht-add').addEventListener('click', () => {
-        rows.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__i__', String(next++)));
-        rows.lastElementChild.querySelector('input').focus();
     });
 })();

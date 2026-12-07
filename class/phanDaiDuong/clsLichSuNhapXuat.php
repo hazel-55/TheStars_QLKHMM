@@ -4,43 +4,44 @@ require_once __DIR__ . '/TruyVan.php';
 
 /**
  * UC Xem lịch sử phiếu nhập/xuất (Nhân viên kho).
- * Mỗi kho có một nhân viên phụ trách (kho.MaNhanVienKho): nhân viên chỉ xem phiếu và dòng hàng thuộc kho của mình.
+ * Nguồn: phiếu nhập/xuất kho thực tế (phieunhapxuatkho + chitietnhapxuat), nối lệnh điều phối
+ * (lenhdieuphoi) để biết nghiệp vụ và chứng từ gốc.
+ * Mỗi kho có một nhân viên phụ trách (kho.MaNhanVienKho): nhân viên chỉ xem phiếu của kho mình.
  */
 class LichSuNhapXuat
 {
-    public const LOAI = ['NHAP' => 'Nhập thành phẩm', 'XUAT' => 'Xuất nguyên liệu'];
+    public const LOAI = ['NHAP' => 'Phiếu nhập kho', 'XUAT' => 'Phiếu xuất kho'];
 
-    private const NGUON = [
-        'NHAP' => [
-            'phieu' => 'SELECT MaPhieu AS Ma, NgayLap, TrangThai, GhiChu, MoTa, NULL AS MaKeHoach,
-                            NgayHoanThanhSanXuat FROM phieuyeucaunhapthanhpham',
-            // Kho nhập = kho ghi trên phiếu; phiếu cũ chưa ghi thì lấy kho của danh mục hàng.
-            'hang' => 'SELECT ct.MaPhieu AS MaPhieu, ct.MaHang, ct.MaHang AS MaHangGoc, hh.TenHang, hh.DonViTinh, ct.SoLuong,
-                           k.MaKho, k.TenKho
-                       FROM chitietyeucaunhapthanhpham ct
-                       JOIN phieuyeucaunhapthanhpham p ON p.MaPhieu = ct.MaPhieu
-                       LEFT JOIN hanghoa hh ON hh.MaHang = ct.MaHang
-                       LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
-                       LEFT JOIN kho k ON k.MaKho = COALESCE(p.maKhoNhap, dm.maKho)',
-        ],
-        'XUAT' => [
-            'phieu' => 'SELECT MaYeuCau AS Ma, NgayLap, TrangThai, GhiChu, NULL AS MoTa, MaKeHoach,
-                            NULL AS NgayHoanThanhSanXuat FROM phieuyeucauxuatnguyenlieu',
-            // Nguyên liệu nằm trong bảng hanghoa (chitietkehoachsanxuat.MaHangHoa / MaBienThe).
-            // Kho xuất = kho ghi trên phiếu; phiếu chưa ghi thì lấy kho của danh mục hàng.
-            // Có biến thể thì ghi kèm màu / kích thước để phân biệt các dòng cùng mã hàng.
-            'hang' => "SELECT ct.MaYeuCau AS MaPhieu, COALESCE(kh.MaBienThe, hh.MaHang) AS MaHang, hh.MaHang AS MaHangGoc,
-                           CONCAT(hh.TenHang, IF(bt.maBienThe IS NULL, '', CONCAT(' · ', bt.mauSac, ' / ', bt.kichThuoc))) AS TenHang,
-                           hh.DonViTinh, ct.SoLuongYeuCau AS SoLuong, k.MaKho, k.TenKho
-                       FROM chitietyeucauxuatnguyenlieu ct
-                       JOIN phieuyeucauxuatnguyenlieu p ON p.MaYeuCau = ct.MaYeuCau
-                       LEFT JOIN chitietkehoachsanxuat kh ON kh.MaChiTietKeHoach = ct.MaChiTietKeHoach
-                       LEFT JOIN hanghoa hh ON hh.MaHang = kh.MaHangHoa
-                       LEFT JOIN bienthehanghoa bt ON bt.maBienThe = kh.MaBienThe
-                       LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = hh.maDanhMuc
-                       LEFT JOIN kho k ON k.MaKho = COALESCE(p.maKhoXuat, dm.maKho)",
-        ],
+    public const TRANG_THAI = [
+        'NHAP' => 'Đang lập',
+        'DA_XAC_NHAN' => 'Đã xác nhận',
+        'DA_HUY' => 'Đã hủy',
     ];
+
+    private const PHIEU = "SELECT p.maPhieu AS Ma, p.loaiPhieu AS Loai, p.maLenhDP, p.maKho, k.TenKho AS Kho,
+            p.ngayLap AS NgayLap, p.trangThai AS TrangThai, p.thoiGianXacNhan, p.ghiChu AS GhiChu,
+            nd.HoTen AS NguoiLap, ld.loaiNghiepVu,
+            COALESCE(ld.maYCXTP, ld.maYCXNL, ld.maYCCK, ld.maBBHangLoi, ld.maBBHoanTra, ld.maYCNhapTP, ld.maDonNCC) AS ChungTuGoc,
+            CASE
+                WHEN ld.maYCXTP IS NOT NULL THEN 'Xuất thành phẩm'
+                WHEN ld.maYCXNL IS NOT NULL THEN 'Xuất nguyên liệu'
+                WHEN ld.maYCCK IS NOT NULL THEN 'Chuyển kho'
+                WHEN ld.maBBHangLoi IS NOT NULL THEN 'Xử lý hàng lỗi'
+                WHEN ld.maBBHoanTra IS NOT NULL THEN 'Hàng hoàn trả'
+                WHEN ld.maYCNhapTP IS NOT NULL THEN 'Nhập thành phẩm'
+                WHEN ld.maDonNCC IS NOT NULL THEN 'Nhập từ nhà cung cấp'
+                ELSE IF(p.loaiPhieu = 'NHAP', 'Nhập kho', 'Xuất kho')
+            END AS NghiepVu
+        FROM phieunhapxuatkho p
+        JOIN kho k ON k.MaKho = p.maKho
+        LEFT JOIN lenhdieuphoi ld ON ld.maLenh = p.maLenhDP
+        LEFT JOIN nguoidung nd ON nd.MaNguoiDung = p.maNguoiLap";
+
+    private const HANG = "SELECT ct.maPhieu AS MaPhieu, ct.sttDong, ct.maBienThe, hh.MaHang, hh.TenHang,
+            bt.mauSac, bt.kichThuoc, hh.DonViTinh, ct.maViTri, ct.soLuongTheoLenh, ct.soLuongThucTe, ct.ghiChu
+        FROM chitietnhapxuat ct
+        LEFT JOIN bienthehanghoa bt ON bt.maBienThe = ct.maBienThe
+        LEFT JOIN hanghoa hh ON hh.MaHang = bt.maHangHoa";
 
     public static function nhanVien(mysqli $db, string $id)
     {
@@ -55,12 +56,17 @@ class LichSuNhapXuat
             WHERE MaNhanVienKho = ? ORDER BY TenKho, MaKho', [$maNhanVien])->fetchAll();
     }
 
-    /** Điều kiện "dòng hàng d thuộc kho của tôi" (+ kho đang lọc nếu có). */
+    public static function tenTrangThai(?string $trangThai): string
+    {
+        return self::TRANG_THAI[$trangThai ?? ''] ?? ($trangThai ?: 'Chưa ghi nhận');
+    }
+
+    /** Điều kiện "phiếu thuộc kho của tôi" (+ kho đang lọc nếu có). */
     private static function dieuKienKho(array $khoCuaToi, string $khoLoc, array &$params): string
     {
         $dsKho = $khoLoc !== '' ? [$khoLoc] : $khoCuaToi;
         array_push($params, ...$dsKho);
-        return 'd.MaKho IN (' . implode(',', array_fill(0, count($dsKho), '?')) . ')';
+        return 'p.maKho IN (' . implode(',', array_fill(0, count($dsKho), '?')) . ')';
     }
 
     public static function danhSach(mysqli $db, array $loc, array $khoCuaToi): array
@@ -68,66 +74,55 @@ class LichSuNhapXuat
         if (!$khoCuaToi) {
             return [];
         }
-        $selects = [];
         $params = [];
-        foreach (self::NGUON as $loai => $nguon) {
-            if ($loc['loai'] !== '' && $loc['loai'] !== $loai) {
-                continue;
-            }
-
-            // Cột "Kho": chỉ hiện kho của tôi.
-            $paramsKho = [];
-            $khoCot = self::dieuKienKho($khoCuaToi, '', $paramsKho);
-            $select = "SELECT p.*, '$loai' AS Loai,
-                (SELECT GROUP_CONCAT(DISTINCT d.TenKho ORDER BY d.TenKho SEPARATOR ', ')
-                 FROM ({$nguon['hang']}) d WHERE d.MaPhieu = p.Ma AND $khoCot) AS Kho
-                FROM ({$nguon['phieu']}) p WHERE ";
-            array_push($params, ...$paramsKho);
-
-            $where = ['1 = 1'];
-            foreach (['ma' => 'p.Ma LIKE ?', 'tu' => 'p.NgayLap >= ?', 'den' => 'DATE(p.NgayLap) <= ?'] as $key => $clause) {
-                if ($loc[$key] !== '') {
-                    $where[] = $clause;
-                    $params[] = $key === 'ma' ? '%' . $loc[$key] . '%' : $loc[$key];
-                }
-            }
-
-            // Phiếu phải có ít nhất một dòng hàng thuộc kho của tôi.
-            $hangWhere = ['d.MaPhieu = p.Ma', self::dieuKienKho($khoCuaToi, $loc['kho'], $params)];
-            if ($loc['hang'] !== '') {
-                $hangWhere[] = '(d.MaHang LIKE ? OR d.MaHangGoc LIKE ? OR d.TenHang LIKE ?)';
-                array_push($params, '%' . $loc['hang'] . '%', '%' . $loc['hang'] . '%', '%' . $loc['hang'] . '%');
-            }
-            $where[] = "EXISTS (SELECT 1 FROM ({$nguon['hang']}) d WHERE " . implode(' AND ', $hangWhere) . ')';
-
-            $selects[] = $select . implode(' AND ', $where);
+        $where = [self::dieuKienKho($khoCuaToi, $loc['kho'], $params)];
+        if ($loc['loai'] !== '') {
+            $where[] = 'p.loaiPhieu = ?';
+            $params[] = $loc['loai'];
         }
-        return TruyVan::query($db, implode(' UNION ALL ', $selects)
-            . ' ORDER BY NgayLap DESC, Ma DESC, Loai', $params)->fetchAll();
+        if (($loc['trangThai'] ?? '') !== '') {
+            $where[] = 'p.trangThai = ?';
+            $params[] = $loc['trangThai'];
+        }
+        if ($loc['ma'] !== '') {
+            // Tìm theo mã phiếu, mã lệnh điều phối hoặc mã chứng từ gốc (VD: YCXNL005).
+            $where[] = '(p.maPhieu LIKE ? OR p.maLenhDP LIKE ? OR COALESCE(ld.maYCXTP, ld.maYCXNL, ld.maYCCK,
+                ld.maBBHangLoi, ld.maBBHoanTra, ld.maYCNhapTP, ld.maDonNCC) LIKE ?)';
+            array_push($params, '%' . $loc['ma'] . '%', '%' . $loc['ma'] . '%', '%' . $loc['ma'] . '%');
+        }
+        if ($loc['tu'] !== '') {
+            $where[] = 'p.ngayLap >= ?';
+            $params[] = $loc['tu'];
+        }
+        if ($loc['den'] !== '') {
+            $where[] = 'DATE(p.ngayLap) <= ?';
+            $params[] = $loc['den'];
+        }
+        if ($loc['hang'] !== '') {
+            $where[] = "EXISTS (SELECT 1 FROM chitietnhapxuat c
+                LEFT JOIN bienthehanghoa b ON b.maBienThe = c.maBienThe
+                LEFT JOIN hanghoa h ON h.MaHang = b.maHangHoa
+                WHERE c.maPhieu = p.maPhieu AND (c.maBienThe LIKE ? OR h.MaHang LIKE ? OR h.TenHang LIKE ?))";
+            array_push($params, '%' . $loc['hang'] . '%', '%' . $loc['hang'] . '%', '%' . $loc['hang'] . '%');
+        }
+        return TruyVan::query($db, self::PHIEU . ' WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY p.ngayLap DESC, p.maPhieu DESC', $params)->fetchAll();
     }
 
-    /** Thông tin phiếu - chỉ khi phiếu có hàng thuộc kho của tôi. */
-    public static function phieu(mysqli $db, string $loai, string $id, array $khoCuaToi)
+    /** Thông tin phiếu - chỉ khi phiếu thuộc kho của tôi. */
+    public static function phieu(mysqli $db, string $id, array $khoCuaToi)
     {
         if (!$khoCuaToi) {
             return null;
         }
-        $nguon = self::NGUON[$loai];
         $params = [$id];
         $kho = self::dieuKienKho($khoCuaToi, '', $params);
-        return TruyVan::query($db, "SELECT p.* FROM ({$nguon['phieu']}) p WHERE p.Ma = ?
-            AND EXISTS (SELECT 1 FROM ({$nguon['hang']}) d WHERE d.MaPhieu = p.Ma AND $kho)", $params)->fetch();
+        return TruyVan::query($db, self::PHIEU . " WHERE p.maPhieu = ? AND $kho", $params)->fetch();
     }
 
-    /** Dòng hàng của phiếu thuộc kho của tôi. */
-    public static function hangHoa(mysqli $db, string $loai, string $id, array $khoCuaToi): array
+    /** Dòng hàng của phiếu (gọi sau khi đã kiểm tra phiếu thuộc kho của tôi). */
+    public static function hangHoa(mysqli $db, string $id): array
     {
-        if (!$khoCuaToi) {
-            return [];
-        }
-        $params = [$id];
-        $kho = self::dieuKienKho($khoCuaToi, '', $params);
-        return TruyVan::query($db, 'SELECT d.* FROM (' . self::NGUON[$loai]['hang'] . ") d
-            WHERE d.MaPhieu = ? AND $kho ORDER BY d.MaHang, d.MaKho", $params)->fetchAll();
+        return TruyVan::query($db, self::HANG . ' WHERE ct.maPhieu = ? ORDER BY ct.sttDong', [$id])->fetchAll();
     }
 }

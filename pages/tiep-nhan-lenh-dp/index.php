@@ -243,6 +243,8 @@ renderSidebar(
                                             $loaiHienThi = 'Xuất thành phẩm';
                                         } elseif (!empty($lenh['maYCXNL'])) {
                                             $loaiHienThi = 'Xuất nguyên liệu';
+                                        } elseif (!empty($lenh['maBBHangLoi'])) {
+                                            $loaiHienThi = 'Xử lý hàng lỗi';
                                         } else {
                                             $loaiHienThi = 'Xuất kho';
                                         }

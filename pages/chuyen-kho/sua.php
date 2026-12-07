@@ -82,12 +82,12 @@ renderSidebar(
                                     required><?php foreach ($warehouses as $w): ?>
                                         <option value="<?= h($w['maKho']) ?>" data-loai="<?= h(HangTrongKho::chuanHoa($w['loaiKho'])) ?>"
                                             <?= $form['maKhoXuat'] === $w['maKho'] ? 'selected' : '' ?>>
-                                            <?= h($w['tenKho']) ?> — <?= h($w['loaiKho']) ?></option><?php endforeach ?>
+                                            <?= h($w['tenKho']) ?></option><?php endforeach ?>
                                 </select></label><label>Kho nhập <em>*</em> <small class="hint">(cùng loại với kho xuất)</small><select name="maKhoNhap" id="destination"
                                     required><option value="">— Chọn kho nhập —</option><?php foreach ($warehouses as $w): ?>
                                         <option value="<?= h($w['maKho']) ?>" data-loai="<?= h(HangTrongKho::chuanHoa($w['loaiKho'])) ?>"
                                             <?= $form['maKhoNhap'] === $w['maKho'] ? 'selected' : '' ?>>
-                                            <?= h($w['tenKho']) ?> — <?= h($w['loaiKho']) ?></option><?php endforeach ?>
+                                            <?= h($w['tenKho']) ?></option><?php endforeach ?>
                                 </select></label></div>
                         <label>Lý do chuyển kho <em>*</em><textarea name="lyDoChuyen" maxlength="500" rows="2" required
                                 placeholder="Nhập lý do điều chuyển hàng hóa…"><?= h($form['lyDoChuyen']) ?></textarea></label>
@@ -145,7 +145,7 @@ renderSidebar(
                             <tbody id="lines"></tbody>
                         </table>
                     </div>
-                    <div class="form-bottom"><span id="emptyHint"></span><span>Lập yêu cầu chưa làm thay đổi tồn kho.</span>
+                    <div class="form-bottom"><span id="emptyHint"></span><span>Lập yêu cầu chưa làm thay đổi tồn kho; tồn kho chỉ đổi khi Ban Giám đốc phê duyệt.</span>
                     </div>
                 </section>
                 <?php if (!$readonly): ?>

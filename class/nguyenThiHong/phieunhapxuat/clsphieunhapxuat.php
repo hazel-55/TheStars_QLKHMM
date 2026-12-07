@@ -53,7 +53,8 @@ class PhieuNhapXuat
         return match ($lenh['loaiNghiepVu']) {
             'NHAP' => 'Nhập kho',
             'XUAT' => !empty($lenh['maYCXTP']) ? 'Xuất thành phẩm'
-                : (!empty($lenh['maYCXNL']) ? 'Xuất nguyên liệu' : 'Xuất kho'),
+                : (!empty($lenh['maYCXNL']) ? 'Xuất nguyên liệu'
+                : (!empty($lenh['maBBHangLoi']) ? 'Xử lý hàng lỗi' : 'Xuất kho')),
             default => $lenh['loaiNghiepVu'],
         };
     }

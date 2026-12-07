@@ -22,15 +22,12 @@ function lsH($value): string
 }
 
 $loc = [];
-foreach (['loai', 'ma', 'tu', 'den', 'kho', 'hang'] as $key) {
+foreach (['loai', 'trangThai', 'ma', 'tu', 'den', 'kho', 'hang'] as $key) {
     $loc[$key] = is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
 }
 $id = is_string($_GET['id'] ?? null) ? trim($_GET['id']) : '';
 $coChiTiet = $id !== '';
 $locQuayLai = $loc;
-if ($coChiTiet) {
-    $locQuayLai['loai'] = is_string($_GET['loaiLoc'] ?? null) ? $_GET['loaiLoc'] : '';
-}
 $locQuayLai = array_filter($locQuayLai, static fn($value) => $value !== '');
 $urlDanhSach = 'index.php' . ($locQuayLai ? '?' . http_build_query($locQuayLai) : '');
 $sessionId = $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '';
@@ -57,12 +54,15 @@ try {
     if ($loc['loai'] !== '' && !isset(LichSuNhapXuat::LOAI[$loc['loai']])) {
         throw new DomainException('Loại phiếu không hợp lệ.');
     }
+    if ($loc['trangThai'] !== '' && !isset(LichSuNhapXuat::TRANG_THAI[$loc['trangThai']])) {
+        throw new DomainException('Trạng thái không hợp lệ.');
+    }
     if ($coChiTiet) {
-        if ($loc['loai'] === '' || !($record = LichSuNhapXuat::phieu($conn, $loc['loai'], $id, $khoCuaToi))) {
+        if (!($record = LichSuNhapXuat::phieu($conn, $id, $khoCuaToi))) {
             http_response_code(404);
             throw new DomainException('Không tìm thấy phiếu.');
         }
-        $details = LichSuNhapXuat::hangHoa($conn, $loc['loai'], $id, $khoCuaToi);
+        $details = LichSuNhapXuat::hangHoa($conn, $id);
     } else {
         foreach (['tu', 'den'] as $key) {
             if ($loc[$key] !== '') {
@@ -119,7 +119,7 @@ renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bot
 
     <?php if ($user && !$coChiTiet): ?>
         <section class="card">
-            <div class="card-title"><h2>Tra cứu phiếu yêu cầu nhập / xuất</h2></div>
+            <div class="card-title"><h2>Tra cứu phiếu nhập / xuất kho</h2></div>
             <form method="get" class="ls-filters">
                 <label>Loại phiếu
                     <select name="loai">
@@ -129,7 +129,15 @@ renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bot
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label>Mã phiếu<input type="search" name="ma" maxlength="20" placeholder="VD: YCXNL003" value="<?= lsH($loc['ma']) ?>"></label>
+                <label>Trạng thái
+                    <select name="trangThai">
+                        <option value="">Tất cả</option>
+                        <?php foreach (LichSuNhapXuat::TRANG_THAI as $key => $label): ?>
+                            <option value="<?= lsH($key) ?>" <?= $loc['trangThai'] === $key ? 'selected' : '' ?>><?= lsH($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <label>Mã phiếu / lệnh / chứng từ<input type="search" name="ma" maxlength="30" placeholder="VD: PX260002, YCXNL005" value="<?= lsH($loc['ma']) ?>"></label>
                 <label>Từ ngày lập<input type="date" name="tu" value="<?= lsH($loc['tu']) ?>"></label>
                 <label>Đến ngày lập<input type="date" name="den" value="<?= lsH($loc['den']) ?>"></label>
                 <label>Kho
@@ -151,17 +159,20 @@ renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bot
                 <div class="card-title"><h2>Danh sách phiếu (<?= count($rows) ?>)</h2></div>
                 <?php if ($rows): ?>
                     <div class="table-wrap"><table>
-                        <thead><tr><th>Mã phiếu</th><th>Loại</th><th>Ngày lập</th><th>Kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                        <thead><tr><th>Mã phiếu</th><th>Loại</th><th>Nghiệp vụ</th><th>Chứng từ gốc</th><th>Lệnh điều phối</th><th>Ngày lập</th><th>Kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                         <tbody>
                         <?php foreach ($rows as $row):
-                            $link = ['id' => $row['Ma'], 'loai' => $row['Loai'], 'loaiLoc' => $loc['loai']] + $locQuayLai;
+                            $link = ['id' => $row['Ma']] + $locQuayLai;
                         ?>
                             <tr>
                                 <td><?= lsH($row['Ma']) ?></td>
-                                <td><?= lsH(LichSuNhapXuat::LOAI[$row['Loai']]) ?></td>
+                                <td><?= lsH(LichSuNhapXuat::LOAI[$row['Loai']] ?? $row['Loai']) ?></td>
+                                <td><?= lsH($row['NghiepVu']) ?></td>
+                                <td><?= lsH($row['ChungTuGoc'] ?? '—') ?></td>
+                                <td><?= lsH($row['maLenhDP']) ?></td>
                                 <td><?= lsH($row['NgayLap'] ?? '—') ?></td>
                                 <td><?= lsH($row['Kho'] ?? '—') ?></td>
-                                <td><?= lsH($row['TrangThai'] ?? 'Chưa ghi nhận') ?></td>
+                                <td><?= lsH(LichSuNhapXuat::tenTrangThai($row['TrangThai'])) ?></td>
                                 <td><a href="?<?= lsH(http_build_query($link)) ?>">Chi tiết</a></td>
                             </tr>
                         <?php endforeach; ?>
@@ -176,15 +187,15 @@ renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bot
         <section class="card">
             <div class="card-title"><h2>Phiếu <?= lsH($record['Ma']) ?></h2></div>
             <dl class="ls-info">
-                <div><dt>Loại phiếu</dt><dd><?= lsH(LichSuNhapXuat::LOAI[$loc['loai']]) ?></dd></div>
+                <div><dt>Loại phiếu</dt><dd><?= lsH(LichSuNhapXuat::LOAI[$record['Loai']] ?? $record['Loai']) ?></dd></div>
+                <div><dt>Nghiệp vụ</dt><dd><?= lsH($record['NghiepVu']) ?></dd></div>
+                <div><dt>Chứng từ gốc</dt><dd><?= lsH($record['ChungTuGoc'] ?? '—') ?></dd></div>
+                <div><dt>Lệnh điều phối</dt><dd><?= lsH($record['maLenhDP']) ?></dd></div>
+                <div><dt>Kho</dt><dd><?= lsH($record['Kho']) ?></dd></div>
+                <div><dt>Người lập</dt><dd><?= lsH($record['NguoiLap'] ?? '—') ?></dd></div>
                 <div><dt>Ngày lập</dt><dd><?= lsH($record['NgayLap'] ?? '—') ?></dd></div>
-                <div><dt>Trạng thái</dt><dd><?= lsH($record['TrangThai'] ?? 'Chưa ghi nhận') ?></dd></div>
-                <?php if ($loc['loai'] === 'XUAT'): ?>
-                    <div><dt>Kế hoạch sản xuất</dt><dd><?= lsH($record['MaKeHoach'] ?? '—') ?></dd></div>
-                <?php else: ?>
-                    <div><dt>Ngày hoàn thành sản xuất</dt><dd><?= lsH($record['NgayHoanThanhSanXuat'] ?? '—') ?></dd></div>
-                    <div><dt>Mô tả</dt><dd><?= lsH($record['MoTa'] ?: '—') ?></dd></div>
-                <?php endif; ?>
+                <div><dt>Trạng thái</dt><dd><?= lsH(LichSuNhapXuat::tenTrangThai($record['TrangThai'])) ?></dd></div>
+                <div><dt>Thời gian xác nhận</dt><dd><?= lsH($record['thoiGianXacNhan'] ?? '—') ?></dd></div>
                 <div><dt>Ghi chú</dt><dd><?= lsH($record['GhiChu'] ?: '—') ?></dd></div>
             </dl>
         </section>
@@ -192,15 +203,20 @@ renderSidebar($roleConfig['items'], 'lich-su-nhap-xuat', $role, $menuConfig['bot
             <div class="card-title"><h2>Chi tiết hàng hóa</h2></div>
             <?php if ($details): ?>
                 <div class="table-wrap"><table>
-                    <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng yêu cầu</th><th>Đơn vị</th><th>Kho</th></tr></thead>
+                    <thead><tr><th>STT</th><th>Biến thể</th><th>Mã hàng</th><th>Tên hàng</th><th>Màu / Cỡ</th><th>Vị trí</th><th>SL theo lệnh</th><th>SL thực tế</th><th>Đơn vị</th><th>Ghi chú</th></tr></thead>
                     <tbody>
                     <?php foreach ($details as $row): ?>
                         <tr>
+                            <td><?= lsH($row['sttDong']) ?></td>
+                            <td><?= lsH($row['maBienThe'] ?? '—') ?></td>
                             <td><?= lsH($row['MaHang'] ?? '—') ?></td>
                             <td><?= lsH($row['TenHang'] ?? '—') ?></td>
-                            <td><?= lsH(TruyVan::soLuong($row['SoLuong'])) ?></td>
+                            <td><?= lsH(trim(($row['mauSac'] ?? '') . ' / ' . ($row['kichThuoc'] ?? ''), ' /') ?: '—') ?></td>
+                            <td><?= lsH($row['maViTri'] ?? '—') ?></td>
+                            <td><?= lsH(TruyVan::soLuong($row['soLuongTheoLenh'])) ?></td>
+                            <td><?= lsH($row['soLuongThucTe'] === null ? 'Chưa nhập' : TruyVan::soLuong($row['soLuongThucTe'])) ?></td>
                             <td><?= lsH($row['DonViTinh'] ?? '—') ?></td>
-                            <td><?= lsH($row['TenKho'] ?? 'Chưa ghi nhận') ?></td>
+                            <td><?= lsH($row['ghiChu'] ?: '—') ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

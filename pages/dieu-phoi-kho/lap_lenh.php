@@ -70,7 +70,8 @@ if ($maKho === '') {
 $danhSachLoai = [
     'Xuất thành phẩm',
     'Xuất nguyên liệu',
-    'Nhập thành phẩm'
+    'Nhập thành phẩm',
+    DieuPhoiKho::XU_LY_HANG_LOI
 ];
 
 if (!in_array($loaiNghiepVu, $danhSachLoai, true)) {

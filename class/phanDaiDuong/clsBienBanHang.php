@@ -139,9 +139,9 @@ class BienBanHang
                 // Lập mới: BBHL... (hàng lỗi) hoặc BBHT... (hoàn trả).
                 $id = TruyVan::maTiepTheo($db, 'bienbanhanghoantra', 'MaBienBan', $hangLoi ? 'BBHL' : 'BBHT');
                 TruyVan::query($db, "INSERT INTO bienbanhanghoantra
-                    (MaBienBan, MoTa, LoaiBienBan, TrangThai, MaNguoiLap, NgayLap)
-                    VALUES (?, ?, ?, 'NHAP', ?, CURRENT_TIMESTAMP)",
-                    [$id, $hangLoi ? 'Đề xuất xử lý hàng lỗi' : '', $loai, $nguoiLap]);
+                    (MaBienBan, MoTa, LoaiBienBan, TrangThai, MaNguoiLap, NgayLap, NgayHoanTra)
+                    VALUES (?, ?, ?, 'NHAP', ?, CURRENT_TIMESTAMP, IF(? = 'HOAN_TRA', CURDATE(), NULL))",
+                    [$id, $hangLoi ? 'Đề xuất xử lý hàng lỗi' : '', $loai, $nguoiLap, $loai]);
             }
 
             if ($action === 'cancel') {
@@ -223,14 +223,14 @@ class BienBanHang
     }
 
     /**
-     * Lưu thông tin hồ sơ hoàn trả (đơn hàng, khách hàng, ngày trả, lý do) và các dòng hàng.
+     * Lưu thông tin hồ sơ hoàn trả (đơn hàng, khách hàng, lý do) và các dòng hàng.
+     * Ngày hoàn trả không nhập tay: tự lấy ngày lập biên bản (giữ nguyên nếu đã có).
      * Khi gửi kiểm định ($gui) thì mọi thông tin là bắt buộc.
      */
     private static function luuHoanTra(mysqli $db, string $id, array $input, bool $gui): void
     {
         $text = static fn($key) => is_string($input[$key] ?? null) ? trim($input[$key]) : '';
         $maDon = $text('maDonHang');
-        $ngay = $text('ngayHoanTra');
         $lyDo = $text('lyDoHoanTra');
         if (mb_strlen($lyDo) > 200) {
             throw new DomainException('Lý do hoàn trả tối đa 200 ký tự.');
@@ -245,24 +245,12 @@ class BienBanHang
             }
             $khach = mb_substr($don['khachHang'], 0, 100);
         }
-        if ($ngay !== '') {
-            $d = DateTime::createFromFormat('!Y-m-d', $ngay);
-            if (!$d || $d->format('Y-m-d') !== $ngay) {
-                throw new DomainException('Ngày hoàn trả không hợp lệ.');
-            }
-            if ($ngay > date('Y-m-d')) {
-                throw new DomainException('Ngày hoàn trả không được sau ngày hôm nay.');
-            }
-            if ($don && $ngay < substr((string) $don['ngayDat'], 0, 10)) {
-                throw new DomainException('Ngày hoàn trả không được trước ngày đặt hàng ('
-                    . date('d/m/Y', strtotime($don['ngayDat'])) . ').');
-            }
+        if ($gui && ($maDon === '' || $lyDo === '')) {
+            throw new DomainException('Chọn đơn hàng và nhập lý do hoàn trả trước khi gửi kiểm định.');
         }
-        if ($gui && ($maDon === '' || $ngay === '' || $lyDo === '')) {
-            throw new DomainException('Chọn đơn hàng, nhập ngày hoàn trả và lý do hoàn trả trước khi gửi kiểm định.');
-        }
-        TruyVan::query($db, 'UPDATE bienbanhanghoantra SET MaDonHang = ?, KhachHang = ?, NgayHoanTra = ?, MoTa = ?
-            WHERE MaBienBan = ?', [$maDon ?: null, $khach ?: null, $ngay ?: null, $lyDo, $id]);
+        TruyVan::query($db, 'UPDATE bienbanhanghoantra SET MaDonHang = ?, KhachHang = ?,
+            NgayHoanTra = COALESCE(NgayHoanTra, CURDATE()), MoTa = ?
+            WHERE MaBienBan = ?', [$maDon ?: null, $khach ?: null, $lyDo, $id]);
 
         TruyVan::query($db, 'DELETE FROM chitiethanghoantra WHERE MaBienBan = ?', [$id]);
         $seen = [];
@@ -274,7 +262,7 @@ class BienBanHang
             $ma = trim(is_string($row['bienThe'] ?? null) ? $row['bienThe'] : '');
             $qty = trim(is_string($row['sl'] ?? null) ? $row['sl'] : '');
             $note = trim(is_string($row['ghiChu'] ?? null) ? $row['ghiChu'] : '');
-            if ($ma === '' && $qty === '' && $note === '') {
+            if ($ma === '' && $qty === '') {
                 continue; // dòng trống
             }
             // Nhận mã biến thể; hồ sơ cũ chưa có biến thể thì nhận mã hàng.
@@ -311,7 +299,7 @@ class BienBanHang
                 VALUES (?, ?, ?, ?, ?)', [$id, $hang['MaHang'], $qty, $hang['maBienThe'], $note]);
         }
         if ($gui && !$seen) {
-            throw new DomainException('Thêm ít nhất một hàng hóa hoàn trả.');
+            throw new DomainException('Đơn hàng chưa có hàng hóa để hoàn trả.');
         }
     }
 

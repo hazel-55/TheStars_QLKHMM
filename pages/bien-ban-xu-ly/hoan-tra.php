@@ -1,8 +1,9 @@
 <?php
 /**
  * Phần nhập của biên bản hàng hoàn trả (nhúng trong pages/bien-ban-xu-ly/index.php).
- * Dùng biến của index.php: $record, $details, $thanhPham, $donHang.
- * Mã đơn hàng chọn từ bảng donhangkhachhang; khách hàng tự lấy theo đơn; hàng hoàn trả chỉ gồm hàng có trong đơn.
+ * Dùng biến của index.php: $record, $donHang.
+ * Mã đơn hàng chọn từ bảng donhangkhachhang; khách hàng tự lấy theo đơn; hàng hoàn trả tự hiện theo đơn.
+ * Ngày hoàn trả tự lấy ngày lập biên bản (không nhập tay).
  */
 $htValue = static function (string $field, string $column) use ($record): string {
     if (is_string($_POST[$field] ?? null)) {
@@ -10,46 +11,33 @@ $htValue = static function (string $field, string $column) use ($record): string
     }
     return (string) ($record[$column] ?? '');
 };
-if (is_array($_POST['ht'] ?? null)) {
-    $htRows = array_values(array_filter($_POST['ht'], 'is_array'));
-} else {
-    $htRows = array_map(static fn($r) => [
-        'bienThe' => $r['MaBienThe'] ?: $r['MaHang'],
-        'sl' => TruyVan::soLuongNhap($r['SoLuong']),
-        'ghiChu' => $r['GhiChu'] ?? '',
-    ], $details);
-}
-if (!$htRows) {
-    $htRows = [['bienThe' => '', 'sl' => '', 'ghiChu' => '']];
-}
-$htName = [];
-foreach ($thanhPham as $p) {
-    $htName[$p['maBienThe']] = $p['TenHang'] . ' · ' . $p['mauSac'] . ' / ' . $p['kichThuoc'] . ' (' . $p['DonViTinh'] . ')';
-}
-foreach ($details as $d) {
-    $htName[$d['MaBienThe'] ?: $d['MaHang']] ??= $d['TenHang'] . ' (' . $d['DonViTinh'] . ')';
-}
 $htDon = $htValue('maDonHang', 'MaDonHang');
+// Dữ liệu đơn hàng cho JS: khách hàng + hàng đã mua (tên, số lượng đã mua).
 $htDonData = [];
 foreach ($donHang as $ma => $d) {
     $hang = [];
     foreach ($d['hang'] as $bt => $h) {
-        $hang[$bt] = $h['TenHang'] . ' · ' . $h['mauSac'] . ' / ' . $h['kichThuoc'] . ' (' . $h['DonViTinh'] . ') — đã mua ' . (int) $h['soLuong'];
+        $hang[$bt] = [
+            'ten' => $h['TenHang'] . ' · ' . $h['mauSac'] . ' / ' . $h['kichThuoc'],
+            'donVi' => (string) $h['DonViTinh'],
+            'daMua' => (int) $h['soLuong'],
+        ];
     }
     $htDonData[$ma] = ['khachHang' => $d['khachHang'], 'hang' => $hang];
 }
-// Một biến thể có thể nằm ở nhiều đơn với số lượng khác nhau: tên hiển thị lấy theo đơn đang chọn.
-foreach ($htDonData[$htDon]['hang'] ?? [] as $bt => $ten) {
-    $htName[$bt] = $ten;
+// Dòng hàng hiển thị = toàn bộ hàng của đơn đang chọn.
+$htRows = [];
+foreach ($htDonData[$htDon]['hang'] ?? [] as $bt => $h) {
+    $htRows[] = ['bienThe' => $bt] + $h;
 }
-$htRow = static function ($i, array $row) use ($htName): string {
-    $ma = (string) ($row['bienThe'] ?? '');
+$htRow = static function ($i, array $row): string {
+    // Toàn bộ hàng của đơn được đưa vào biên bản (không chọn, không nhập).
     return '<tr>'
-        . '<td><input name="ht[' . $i . '][bienThe]" list="bbh-thanhpham" value="' . bbh($ma) . '" placeholder="Gõ mã / tên hàng để tìm" autocomplete="off" aria-label="Hàng hoàn trả">'
-        . '<small class="bbh-ht-name">' . bbh($htName[$ma] ?? '') . '</small></td>'
-        . '<td><input type="number" name="ht[' . $i . '][sl]" min="1" step="1" value="' . bbh($row['sl'] ?? '') . '" aria-label="Số lượng"></td>'
-        . '<td><input name="ht[' . $i . '][ghiChu]" maxlength="300" value="' . bbh($row['ghiChu'] ?? '') . '" placeholder="Tình trạng hàng" aria-label="Ghi chú"></td>'
-        . '<td><button type="button" class="remove" data-bbh-ht-remove aria-label="Xóa dòng">×</button></td>'
+        . '<td><input type="hidden" name="ht[' . $i . '][bienThe]" value="' . bbh($row['bienThe']) . '">'
+        . bbh($row['bienThe']) . '</td><td>' . bbh($row['ten']) . '</td>'
+        // Số lượng hoàn trả tự lấy bằng số lượng đã mua trong đơn (không nhập tay).
+        . '<td class="num"><input type="hidden" name="ht[' . $i . '][sl]" value="' . bbh($row['daMua']) . '">'
+        . bbh($row['daMua']) . ' ' . bbh($row['donVi']) . '</td>'
         . '</tr>';
 };
 ?>
@@ -66,24 +54,15 @@ $htRow = static function ($i, array $row) use ($htName): string {
         </select>
     </label>
     <label><span>Khách hàng</span><input id="bbh-khach" value="<?= bbh($donHang[$htDon]['khachHang'] ?? ($record['KhachHang'] ?? '')) ?>" readonly placeholder="Tự điền theo đơn hàng"></label>
-    <label><span>Ngày hoàn trả <em>*</em></span><input type="date" name="ngayHoanTra" max="<?= date('Y-m-d') ?>" value="<?= bbh($htValue('ngayHoanTra', 'NgayHoanTra')) ?>"></label>
     <label class="bbh-ht-wide"><span>Lý do hoàn trả <em>*</em></span><textarea name="lyDoHoanTra" rows="2" maxlength="200"><?= bbh($htValue('lyDoHoanTra', 'MoTa')) ?></textarea></label>
 </div>
 
-<datalist id="bbh-thanhpham">
-    <?php foreach ($htDonData[$htDon]['hang'] ?? [] as $bt => $ten): ?>
-        <option value="<?= bbh($bt) ?>"><?= bbh($ten) ?></option>
-    <?php endforeach; ?>
-</datalist>
-
 <div class="table-wrap"><table class="bbh-ht">
-    <thead><tr><th>Hàng hoàn trả (mã biến thể)</th><th>Số lượng</th><th>Ghi chú</th><th></th></tr></thead>
-    <tbody id="bbh-ht-rows" data-next="<?= count($htRows) ?>">
+    <thead><tr><th>Mã biến thể</th><th>Hàng hóa</th><th class="num">Số lượng hoàn trả</th></tr></thead>
+    <tbody id="bbh-ht-rows">
         <?php foreach ($htRows as $i => $row): ?><?= $htRow($i, $row) ?><?php endforeach; ?>
+        <?php if (!$htRows): ?><tr class="bbh-ht-empty"><td colspan="3" class="muted">Chọn đơn hàng để hiện danh sách hàng.</td></tr><?php endif; ?>
     </tbody>
 </table></div>
-<template id="bbh-ht-template"><?= $htRow('__i__', []) ?></template>
-<p class="bbh-ht-tools"><button type="button" id="bbh-ht-add">+ Thêm hàng</button>
-    <span class="muted">Chọn đơn hàng trước, sau đó gõ mã hoặc tên hàng và chọn trong danh sách hàng của đơn.</span></p>
-<script>window.BBH_DON = <?= json_encode($htDonData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-window.BBH_TEN_HANG = <?= json_encode($htName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
+<p class="bbh-ht-tools"><span class="muted">Hàng hoàn trả và số lượng tự hiện theo đơn hàng đã chọn.</span></p>
+<script>window.BBH_DON = <?= json_encode($htDonData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>

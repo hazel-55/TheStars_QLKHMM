@@ -133,6 +133,13 @@ if ($soPhieuNhapThanhPham > 0) {
     $tongLoaiNghiepVu++;
 }
 
+foreach ($danhSachYeuCau as $yeuCau) {
+    if (($yeuCau['loaiNghiepVu'] ?? '') === 'Xử lý hàng lỗi') {
+        $tongLoaiNghiepVu++;
+        break;
+    }
+}
+
 /* =====================================
    6. THÔNG BÁO
 ===================================== */
@@ -357,6 +364,16 @@ renderSidebar(
                                 : '' ?>>
 
                             Nhập thành phẩm
+
+                        </option>
+
+                        <option
+                            value="Xử lý hàng lỗi"
+                            <?= $loaiNghiepVu === 'Xử lý hàng lỗi'
+                                ? 'selected'
+                                : '' ?>>
+
+                            Xử lý hàng lỗi
 
                         </option>
 

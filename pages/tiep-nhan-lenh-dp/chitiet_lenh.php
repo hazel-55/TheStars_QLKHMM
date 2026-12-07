@@ -115,7 +115,8 @@ $loaiNghiepVu = $lenh['loaiNghiepVu'] ?? '';
 
 if ($loaiNghiepVu === 'XUAT') {
     $tenLoaiNghiepVu = !empty($lenh['maYCXNL']) ? 'Xuất nguyên liệu'
-        : (!empty($lenh['maYCXTP']) ? 'Xuất thành phẩm' : 'Xuất kho');
+        : (!empty($lenh['maYCXTP']) ? 'Xuất thành phẩm'
+        : (!empty($lenh['maBBHangLoi']) ? 'Xử lý hàng lỗi' : 'Xuất kho'));
 } elseif ($loaiNghiepVu === 'NHAP') {
     $tenLoaiNghiepVu = 'Nhập kho';
 } else {
