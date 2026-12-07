@@ -18,30 +18,63 @@ function kienVerifyCsrf(): void {
     }
 }
 function kiemCsrfSafe(): string {return (string)($_SESSION['kien_csrf'] ?? '');}
-function kienLocal(): bool {return in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true);}
-function kienUser(clsLapPhieuKiemKe $model): array {
-    // Hợp đồng phiên đăng nhập cần thống nhất với phần đăng nhập của Kiệt.
-    $id = (string)($_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? '');
-    // Chỉ bật thử nghiệm bằng KIEN_LOCAL_DEMO=1 trên WAMP; không tự cấp quyền mặc định.
-    // Tạm chạy thử trên localhost khi chưa tích hợp đăng nhập chung.
-    if ($id === '' && kienLocal()) {
-    $id = 'BKK001';
-    }
-    $user = $id !== '' ? $model->nguoiDung($id) : null;
-    if (!$user || !in_array($user['vaiTro'], ['BKK','Ban kiểm kê'], true)) {
-        http_response_code(403);
-        echo '<!doctype html><meta charset="utf-8"><title>Đăng nhập BKK</title><div style="font:16px Arial;max-width:580px;margin:70px auto;padding:24px;border:1px solid #ccc;border-radius:12px">';
-        echo '<h2>Chưa đăng nhập với quyền Ban kiểm kê</h2><p>UC này yêu cầu phiên đăng nhập BKK hợp lệ.</p>';
-        if (kienLocal()) echo '<p>Đăng nhập chung chưa sẵn sàng: có thể bật KIEN_LOCAL_DEMO=1 trong .env để thử riêng BKK001 trên localhost.</p>';
-        echo '</div>';
+function kienRequireSession(string $role): string
+{
+    global $baseUrl;
+    header('Cache-Control: no-store');
+
+    $id = $_SESSION['maNguoiDung'] ?? '';
+    if (empty($_SESSION['daDangNhap']) || !is_string($id) || $id === '') {
+        header('Location: ' . $baseUrl . '/index.php');
         exit;
     }
+
+    $now = time();
+    $lastActivity = $_SESSION['thoiGianHoatDong'] ?? $_SESSION['thoiGianDangNhap'] ?? $now;
+    if ($now - $lastActivity >= 1800) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        header('Location: ' . $baseUrl . '/index.php?phienHetHan=1');
+        exit;
+    }
+
+    if (($_SESSION['vaiTro'] ?? '') !== $role) {
+        kienForbidden();
+    }
+
+    return $id;
+}
+
+function kienForbidden(): never
+{
+    http_response_code(403);
+    exit('Bạn không có quyền truy cập chức năng này.');
+}
+
+function kienConfirmUser(?array $user): array
+{
+    if (!$user) {
+        kienForbidden();
+    }
+
+    $_SESSION['thoiGianHoatDong'] = time();
     return $user;
 }
+
+function kienUser(clsLapPhieuKiemKe $model, string $id): array
+{
+    $user = $model->nguoiDung($id);
+    return kienConfirmUser(($user['vaiTro'] ?? '') === 'BKK' ? $user : null);
+}
+
+function kienRenderLayout(string $title, string $name, string $role, string $activeMenu, array $menu): void
+{
+    $roleConfig = $menu['roles'][$role];
+    renderHeader($title, $name, $roleConfig['roleName'], $menu['baseUrl']);
+    renderSidebar($roleConfig['items'], $activeMenu, $roleConfig['roleName'], $menu['bottomItems'] ?? []);
+}
+
 function kienLayoutStart(string $title, array $user, array $menu, string $baseUrl): void {
-    $items = [['key'=>'kiem-ke','label'=>'Lập phiếu kiểm kê','url'=>$baseUrl.'/pages/lap-phieu-kiem-ke/index.php','icon'=>'▤'],
-              ['key'=>'tao-phieu','label'=>'Tạo phiếu mới','url'=>$baseUrl.'/pages/lap-phieu-kiem-ke/phieu.php','icon'=>'+']];
-    renderHeader($title, $user['hoTen'], 'Ban kiểm kê', $baseUrl);
-    renderSidebar($items, 'kiem-ke', 'Ban kiểm kê', $menu['bottomItems'] ?? []);
+    kienRenderLayout($title, $user['hoTen'], 'BKK', 'lap-phieu-kiem-ke', $menu);
     echo '<link rel="stylesheet" href="'.kienH($baseUrl.'/assets/css/lap-phieu-kiem-ke.css?v=1').'">';
 }

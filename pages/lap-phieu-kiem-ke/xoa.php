@@ -1,9 +1,10 @@
 <?php
 require __DIR__.'/bootstrap.php';
+$maNguoiDung = kienRequireSession('BKK');
 if ($_SERVER['REQUEST_METHOD']!=='POST') {http_response_code(405);exit;}
 try {
     kienVerifyCsrf();
-    $model=new clsLapPhieuKiemKe(kienDb());$user=kienUser($model);
+    $model=new clsLapPhieuKiemKe(kienDb());$user=kienUser($model, $maNguoiDung);
     $model->xoaBanNhap((string)($_POST['ma']??''),$user['maNguoiDung'],(int)($_POST['phienBan']??0));
     header('Location: index.php?ok=xoa');exit;
 } catch (InvalidArgumentException $e) {$_SESSION['kien_error']=$e->getMessage();}

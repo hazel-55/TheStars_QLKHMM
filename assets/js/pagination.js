@@ -48,13 +48,14 @@ function phanTrangDong(id, rows, hienDong = (row, visible) => { row.hidden = !vi
         }
         nav.append(pages);
         if (page < total) nav.append(button('Trang sau', '›', page + 1, 'common-pagination-next'));
-        if (focusPage) nav.querySelector('[aria-current="page"]').focus();
+        if (focusPage) nav.querySelector('[aria-current="page"]').focus({ preventScroll: true });
     }
 
     render();
-    return predicate => {
+    return (predicate, targetRow = null) => {
         filtered = rows.filter(predicate);
-        page = 1;
+        const targetIndex = targetRow ? filtered.indexOf(targetRow) : -1;
+        page = targetIndex < 0 ? 1 : Math.floor(targetIndex / pageSize) + 1;
         render();
         return filtered.length;
     };

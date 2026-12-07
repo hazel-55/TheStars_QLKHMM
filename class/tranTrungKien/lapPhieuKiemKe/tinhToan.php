@@ -20,6 +20,23 @@ function kienSoLuongSql(int $milli): string
     $n = abs($milli);
     return $sign . intdiv($n, 1000) . '.' . str_pad((string)($n % 1000), 3, '0', STR_PAD_LEFT);
 }
+function kienDocSoLuongNguyen($value, bool $allowBlank = false): ?int
+{
+    if ($value === null || (is_string($value) && trim($value) === '')) {
+        return kienDocSoLuong($value, $allowBlank);
+    }
+    if (!is_int($value) && !is_string($value)) {
+        throw new InvalidArgumentException('Nhập số nguyên từ 0 đến 2.147.483.647.');
+    }
+    if (!preg_match('/^(?:[0-9]{1,10}|[0-9]{1,3}(?: [0-9]{3}){1,3})(?:\.0{1,3})?$/D', trim((string)$value))) {
+        throw new InvalidArgumentException('Nhập số nguyên từ 0 đến 2.147.483.647.');
+    }
+    $quantity = (int) str_replace(' ', '', (string)$value);
+    if ($quantity > 2147483647) {
+        throw new InvalidArgumentException('Nhập số nguyên từ 0 đến 2.147.483.647.');
+    }
+    return $quantity;
+}
 function kienDinhDangSo($value): string
 {
     if ($value === null || $value === '') return '';

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../lapPhieuKiemKe/tinhToan.php';
 
 final class clsPheDuyetPhieuKiemKe
 {
@@ -111,7 +112,7 @@ final class clsPheDuyetPhieuKiemKe
     private function capNhatTon(string $ma, string $kho, string $id): void
     {
         $details = $this->db->execute_query(
-            'SELECT maBienThe, soLuongTonHeThong, phienBanTonLucChot, soLuongThucTeConLai
+            'SELECT maBienThe, soLuongThucTeConLai
              FROM chitietphieukiemke WHERE maPhieuKiemKe = ? ORDER BY maBienThe FOR UPDATE',
             [$ma]
         )->fetch_all(MYSQLI_ASSOC);
@@ -121,16 +122,16 @@ final class clsPheDuyetPhieuKiemKe
         foreach ($details as $detail) {
             $sku = $detail['maBienThe'];
             $stock = $this->db->execute_query(
-                'SELECT soLuongTon, COALESCE(phienBan, 0) AS phienBan FROM tonkho
+                'SELECT soLuongTon FROM tonkho
                  WHERE maKho = ? AND maBienThe = ? FOR UPDATE', [$kho, $sku]
             )->fetch_assoc();
-            if (!$stock || $stock['soLuongTon'] !== $detail['soLuongTonHeThong']
-                || (int)$stock['phienBan'] !== (int)$detail['phienBanTonLucChot']) {
-                throw new DomainException("Tồn kho của $sku đã thay đổi. Cần đối chiếu lại phiếu.");
+            if (!$stock) {
+                throw new DomainException("Không tìm thấy tồn kho của biến thể $sku trong kho $kho.");
             }
-            $after = $detail['soLuongThucTeConLai'];
-            if ($after === null || str_starts_with($after, '-')) {
-                throw new DomainException("Số lượng thực tế còn lại của $sku không hợp lệ.");
+            try {
+                $after = kienDocSoLuongNguyen($detail['soLuongThucTeConLai']);
+            } catch (InvalidArgumentException $e) {
+                throw new DomainException("Số lượng thực tế còn lại của $sku phải là số nguyên hợp lệ.", 0, $e);
             }
             $this->db->execute_query(
                 'UPDATE tonkho SET soLuongTon = ?, phienBan = COALESCE(phienBan, 0) + 1,

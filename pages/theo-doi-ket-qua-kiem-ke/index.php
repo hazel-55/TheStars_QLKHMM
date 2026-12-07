@@ -11,19 +11,7 @@ require_once __DIR__ . '/../../class/tranTrungKien/theoDoiKetQuaKiemKe/clsTheoDo
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-$maNguoiDung = (string) (
-    $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? ''
-);
-
-if ($maNguoiDung === '' && PHP_SAPI === 'cli-server'
-    && kienLocal() && getenv('KIEN_TEST_BAO_CAO') === '1') {
-    $maNguoiDung = 'NVQL001';
-}
-
-if ($maNguoiDung === '') {
-    http_response_code(403);
-    exit('Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
-}
+$maNguoiDung = kienRequireSession('QUAN_LY_KHO');
 
 $maKho = trim((string) ($_GET['kho'] ?? ''));
 $maPhieu = trim((string) ($_GET['ma'] ?? ''));
@@ -36,16 +24,13 @@ if (!in_array($trangThai, $cacTrangThai, true)) {
 
 try {
     $model = new clsTheoDoiKetQuaKiemKe(kienDb());
-    $user = $model->quanLyKho($maNguoiDung);
-
-    if (!$user) {
-        http_response_code(403);
-        exit('Tài khoản hiện tại chưa có quyền Quản lý kho.');
-    }
+    $user = kienConfirmUser($model->quanLyKho($maNguoiDung));
 
     $cacKho = $model->khoPhuTrach($maNguoiDung);
-    $danhSach = $model->danhSach($maNguoiDung, $maKho, $trangThai);
-
+    if ($maKho !== '' && !in_array($maKho, array_column($cacKho, 'MaKho'), true)) {
+        http_response_code(403);
+        exit('Kho này nằm ngoài phạm vi phụ trách.');
+    }
     $phieu = null;
     $chiTiet = [];
     $giaiTrinhChung = [];
@@ -59,6 +44,8 @@ try {
         } else {
             http_response_code(404);
         }
+    } else {
+        $danhSach = $model->danhSach($maNguoiDung, $maKho, $trangThai);
     }
 } catch (mysqli_sql_exception $e) {
     error_log($e->getMessage());
@@ -67,10 +54,9 @@ try {
 }
 
 $cotSoLuong = [
-    'soLuongTonHeThong' => 'Tồn đã chốt',
-    'soLuongThucTe' => 'Kiểm thực tế',
+    'soLuongTonHeThong' => 'Số lượng tồn kho',
+    'soLuongThucTeConLai' => 'Thực đếm',
     'soLuongHangLoiTieuHuy' => 'Tiêu hủy',
-    'soLuongThucTeConLai' => 'Thực tế còn lại',
     'soLuongChenhLech' => 'Chênh lệch'
 ];
 
@@ -79,32 +65,10 @@ $cotGiaiTrinh = [
     'lyDoChenhLech' => 'Lý do chênh lệch',
     'lyDoTieuHuy' => 'Lý do tiêu hủy',
     'hinhThucTieuHuy' => 'Hình thức tiêu hủy',
-    'noiDungGiaiTrinh' => 'Giải trình'
+    'noiDungGiaiTrinh' => 'Ghi chú thêm'
 ];
 
-$menuChung = $menuConfig['roles']['QUAN_LY_KHO']['items'] ?? [];
-$urlQLK = $baseUrl . '/pages/bao-cao-ton-kho/index.php';
-
-$mucQLK = [
-    [
-        'key' => 'kiem-ke',
-        'label' => 'Theo dõi kết quả kiểm kê',
-        'url' => $urlQLK . '?tab=kiem-ke',
-        'icon' => '▤'
-    ],
-    [
-        'key' => 'bao-cao',
-        'label' => 'Báo cáo tồn kho và nhập/xuất',
-        'url' => $urlQLK . '?tab=bao-cao',
-        'icon' => '▤'
-    ]
-];
-
-$viTriTrangChu = array_search('trang-chu', array_column($menuChung, 'key'), true);
-array_splice($menuChung, $viTriTrangChu === false ? 0 : $viTriTrangChu + 1, 0, $mucQLK);
-
-renderHeader('Theo dõi kết quả kiểm kê', $user['HoTen'], 'Quản lý kho', $baseUrl);
-renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'] ?? []);
+kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KHO', 'theo-doi-ket-qua-kiem-ke', $menuConfig);
 ?>
 
 <link rel="stylesheet" href="<?= kienH($baseUrl) ?>/assets/css/phe-duyet-kiem-ke.css">
@@ -113,6 +77,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
 <div class="bgd-page">
     <h1>Theo dõi kết quả kiểm kê</h1>
 
+    <?php if ($maPhieu === ''): ?>
     <section class="bgd-card">
         <header class="bgd-card-head">
             <h2>Phiếu đã xử lý</h2>
@@ -147,8 +112,8 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
             <button type="submit" class="bgd-primary">Lọc phiếu</button>
         </form>
 
-        <div class="bgd-scroll">
-            <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
+        <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
+        <div class="bgd-scroll<?= $phanTrang['tongTrang'] > 1 ? ' bgd-paged' : '' ?>">
             <table aria-label="Danh sách kết quả kiểm kê">
                 <thead>
                     <tr>
@@ -166,12 +131,13 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                         'tab' => 'kiem-ke',
                         'kho' => $maKho,
                         'trangThai' => $trangThai,
+                        'page' => $phanTrang['trang'],
                         'ma' => $dong['maPhieuKiemKe']
                     ]);
                     ?>
                     <tr>
                         <td>
-                            <a href="?<?= kienH($link) ?>#chi-tiet">
+                            <a href="?<?= kienH($link) ?>">
                                 <?= kienH($dong['maPhieuKiemKe']) ?>
                             </a>
                         </td>
@@ -196,10 +162,17 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                 </tbody>
             </table>
         </div>
-        <?php hienThiPhanTrang($phanTrang, $_GET); ?>
+        <?php hienThiPhanTrang($phanTrang, $_GET, viTri: 'kien-phan-trang'); ?>
     </section>
 
-    <?php if ($maPhieu !== '' && !$phieu): ?>
+    <?php else: ?>
+        <?php
+        $thamSoDanhSach = $_GET;
+        unset($thamSoDanhSach['ma'], $thamSoDanhSach['pageHang']);
+        $thamSoDanhSach['tab'] = 'kiem-ke';
+        ?>
+        <p><a href="<?= kienH('?' . http_build_query($thamSoDanhSach)) ?>">← Quay lại danh sách phiếu</a></p>
+    <?php if (!$phieu): ?>
         <p class="bgd-message bgd-error" role="alert">
             Không tìm thấy phiếu đã xử lý trong kho bạn phụ trách.
         </p>
@@ -238,8 +211,9 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
             <?php endif; ?>
 
             <h3>Kết quả theo hàng hóa</h3>
-            <div class="bgd-scroll bgd-items">
-                <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
+            <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
+            <p>Chênh lệch = Số lượng tồn kho lúc chốt − Thực đếm hàng tốt.</p>
+            <div class="bgd-scroll bgd-items<?= $phanTrangHang['tongTrang'] > 1 ? ' bgd-paged' : '' ?>">
                 <table aria-label="Chi tiết kết quả kiểm kê">
                     <thead>
                         <tr>
@@ -259,7 +233,8 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                             </td>
 
                             <?php foreach ($cotSoLuong as $cot => $nhan): ?>
-                                <td class="bgd-number"><?= kienH($hang[$cot] ?? '—') ?></td>
+                                <?php $soLuong = $hang[$cot] ?? null; ?>
+                                <td class="bgd-number"><?= kienH($soLuong === null ? '—' : ($cot === 'soLuongChenhLech' ? -$soLuong : $soLuong)) ?></td>
                             <?php endforeach; ?>
 
                             <td class="bgd-number">
@@ -273,11 +248,12 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="7">
+                            <td colspan="<?= count($cotSoLuong) + 2 ?>">
                                 <details>
                                     <summary>Tình trạng và giải trình · <?= kienH($hang['maBienThe']) ?></summary>
                                     <dl class="bgd-meta bgd-notes">
                                         <?php foreach ($cotGiaiTrinh as $cot => $nhan): ?>
+                                            <?php if ($cot === 'lyDoTieuHuy' && trim((string) ($hang[$cot] ?? '')) === '') continue; ?>
                                             <div>
                                                 <dt><?= kienH($nhan) ?></dt>
                                                 <dd><?= kienH($hang[$cot] ?? '—') ?></dd>
@@ -290,12 +266,12 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
                     <?php endforeach; ?>
 
                     <?php if (!$chiTiet): ?>
-                        <tr><td colspan="7" class="bgd-empty">Phiếu chưa có dòng hàng hóa.</td></tr>
+                        <tr><td colspan="<?= count($cotSoLuong) + 2 ?>" class="bgd-empty">Phiếu chưa có dòng hàng hóa.</td></tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
             </div>
-            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
+            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang', 'kien-phan-trang-hang'); ?>
 
             <?php foreach ($giaiTrinhChung as $bienBan): ?>
                 <?php if (trim((string) $bienBan['noiDungGiaiTrinh']) !== ''): ?>
@@ -305,6 +281,7 @@ renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'
             <?php endforeach; ?>
         </div>
     </section>
+    <?php endif; ?>
     <?php endif; ?>
 </div>
 </main>
