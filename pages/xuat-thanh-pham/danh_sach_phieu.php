@@ -94,7 +94,7 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=21',
+                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=22',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -145,8 +145,9 @@ renderSidebar(
                 </p>
             </div>
 
-            <a href="index.php" class="xtp-button xtp-secondary">
-                Quay lại
+            <a href="index.php" class="xtp-back-button">
+                <i class="fas fa-arrow-left"></i>
+                ← Quay lại
             </a>
         </div>
 

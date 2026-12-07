@@ -216,7 +216,7 @@ function xtpHienThiNgay($ngay)
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                $baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=3',
+                $baseUrl . '/assets/css/xuat_nguyen_lieu.css?v4',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -224,9 +224,6 @@ function xtpHienThiNgay($ngay)
 <div class="app-main">
     <main class="xnl-page">
 
-        <a class="xnl-back" href="index.php">
-            ← Quay lại danh sách yêu cầu
-        </a>
 
         <div class="xnl-card">
 

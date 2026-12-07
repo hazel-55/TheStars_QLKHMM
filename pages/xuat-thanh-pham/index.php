@@ -70,7 +70,7 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=3',
+                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=4',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -92,7 +92,7 @@ renderSidebar(
                     </p>
                 </div>
 
-                <a class="xtp-button"
+                <a class="xtp-button xtp-primary"
                     href="danh_sach_phieu.php">
                     <i class="fas fa-list"></i>
                     Danh sách phiếu yêu cầu
@@ -250,7 +250,7 @@ renderSidebar(
                                                 href="lap_yeu_cau.php?madon=<?= urlencode((string)$maDon) ?>">
 
                                                 <i class="fas fa-eye"></i>
-                                                Xem chi tiết
+                                                Lập yêu cầu
 
                                             </a>
                                         </td>

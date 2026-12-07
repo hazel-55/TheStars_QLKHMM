@@ -514,18 +514,18 @@
     flex-direction: column;
   }
 
- .xtp-page .xtp-search {
-  align-items: stretch;
-  flex-direction: column;
-}
+  .xtp-page .xtp-search {
+    align-items: stretch;
+    flex-direction: column;
+  }
 
-.xtp-page .xtp-search-input {
-  width: 100%;
-}
+  .xtp-page .xtp-search-input {
+    width: 100%;
+  }
 
-.xtp-page .xtp-search > .xtp-button {
-  width: 100%;
-}
+  .xtp-page .xtp-search > .xtp-button {
+    width: 100%;
+  }
 
   .xtp-form-group {
     width: 100%;
@@ -593,4 +593,54 @@
   background: #1d4ed8;
   color: #ffffff;
   text-decoration: none;
+}
+
+/* Căn ô tìm kiếm và hai nút nằm cùng hàng */
+.xtp-page .xtp-search-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.xtp-page .xtp-search-form .xtp-form-group {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+}
+
+.xtp-page .xtp-search-form .xtp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  white-space: nowrap;
+  margin: 0;
+}
+
+.xtp-page .xtp-search-form .xtp-form-group input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 42px;
+}
+.xtp-page .xtp-back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: #2563eb;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.xtp-page .xtp-back-button:hover {
+  background: #244b7c;
+  border-color: #244b7c;
+  color: #fff;
 }

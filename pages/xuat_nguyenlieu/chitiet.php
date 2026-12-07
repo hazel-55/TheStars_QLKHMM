@@ -104,7 +104,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=3', ENT_QUOTES, 'UTF-8') ?>">
+    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=5', ENT_QUOTES, 'UTF-8') ?>">
 
 <div class="app-main">
     <main class="xnl-page">

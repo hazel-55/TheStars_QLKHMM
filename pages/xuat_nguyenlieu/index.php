@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../components/layout/footer.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
+$maxuong = 'XUONG001';
 $username = 'Quản lý xưởng';
 
 // Thông tin người dùng từ session
