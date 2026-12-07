@@ -1,382 +1,68 @@
 <?php
-declare(strict_types=1);
-
-final class KeHoachSanXuat
-{
-    private mysqli $db;
-
-    public function __construct(mysqli $db)
-    {
-        $this->db = $db;
+class KeHoachSanXuat {
+    public function __construct(protected mysqli $conn) {}
+    public function query($sql, $args = []) {
+        $s = $this->conn->prepare($sql);
+        $s->execute($args);
+        return $s;
     }
-
-    private function truyVan(
-        string $sql,
-        string $types = '',
-        array $params = []
-    ): mysqli_stmt {
-        $stmt = $this->db->prepare($sql);
-
-        if ($types !== '') {
-            $stmt->bind_param($types, ...$params);
-        }
-
-        $stmt->execute();
-        return $stmt;
+    public function rows($sql, $args = []) { return $this->query($sql,$args)->get_result()->fetch_all(MYSQLI_ASSOC); }
+    public function one($sql,$args=[]){ return $this->rows($sql,$args)[0] ?? null; }
+    public function id($prefix){
+        $map = [
+            'KHSX' => ['kehoachsanxuat', 'MaKeHoach'],
+            'PDH' => ['phieudathang', 'MaPhieu'],
+            'YCNTP' => ['phieuyeucaunhapthanhpham', 'MaPhieu'],
+            'YCKD' => ['phieuyeucaukiemdinh', 'MaPhieu']
+        ];
+        if (!isset($map[$prefix])) return $prefix.bin2hex(random_bytes(7));
+        [$table, $key] = $map[$prefix];
+        $base = $prefix.date('y');
+        $r = $this->one("SELECT MAX(CAST(RIGHT($key, 4) AS UNSIGNED)) AS stt FROM $table WHERE $key REGEXP ?", ['^'.$base.'[0-9]{4}$']);
+        $next = (int)($r['stt'] ?? 0) + 1;
+        $this->check($next <= 9999, 'Đã hết số thứ tự phiếu trong năm');
+        return $base.str_pad((string)$next, 4, '0', STR_PAD_LEFT);
     }
+    public function check($ok,$msg){ if(!$ok) throw new InvalidArgumentException($msg); }
+    public function date($v){ $d=DateTime::createFromFormat('!Y-m-d',$v); $this->check($d && $d->format('Y-m-d')===$v,'Ngày không hợp lệ'); return $v; }
+    public function qty($v,$scale=0){ $this->check(is_scalar($v)&&preg_match('/^[0-9]{1,10}$/D',(string)$v)&&(float)$v>0&&(float)$v<=2147483647,'Số lượng phải là số nguyên dương'); return (int)$v; }
+    public function login($name,$pass){ $u=$this->one('SELECT * FROM nguoidung WHERE tenDangNhap=? AND HoatDong=1',[$name]); return $u && password_verify($pass,$u['matKhauHash']) ? $u : null; }
 
-    private function danhSach(
-        string $sql,
-        string $types = '',
-        array $params = []
-    ): array {
-        $stmt = $this->truyVan($sql, $types, $params);
-        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-        $stmt->close();
-
-        return $rows;
-    }
-
-    // Lấy danh sách xưởng sản xuất
-    public function layXuongSanXuat(): array
-    {
-        return $this->danhSach(
-            "SELECT MaXuong, TenXuong
-             FROM xuongsanxuat
-             ORDER BY MaXuong"
-        );
-    }
-
-    // Lấy danh sách thành phẩm
-    public function layThanhPham(): array
-    {
-        return $this->danhSach(
-            "SELECT MaThanhPham, TenThanhPham, DonViTinh
-             FROM thanhpham
-             ORDER BY TenThanhPham"
-        );
-    }
-
-    // Lấy danh sách nguyên liệu
-    public function layNguyenLieu(): array
-    {
-        return $this->danhSach(
-            "SELECT MaNguyenLieu, TenNguyenLieu, DonViTinh
-             FROM nguyenlieu
-             ORDER BY TenNguyenLieu"
-        );
-    }
-
-    // Lấy danh sách kế hoạch sản xuất
-    public function layDanhSachKeHoach(): array
-    {
-        return $this->danhSach(
-            "SELECT kh.*, x.TenXuong, tp.TenThanhPham
-             FROM kehoachsanxuat kh
-             LEFT JOIN xuongsanxuat x
-                ON kh.MaXuong = x.MaXuong
-             LEFT JOIN thanhpham tp
-                ON kh.MaThanhPham = tp.MaThanhPham
-             ORDER BY kh.NgayLap DESC, kh.MaKeHoach DESC"
-        );
-    }
-
-    // Lấy thông tin một kế hoạch
-    public function layKeHoach(string $maKeHoach): ?array
-    {
-        $rows = $this->danhSach(
-            "SELECT kh.*, x.TenXuong, tp.TenThanhPham
-             FROM kehoachsanxuat kh
-             LEFT JOIN xuongsanxuat x
-                ON kh.MaXuong = x.MaXuong
-             LEFT JOIN thanhpham tp
-                ON kh.MaThanhPham = tp.MaThanhPham
-             WHERE kh.MaKeHoach = ?",
-            's',
-            [$maKeHoach]
-        );
-
-        return $rows[0] ?? null;
-    }
-
-    // Lấy chi tiết nguyên liệu của kế hoạch
-    public function layChiTiet(string $maKeHoach): array
-    {
-        return $this->danhSach(
-            "SELECT ct.*, nl.TenNguyenLieu, nl.DonViTinh
-             FROM chitietkehoachsanxuat ct
-             LEFT JOIN nguyenlieu nl
-                ON ct.MaNguyenLieu = nl.MaNguyenLieu
-             WHERE ct.MaKeHoach = ?",
-            's',
-            [$maKeHoach]
-        );
-    }
-
-    // Thống kê số lượng kế hoạch
-    public function layThongKe(): array
-    {
-        $rows = $this->danhSach(
-            "SELECT COUNT(*) AS Tong,
-                COALESCE(SUM(
-                    TrangThaiPheDuyet = 'Bản nháp'
-                ), 0) AS Nhap,
-                COALESCE(SUM(
-                    TrangThaiPheDuyet IN (
-                        'Chờ phê duyệt', 'Cho duyet'
-                    )
-                ), 0) AS ChoDuyet,
-                COALESCE(SUM(
-                    TrangThaiPheDuyet IN (
-                        'Đã phê duyệt', 'Da duyet'
-                    )
-                ), 0) AS DaDuyet
-             FROM kehoachsanxuat"
-        );
-
-        return $rows[0];
-    }
-    private function thucThi(
-        string $sql,
-        string $types = '',
-        array $params = []
-    ): void {
-        $stmt = $this->truyVan($sql, $types, $params);
-        $stmt->close();
-    }
-
-    // Tạo mã kế hoạch sản xuất
-    private function taoMaKeHoach(): string
-    {
-        return 'KH' . date('ymd')
-            . strtoupper(bin2hex(random_bytes(5)));
-    }
-
-    // Tạo mã chi tiết kế hoạch
-    private function taoMaChiTiet(): string
-    {
-        return 'CTKH'
-            . strtoupper(bin2hex(random_bytes(8)));
-    }
-    public function luuKeHoach(
-        array $duLieu,
-        array $nguyenLieu,
-        string $trangThai = 'Bản nháp'
-    ): string {
-        if (
-            !in_array($trangThai, [
-                'Bản nháp',
-                'Chờ phê duyệt'
-            ], true)
-        ) {
-            throw new InvalidArgumentException(
-                'Trạng thái không hợp lệ.'
-            );
-        }
-
-        $maKeHoach = $this->taoMaKeHoach();
-
-        $this->db->begin_transaction();
-
+    public function save($mode,$u,$p){
+        $roles=['plan'=>'KHSX','approve'=>'BGD','order'=>'MUA_HANG','receive'=>'QUAN_LY_XUONG'];
+        $this->check($u['VaiTro']===$roles[$mode],'Không có quyền');
+        $id=$p['id']??''; $action=$p['action']??''; $draft=$action==='draft'; $note=trim($p['note']??''); $this->check(mb_strlen($note)<=500,'Ghi chú quá dài');
+        $lock = $this->one("SELECT GET_LOCK('thestars_duy_ma_phieu', 10) AS acquired");
+        $this->check((int)($lock['acquired'] ?? 0) === 1, 'Hệ thống đang bận, vui lòng thử lại');
         try {
-            $this->thucThi(
-                "INSERT INTO kehoachsanxuat
-            (
-                MaKeHoach,
-                MaXuong,
-                NgayLap,
-                TrangThaiPheDuyet,
-                MaThanhPham,
-                SoLuongThanhPham,
-                NgayBatDau,
-                NgayKetThuc,
-                GhiChu
-            )
-            VALUES (?, ?, CURDATE(), ?, ?, ?, ?, ?, ?)",
-                'sssidsss',
-                [
-                    $maKeHoach,
-                    $duLieu['MaXuong'],
-                    $trangThai,
-                    $duLieu['MaThanhPham'],
-                    $duLieu['SoLuongThanhPham'],
-                    $duLieu['NgayBatDau'],
-                    $duLieu['NgayKetThuc'],
-                    $duLieu['GhiChu']
-                ]
-            );
+            $this->conn->begin_transaction();
 
-            foreach ($nguyenLieu as $nl) {
-                $this->thucThi(
-                    "INSERT INTO chitietkehoachsanxuat
-                (
-                    MaChiTietKeHoach,
-                    MaKeHoach,
-                    MaNguyenLieu,
-                    SoLuongCanXuat
-                )
-                VALUES (?, ?, ?, ?)",
-                    'sssd',
-                    [
-                        $this->taoMaChiTiet(),
-                        $maKeHoach,
-                        $nl['MaNguyenLieu'],
-                        $nl['SoLuongCanXuat']
-                    ]
-                );
-            }
+                $cfg=['plan'=>['kehoachsanxuat','MaKeHoach','TrangThaiPheDuyet','chitietkehoachsanxuat','MaKeHoach','KHSX'],'order'=>['phieudathang','MaPhieu','TrangThai','chitietdathang','MaPhieu','PDH'],'receive'=>['phieuyeucaunhapthanhpham','MaPhieu','TrangThai','chitietyeucaunhapthanhpham','MaPhieu','YCNTP']][$mode];
+                [$table,$key,$state,$detail,$fk,$prefix]=$cfg;
+                if($id!==''){ $r=$this->one("SELECT * FROM $table WHERE $key=? FOR UPDATE",[$id]); $this->check($r && in_array($r[$state],['Nháp','Bản nháp']),'Chỉ sửa hoặc xóa bản nháp'); $this->query("DELETE FROM $detail WHERE $fk=?",[$id]); if($mode==='order')$this->query('DELETE FROM dathang_kehoach WHERE MaPhieu=?',[$id]); }
+                if($action==='delete'){ $this->check($id!=='','Thiếu mã phiếu'); $this->query("DELETE FROM $table WHERE $key=?",[$id]); }
+                else {
+                    $this->check(in_array($action,['draft','send']),'Thao tác không hợp lệ'); $new=$id===''; if($new)$id=$this->id($prefix);
 
-            $this->db->commit();
+                        $x=$p['workshop']??''; $this->check($this->one('SELECT MaXuong FROM xuongsanxuat WHERE MaXuong=?',[$x]),'Chọn xưởng'); $a=$this->date($p['start']??'');$b=$this->date($p['end']??'');$this->check($a<=$b,'Ngày kết thúc phải sau ngày bắt đầu'); $st=$draft?'Nháp':'Cho duyet'; $sl=$this->qty($p['product_qty']??'');
+                        $tp=$p['product']??'';
+                        $this->check(is_string($tp)&&$this->one("SELECT h.MaHang FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$tp]),'Chọn thành phẩm hợp lệ');
+                        if($new)$this->query('INSERT INTO kehoachsanxuat(MaKeHoach,MaXuong,NgayLap,TrangThaiPheDuyet,NgayBatDau,NgayKetThuc,GhiChu,MaHangThanhPham,SoLuongThanhPham) VALUES(?,?,CURDATE(),?,?,?,?,?,?)',[$id,$x,$st,$a,$b,$note,$tp,$sl]); else $this->query('UPDATE kehoachsanxuat SET MaXuong=?,TrangThaiPheDuyet=?,NgayBatDau=?,NgayKetThuc=?,GhiChu=?,MaHangThanhPham=?,SoLuongThanhPham=? WHERE MaKeHoach=?',[$x,$st,$a,$b,$note,$tp,$sl,$id]);
+                        $count=0;
+                        $this->check(is_array($p['qty']??null),'Danh sách nguyên liệu không hợp lệ');
+                        foreach($p['qty'] as $key=>$v){
+                            if($v==='')continue;
+                            $v=$this->qty($v);
+                            [$h,$bt]=array_pad(explode('|',(string)$key,2),2,'');
+                            $this->check($this->one("SELECT h.MaHang FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=1 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$h]),'Nguyên liệu không hợp lệ');
+                            if($bt!=='')$this->check($this->one("SELECT maBienThe FROM bienthehanghoa WHERE maBienThe=? AND maHangHoa=? AND trangThai='HOAT_DONG'",[$bt,$h]),'Biến thể không thuộc nguyên liệu');
+                            $this->query('INSERT INTO chitietkehoachsanxuat(MaChiTietKeHoach,MaKeHoach,MaHangHoa,MaBienThe,SoLuongCanXuat) VALUES(?,?,?,?,?)',[$this->id('CT'),$id,$h,$bt!==''?$bt:null,$v]);
+                            $count++;
+                        }
+                        $this->check($count>0,'Chọn ít nhất một nguyên liệu');
 
-            return $maKeHoach;
-
-        } catch (Throwable $e) {
-            $this->db->rollback();
-            throw $e;
-        }
-    }
-    private function kiemTraBanNhap(
-        string $maKeHoach
-    ): void {
-        $rows = $this->danhSach(
-            "SELECT TrangThaiPheDuyet
-         FROM kehoachsanxuat
-         WHERE MaKeHoach = ?
-         FOR UPDATE",
-            's',
-            [$maKeHoach]
-        );
-
-        $keHoach = $rows[0] ?? null;
-
-        if (!$keHoach) {
-            throw new RuntimeException(
-                'Không tìm thấy kế hoạch sản xuất.'
-            );
-        }
-
-        if ($keHoach['TrangThaiPheDuyet'] !== 'Bản nháp') {
-            throw new RuntimeException(
-                'Chỉ được thao tác với kế hoạch bản nháp.'
-            );
-        }
-    }
-    public function capNhatKeHoach(
-        string $maKeHoach,
-        array $duLieu,
-        array $nguyenLieu
-    ): void {
-        $this->db->begin_transaction();
-
-        try {
-            $this->kiemTraBanNhap($maKeHoach);
-
-            $this->thucThi(
-                "UPDATE kehoachsanxuat
-             SET MaXuong = ?,
-                 MaThanhPham = ?,
-                 SoLuongThanhPham = ?,
-                 NgayBatDau = ?,
-                 NgayKetThuc = ?,
-                 GhiChu = ?
-             WHERE MaKeHoach = ?",
-                'sidssss',
-                [
-                    $duLieu['MaXuong'],
-                    $duLieu['MaThanhPham'],
-                    $duLieu['SoLuongThanhPham'],
-                    $duLieu['NgayBatDau'],
-                    $duLieu['NgayKetThuc'],
-                    $duLieu['GhiChu'],
-                    $maKeHoach
-                ]
-            );
-
-            $this->thucThi(
-                "DELETE FROM chitietkehoachsanxuat
-             WHERE MaKeHoach = ?",
-                's',
-                [$maKeHoach]
-            );
-
-            foreach ($nguyenLieu as $nl) {
-                $this->thucThi(
-                    "INSERT INTO chitietkehoachsanxuat
-                (
-                    MaChiTietKeHoach,
-                    MaKeHoach,
-                    MaNguyenLieu,
-                    SoLuongCanXuat
-                )
-                VALUES (?, ?, ?, ?)",
-                    'sssd',
-                    [
-                        $this->taoMaChiTiet(),
-                        $maKeHoach,
-                        $nl['MaNguyenLieu'],
-                        $nl['SoLuongCanXuat']
-                    ]
-                );
-            }
-
-            $this->db->commit();
-
-        } catch (Throwable $e) {
-            $this->db->rollback();
-            throw $e;
-        }
-    }
-    public function xoaBanNhap(
-        string $maKeHoach
-    ): void {
-        $this->db->begin_transaction();
-
-        try {
-            $this->kiemTraBanNhap($maKeHoach);
-
-            $this->thucThi(
-                "DELETE FROM chitietkehoachsanxuat
-             WHERE MaKeHoach = ?",
-                's',
-                [$maKeHoach]
-            );
-
-            $this->thucThi(
-                "DELETE FROM kehoachsanxuat
-             WHERE MaKeHoach = ?",
-                's',
-                [$maKeHoach]
-            );
-
-            $this->db->commit();
-
-        } catch (Throwable $e) {
-            $this->db->rollback();
-            throw $e;
-        }
-    }
-    public function guiPheDuyet(
-        string $maKeHoach
-    ): void {
-        $this->db->begin_transaction();
-
-        try {
-            $this->kiemTraBanNhap($maKeHoach);
-
-            $this->thucThi(
-                "UPDATE kehoachsanxuat
-             SET TrangThaiPheDuyet = 'Chờ phê duyệt',
-                 NgayPheDuyet = NULL
-             WHERE MaKeHoach = ?",
-                's',
-                [$maKeHoach]
-            );
-
-            $this->db->commit();
-
-        } catch (Throwable $e) {
-            $this->db->rollback();
-            throw $e;
-        }
+                }
+            $this->conn->commit(); return $id;
+        } catch(Throwable $e){$this->conn->rollback();throw $e;} finally { $this->one("SELECT RELEASE_LOCK('thestars_duy_ma_phieu')"); }
     }
 }
