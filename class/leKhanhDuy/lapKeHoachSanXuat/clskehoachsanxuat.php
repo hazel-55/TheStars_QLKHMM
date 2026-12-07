@@ -46,8 +46,12 @@ class KeHoachSanXuat {
 
                         $x=$p['workshop']??''; $this->check($this->one('SELECT MaXuong FROM xuongsanxuat WHERE MaXuong=?',[$x]),'Chọn xưởng'); $a=$this->date($p['start']??'');$b=$this->date($p['end']??'');$this->check($a<=$b,'Ngày kết thúc phải sau ngày bắt đầu'); $st=$draft?'Nháp':'Cho duyet'; $sl=$this->qty($p['product_qty']??'');
                         $tp=$p['product']??'';
-                        $this->check(is_string($tp)&&$this->one("SELECT h.MaHang FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$tp]),'Chọn thành phẩm hợp lệ');
-                        if($new)$this->query('INSERT INTO kehoachsanxuat(MaKeHoach,MaXuong,NgayLap,TrangThaiPheDuyet,NgayBatDau,NgayKetThuc,GhiChu,MaHangThanhPham,SoLuongThanhPham) VALUES(?,?,CURDATE(),?,?,?,?,?,?)',[$id,$x,$st,$a,$b,$note,$tp,$sl]); else $this->query('UPDATE kehoachsanxuat SET MaXuong=?,TrangThaiPheDuyet=?,NgayBatDau=?,NgayKetThuc=?,GhiChu=?,MaHangThanhPham=?,SoLuongThanhPham=? WHERE MaKeHoach=?',[$x,$st,$a,$b,$note,$tp,$sl,$id]);
+                        $thanhPham = is_string($tp) ? $this->one("SELECT h.maDanhMuc FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')", [$tp]) : null;
+                        $this->check($thanhPham, 'Chọn thành phẩm hợp lệ');
+                        if (array_key_exists('product_category', $p)) {
+                            $this->check($p['product_category'] === $thanhPham['maDanhMuc'], 'Thành phẩm phải thuộc danh mục đã chọn.');
+                        }
+                        if($new)$this->query('INSERT INTO kehoachsanxuat(MaKeHoach,MaXuong,NgayLap,TrangThaiPheDuyet,NgayBatDau,NgayKetThuc,GhiChu,MaThanhPham,SoLuongThanhPham) VALUES(?,?,CURDATE(),?,?,?,?,?,?)',[$id,$x,$st,$a,$b,$note,$tp,$sl]); else $this->query('UPDATE kehoachsanxuat SET MaXuong=?,TrangThaiPheDuyet=?,NgayBatDau=?,NgayKetThuc=?,GhiChu=?,MaThanhPham=?,SoLuongThanhPham=? WHERE MaKeHoach=?',[$x,$st,$a,$b,$note,$tp,$sl,$id]);
                         $count=0;
                         $this->check(is_array($p['qty']??null),'Danh sách nguyên liệu không hợp lệ');
                         foreach($p['qty'] as $key=>$v){
