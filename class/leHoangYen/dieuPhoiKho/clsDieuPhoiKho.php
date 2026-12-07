@@ -6,6 +6,15 @@ class DieuPhoiKho
     private $conn;
     private $maNguoiLap = 'QLK001';
 
+    /* Nghiệp vụ "Xử lý hàng lỗi": biên bản hàng lỗi đã được BGĐ duyệt (bienbanhanghoantra
+       LoaiBienBan = 'HANG_LOI', TrangThai = 'DA_DUYET') chờ quản lý kho điều phối xuất khỏi kho lỗi.
+       Biên bản được coi là "Chờ xử lý" khi chưa có lệnh điều phối nào (trừ lệnh đã hủy). */
+    public const XU_LY_HANG_LOI = 'Xử lý hàng lỗi';
+
+    private const BB_CHO_DIEU_PHOI = "bb.LoaiBienBan = 'HANG_LOI' AND bb.TrangThai = 'DA_DUYET'
+        AND NOT EXISTS (SELECT 1 FROM LenhDieuPhoi l
+                        WHERE l.maBBHangLoi = bb.MaBienBan AND l.trangThai <> 'Đã hủy')";
+
     public function __construct($conn)
     {
         $this->conn = $conn;
@@ -132,6 +141,8 @@ class DieuPhoiKho
     {
         if ($loaiNghiepVu === 'Xuất nguyên liệu') {
             $loaiKho = 'Nguyên liệu';
+        } elseif ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
+            $loaiKho = 'Hàng lỗi';
         } else {
             $loaiKho = 'Thành phẩm';
         }
@@ -240,6 +251,31 @@ class DieuPhoiKho
         $nhapThanhPham = $this->layNhieuDong($sqlNhapThanhPham);
 
         foreach ($nhapThanhPham as $dong) {
+            $danhSach[] = $dong;
+        }
+
+        // XỬ LÝ HÀNG LỖI (biên bản đã duyệt, chưa điều phối)
+        $sqlHangLoi = "
+            SELECT
+                bb.MaBienBan AS maYeuCau,
+                '" . self::XU_LY_HANG_LOI . "' AS loaiNghiepVu,
+                COALESCE(bb.NgayXuLy, bb.NgayLap) AS ngayLap,
+                'Chờ xử lý' AS trangThai,
+                bb.GhiChu AS ghiChu,
+                COUNT(ct.MaCTHoanTra) AS soMatHang,
+                SUM(ct.SoLuong) AS tongSoLuong
+            FROM bienbanhanghoantra bb
+            INNER JOIN chitiethanghoantra ct
+                ON ct.MaBienBan = bb.MaBienBan
+            WHERE " . self::BB_CHO_DIEU_PHOI . "
+            GROUP BY
+                bb.MaBienBan,
+                bb.NgayXuLy,
+                bb.NgayLap,
+                bb.GhiChu
+        ";
+
+        foreach ($this->layNhieuDong($sqlHangLoi) as $dong) {
             $danhSach[] = $dong;
         }
 
@@ -405,6 +441,53 @@ class DieuPhoiKho
                 's',
                 [$maYeuCau]
             );
+        } elseif ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
+
+            $thongTin = $this->layMotDong(
+                "SELECT
+                    bb.MaBienBan AS maYeuCau,
+                    COALESCE(bb.NgayXuLy, bb.NgayLap) AS ngayLap,
+                    CONCAT('Biên bản hàng lỗi đã được Ban Giám đốc duyệt ngày ',
+                           DATE_FORMAT(bb.NgayXuLy, '%d/%m/%Y')) AS thongTinGiaoNhan,
+                    IF(" . self::BB_CHO_DIEU_PHOI . ", 'Chờ xử lý', 'Đã xử lý') AS trangThai,
+                    bb.GhiChu AS ghiChu
+                 FROM bienbanhanghoantra bb
+                 WHERE bb.MaBienBan = ? AND bb.LoaiBienBan = 'HANG_LOI'",
+                's',
+                [$maYeuCau]
+            );
+
+            if (!$thongTin) {
+                return null;
+            }
+
+            $chiTiet = $this->layNhieuDong(
+                "SELECT
+                    ct.MaCTHoanTra,
+                    ct.MaKho AS maKhoNguon,
+                    ct.maBienThe AS maBienThe,
+                    ct.maBienThe AS maNguyenLieu,
+                    ct.SoLuong AS soLuongYeuCau,
+                    CONCAT_WS(' - ', ct.PhuongAn, ct.LyDoXuLy) AS ghiChu,
+                    bt.mauSac,
+                    bt.kichThuoc,
+                    bt.chatLieu,
+                    bt.kieuDang,
+                    hh.MaHang,
+                    hh.MaHang AS maHang,
+                    hh.TenHang AS tenHang,
+                    hh.TenHang AS tenNguyenLieu,
+                    hh.DonViTinh AS donVi
+                 FROM chitiethanghoantra ct
+                 LEFT JOIN BienTheHangHoa bt
+                    ON bt.maBienThe = ct.MaBienThe
+                 LEFT JOIN HangHoa hh
+                    ON hh.MaHang = COALESCE(bt.maHangHoa, ct.MaHang)
+                 WHERE ct.MaBienBan = ?
+                 ORDER BY ct.MaCTHoanTra",
+                's',
+                [$maYeuCau]
+            );
         } else {
             return null;
         }
@@ -465,7 +548,8 @@ class DieuPhoiKho
             $loaiHopLe = [
                 'Xuất thành phẩm',
                 'Xuất nguyên liệu',
-                'Nhập thành phẩm'
+                'Nhập thành phẩm',
+                self::XU_LY_HANG_LOI
             ];
 
             if (!in_array($loaiNghiepVu, $loaiHopLe, true)) {
@@ -505,6 +589,13 @@ class DieuPhoiKho
                 && $khoDuocChon['LoaiKho'] !== 'Nguyên liệu'
             ) {
                 throw new RuntimeException('Vui lòng chọn kho nguyên liệu.');
+            }
+
+            if (
+                $loaiNghiepVu === self::XU_LY_HANG_LOI
+                && $khoDuocChon['LoaiKho'] !== 'Hàng lỗi'
+            ) {
+                throw new RuntimeException('Vui lòng chọn kho hàng lỗi.');
             }
 
             // Lấy nhân viên được phân công tại kho.
@@ -551,6 +642,7 @@ class DieuPhoiKho
             $maYCXTP = null;
             $maYCXNL = null;
             $maYCNhapTP = null;
+            $maBBHangLoi = null;
 
             if ($loaiNghiepVu === 'Xuất thành phẩm') {
                 $loaiNghiepVuDB = 'XUAT';
@@ -558,12 +650,30 @@ class DieuPhoiKho
             } elseif ($loaiNghiepVu === 'Xuất nguyên liệu') {
                 $loaiNghiepVuDB = 'XUAT';
                 $maYCXNL = $maYeuCau;
+            } elseif ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
+                // Hàng lỗi xuất khỏi kho lỗi để đem đi xử lý.
+                $loaiNghiepVuDB = 'XUAT';
+                $maBBHangLoi = $maYeuCau;
             } else {
                 $loaiNghiepVuDB = 'NHAP';
                 $maYCNhapTP = $maYeuCau;
             }
 
             $this->conn->begin_transaction();
+
+            if ($maBBHangLoi !== null) {
+                // Khóa biên bản và kiểm tra lại để không lập 2 lệnh cho cùng một biên bản.
+                $conLai = $this->layMotDong(
+                    "SELECT bb.MaBienBan FROM bienbanhanghoantra bb
+                     WHERE bb.MaBienBan = ? AND " . self::BB_CHO_DIEU_PHOI . "
+                     FOR UPDATE",
+                    's',
+                    [$maBBHangLoi]
+                );
+                if (!$conLai) {
+                    throw new RuntimeException('Biên bản đã được điều phối hoặc không còn ở trạng thái đã duyệt.');
+                }
+            }
 
             // Tạo lệnh điều phối.
             $maLenh = $this->taoMaLenh();
@@ -578,11 +688,12 @@ class DieuPhoiKho
         maYCXTP,
         maYCXNL,
         maYCNhapTP,
+        maBBHangLoi,
         trangThai,
         ghiChu
     )
     VALUES (
-        ?, NOW(), ?, ?, ?, ?, ?, ?,
+        ?, NOW(), ?, ?, ?, ?, ?, ?, ?,
         'Chờ tiếp nhận', ?
     )
 ";
@@ -596,7 +707,7 @@ class DieuPhoiKho
             }
 
             $stmtLenh->bind_param(
-                'ssssssss',
+                'sssssssss',
                 $maLenh,
                 $loaiNghiepVuDB,
                 $maNguoiLap,
@@ -604,6 +715,7 @@ class DieuPhoiKho
                 $maYCXTP,
                 $maYCXNL,
                 $maYCNhapTP,
+                $maBBHangLoi,
                 $ghiChu
             );
 
@@ -635,8 +747,11 @@ class DieuPhoiKho
                 $maNguyenLieu = null;
                 $ghiChuDong = '';
 
-                if ($loaiNghiepVu === 'Xuất thành phẩm') {
+                if ($loaiNghiepVu === 'Xuất thành phẩm' || $loaiNghiepVu === self::XU_LY_HANG_LOI) {
                     $maBienThe = trim($dong['maBienThe'] ?? '');
+                    if ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
+                        $ghiChuDong = (string) ($dong['ghiChu'] ?? '');
+                    }
 
                     $soLuong = (float)(
                         $dong['soLuongYeuCau'] ?? 0
@@ -664,11 +779,11 @@ class DieuPhoiKho
                 }
 
                 if (
-                    $loaiNghiepVu === 'Xuất thành phẩm'
+                    ($loaiNghiepVu === 'Xuất thành phẩm' || $loaiNghiepVu === self::XU_LY_HANG_LOI)
                     && $maBienThe === ''
                 ) {
                     throw new RuntimeException(
-                        'Không xác định được mã biến thể thành phẩm.'
+                        'Không xác định được mã biến thể của hàng hóa.'
                     );
                 }
 
@@ -706,6 +821,21 @@ class DieuPhoiKho
             $stmtChiTiet->close();
 
             // Cập nhật trạng thái phiếu yêu cầu.
+            // Biên bản hàng lỗi giữ trạng thái DA_DUYET (của UC Phê duyệt); việc đã điều phối
+            // được xác định qua lenhdieuphoi.maBBHangLoi nên không cần cập nhật.
+            if ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
+                $this->conn->commit();
+
+                return [
+                    'thanhCong' => true,
+                    'maLenh' => $maLenh,
+                    'danhSachMaLenh' => [$maLenh],
+                    'soLenh' => 1,
+                    'thongBao' => 'Đã tạo thành công lệnh điều phối cho kho ' .
+                        $kho['TenKho'] . '.'
+                ];
+            }
+
             if ($loaiNghiepVu === 'Xuất thành phẩm') {
                 $sqlCapNhat = "
                 UPDATE PhieuYeuCauXuatThanhPham
@@ -916,6 +1046,7 @@ class DieuPhoiKho
             maYCXTP,
             maYCXNL,
             maYCNhapTP,
+            maBBHangLoi,
             trangThai
          FROM LenhDieuPhoi
          WHERE maLenh = ?",
@@ -943,6 +1074,8 @@ class DieuPhoiKho
         $loaiYeuCau = 'Xuất nguyên liệu';
     } elseif (!empty($lenh['maYCNhapTP'])) {
         $loaiYeuCau = 'Nhập thành phẩm';
+    } elseif (!empty($lenh['maBBHangLoi'])) {
+        $loaiYeuCau = self::XU_LY_HANG_LOI;
     } else {
         return [
             'thanhCong' => false,
@@ -984,6 +1117,16 @@ class DieuPhoiKho
         return [
             'thanhCong' => false,
             'thongBao' => 'Vui lòng chọn kho nguyên liệu.'
+        ];
+    }
+
+    if (
+        $loaiYeuCau === self::XU_LY_HANG_LOI
+        && $khoDuocChon['LoaiKho'] !== 'Hàng lỗi'
+    ) {
+        return [
+            'thanhCong' => false,
+            'thongBao' => 'Vui lòng chọn kho hàng lỗi.'
         ];
     }
 

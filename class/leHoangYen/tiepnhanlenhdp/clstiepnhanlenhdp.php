@@ -26,6 +26,7 @@ class TiepNhanLenhDP
                 ld.maNhanVienKho,
                 ld.maYCXTP,
                 ld.maYCXNL,
+                ld.maBBHangLoi,
                 ld.trangThai,
                 ld.thoiGianTiepNhan,
                 ld.ghiChu,
@@ -401,7 +402,8 @@ LIMIT 1
                     ld.trangThai,
                     ld.maYCXTP,
                     ld.maYCXNL,
-                    ld.maYCNhapTP
+                    ld.maYCNhapTP,
+                    ld.maBBHangLoi
 
                 FROM LenhDieuPhoi ld
 
@@ -453,11 +455,13 @@ LIMIT 1
             $laXuatThanhPham = !empty($lenh['maYCXTP']);
             $laXuatNguyenLieu = !empty($lenh['maYCXNL']);
             $laNhapThanhPham = !empty($lenh['maYCNhapTP']);
+            $laXuLyHangLoi = !empty($lenh['maBBHangLoi']);
 
             if (
                 !$laXuatThanhPham &&
                 !$laXuatNguyenLieu &&
-                !$laNhapThanhPham
+                !$laNhapThanhPham &&
+                !$laXuLyHangLoi
             ) {
                 throw new RuntimeException(
                     'Không xác định được loại nghiệp vụ của lệnh.'
@@ -545,6 +549,12 @@ LIMIT 1
                 if ($laXuatThanhPham && $maBienThe === '') {
                     throw new RuntimeException(
                         'Chi tiết xuất thành phẩm chưa có mã biến thể.'
+                    );
+                }
+
+                if ($laXuLyHangLoi && $maBienThe === '') {
+                    throw new RuntimeException(
+                        'Chi tiết xử lý hàng lỗi chưa có mã biến thể.'
                     );
                 }
             }

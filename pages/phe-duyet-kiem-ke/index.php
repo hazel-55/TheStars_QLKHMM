@@ -5,46 +5,15 @@ require_once __DIR__ . '/../../class/tranTrungKien/pheDuyetPhieuKiemKe/clsPheDuy
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-$maNguoiDung = (string) (
-    $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? ''
-);
-
-// Bật demo riêng trên máy WAMP có file đánh dấu nằm ngoài thư mục www.
-$demoWamp = kienLocal()
-    && is_file(dirname(__DIR__, 4) . '/kiem-ke-bgd-demo.local');
-
-$demoCli = kienLocal()
-    && PHP_SAPI === 'cli-server'
-    && getenv('KIEN_BGD_DEMO') === '1';
-
-if ($demoWamp || ($demoCli && $maNguoiDung === '')) {
-    $maNguoiDung = 'BGD001';
-}
+$maNguoiDung = kienRequireSession('BGD');
 
 try {
     $model = new clsPheDuyetPhieuKiemKe(kienDb());
-    $giamDoc = $model->giamDoc($maNguoiDung);
+    $giamDoc = kienConfirmUser($model->giamDoc($maNguoiDung));
 } catch (mysqli_sql_exception $e) {
     error_log($e->getMessage());
     http_response_code(500);
     exit('Lỗi kết nối dữ liệu. Vui lòng thử lại sau.');
-}
-
-$coQuyenDuyet = (bool) $giamDoc;
-
-if (!$coQuyenDuyet && !kienLocal()) {
-    http_response_code(403);
-    exit('Vui lòng đăng nhập để mở trang phê duyệt.');
-}
-
-if (!$coQuyenDuyet && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    http_response_code(403);
-    exit('Chỉ Ban Giám đốc được duyệt hoặc từ chối phiếu.');
-}
-
-if (!$coQuyenDuyet && isset($_GET['tep'])) {
-    http_response_code(403);
-    exit('Cần quyền Ban Giám đốc để tải minh chứng.');
 }
 
 $loi = '';
@@ -127,10 +96,9 @@ $boLoc = [
 ];
 
 $cotSoLuong = [
-    'soLuongTonHeThong' => 'Tồn đã chốt',
-    'soLuongThucTe' => 'Thực tế',
+    'soLuongTonHeThong' => 'Số lượng tồn kho',
+    'soLuongThucTeConLai' => 'Thực đếm',
     'soLuongHangLoiTieuHuy' => 'Tiêu hủy',
-    'soLuongThucTeConLai' => 'Còn lại',
     'soLuongChenhLech' => 'Chênh lệch'
 ];
 
@@ -139,7 +107,7 @@ $cotGiaiTrinh = [
     'lyDoChenhLech' => 'Lý do chênh lệch',
     'lyDoTieuHuy' => 'Lý do tiêu hủy',
     'hinhThucTieuHuy' => 'Hình thức tiêu hủy',
-    'noiDungGiaiTrinh' => 'Nội dung giải trình'
+    'noiDungGiaiTrinh' => 'Ghi chú thêm'
 ];
 
 $roleConfig = $menuConfig['roles']['BGD'];
@@ -147,7 +115,7 @@ $roleConfig = $menuConfig['roles']['BGD'];
 renderHeader(
     'Phê duyệt phiếu kiểm kê',
     $giamDoc['HoTen'] ?? 'Người xem',
-    $coQuyenDuyet ? $roleConfig['roleName'] : 'Xem phiếu kiểm kê',
+    $roleConfig['roleName'],
     $baseUrl
 );
 renderSidebar(
@@ -208,8 +176,8 @@ renderSidebar(
             <button class="bgd-primary" type="submit">Lọc phiếu</button>
         </form>
 
-        <div class="bgd-scroll">
-            <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
+        <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
+        <div class="bgd-scroll<?= $phanTrang['tongTrang'] > 1 ? ' bgd-paged' : '' ?>">
             <table aria-label="Danh sách phiếu kiểm kê">
                 <thead>
                     <tr>
@@ -246,7 +214,7 @@ renderSidebar(
                 </tbody>
             </table>
         </div>
-        <?php hienThiPhanTrang($phanTrang, $_GET); ?>
+        <?php hienThiPhanTrang($phanTrang, $_GET, viTri: 'kien-phan-trang'); ?>
     </section>
 
     <?php if ($phieu): ?>
@@ -277,8 +245,9 @@ renderSidebar(
             <?php endif; ?>
 
             <h3>Đối chiếu hàng hóa</h3>
-            <div class="bgd-scroll bgd-items">
-                <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
+            <p>Chênh lệch = Số lượng tồn kho lúc chốt − Thực đếm hàng tốt.</p>
+            <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
+            <div class="bgd-scroll bgd-items<?= $phanTrangHang['tongTrang'] > 1 ? ' bgd-paged' : '' ?>">
                 <table aria-label="Đối chiếu số lượng kiểm kê">
                     <thead>
                         <tr>
@@ -296,15 +265,17 @@ renderSidebar(
                                 <small><?= kienH($hang['maBienThe']) ?></small>
                             </td>
                             <?php foreach ($cotSoLuong as $cot => $nhan): ?>
-                                <td class="bgd-number"><?= kienH($hang[$cot] ?? '—') ?></td>
+                                <?php $soLuong = $hang[$cot] ?? null; ?>
+                                <td class="bgd-number"><?= kienH($soLuong === null ? '—' : ($cot === 'soLuongChenhLech' ? -$soLuong : $soLuong)) ?></td>
                             <?php endforeach; ?>
                         </tr>
                         <tr>
-                            <td colspan="6">
+                            <td colspan="<?= count($cotSoLuong) + 1 ?>">
                                 <details>
                                     <summary>Tình trạng và giải trình · <?= kienH($hang['maBienThe']) ?></summary>
                                     <dl class="bgd-meta bgd-notes">
                                         <?php foreach ($cotGiaiTrinh as $cot => $nhan): ?>
+                                            <?php if ($cot === 'lyDoTieuHuy' && trim((string) ($hang[$cot] ?? '')) === '') continue; ?>
                                             <div>
                                                 <dt><?= kienH($nhan) ?></dt>
                                                 <dd><?= kienH($hang[$cot] ?? '—') ?></dd>
@@ -318,14 +289,14 @@ renderSidebar(
                     </tbody>
                 </table>
             </div>
-            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
+            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang', 'kien-phan-trang-hang'); ?>
 
             <?php if ($giaiTrinh): ?>
                 <h3>Giải trình tổng thể</h3>
                 <p><?= kienH($giaiTrinh) ?></p>
             <?php endif; ?>
 
-            <?php if ($coQuyenDuyet && $minhChung): ?>
+            <?php if ($minhChung): ?>
                 <h3>Minh chứng đính kèm</h3>
                 <ul>
                 <?php foreach ($minhChung as $tep): ?>
@@ -340,7 +311,7 @@ renderSidebar(
             <?php endif; ?>
         </div>
 
-        <?php if ($coQuyenDuyet && $phieu['trangThai'] === 'Chờ phê duyệt'): ?>
+        <?php if ($phieu['trangThai'] === 'Chờ phê duyệt'): ?>
             <form class="bgd-decision" method="post">
                 <input type="hidden" name="csrf" value="<?= kienH(kienCsrf()) ?>">
                 <input type="hidden" name="ma" value="<?= kienH($maPhieu) ?>">
@@ -356,7 +327,7 @@ renderSidebar(
                         Từ chối
                     </button>
                     <button class="bgd-primary" type="submit" name="action" value="approve"
-                            onclick="return confirm('Phê duyệt phiếu và cập nhật tồn kho?')">
+                            onclick="return confirm('Phê duyệt phiếu và đặt tồn kho hiện tại của các biến thể trong phiếu bằng số thực đếm hàng tốt?')">
                         Phê duyệt phiếu
                     </button>
                 </div>

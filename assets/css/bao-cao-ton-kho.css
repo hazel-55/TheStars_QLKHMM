@@ -8,6 +8,10 @@
 .bc-kho button { background:#16645b; color:#fff; cursor:pointer; font-weight:600; }
 .bc-kho :focus-visible { outline:3px solid #37928c; outline-offset:2px; }
 .bc-kho .bc-scroll { overflow-x:auto; }
+.bc-kho .bc-paged { height:clamp(260px,55vh,560px); overflow:auto; scrollbar-gutter:stable; }
+.bc-paged thead th { position:sticky; top:0; z-index:1; }
+.bc-paged + .common-pagination { margin-top:12px; }
+#kien-phan-trang { scroll-margin-top:60vh; }
 .bc-kho table { width:100%; border-collapse:collapse; font-size:14px; }
 .bc-kho th,.bc-kho td { padding:11px 12px; border-bottom:1px solid #e2e9eb; text-align:left; }
 .bc-kho thead th { background:#eff6f5; white-space:nowrap; }
@@ -15,3 +19,4 @@
 .bc-kho small { display:block; color:#50666e; margin-top:4px; }
 .bc-kho p { line-height:1.5; }
 .bc-kho .bc-note { padding:10px 14px; background:#fff5d9; color:#644a12; border-radius:6px; }
+.bc-kho td,.bc-kho tbody th { vertical-align:top; }

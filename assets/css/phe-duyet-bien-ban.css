@@ -1,0 +1,74 @@
+/* UC Phê duyệt biên bản xử lý hàng lỗi (Ban Giám đốc) */
+.pdbb-page .pdbb-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.pdbb-page .pdbb-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    padding: 0 1rem;
+}
+
+.pdbb-page .pdbb-info dt {
+    font-weight: 600;
+}
+
+.pdbb-page .pdbb-info dd {
+    margin: 0.25rem 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.pdbb-page .pdbb-actions {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.pdbb-page .pdbb-actions summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.pdbb-page .pdbb-actions details form {
+    margin-top: 0.75rem;
+    max-width: 36rem;
+}
+
+.pdbb-page .pdbb-actions textarea {
+    margin-bottom: 0.75rem;
+}
+
+/* Bộ lọc danh sách biên bản chờ phê duyệt */
+.pdbb-page .pdbb-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px 14px;
+    align-items: end;
+    margin-bottom: 14px;
+}
+
+.pdbb-page .pdbb-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pdbb-page .pdbb-filters input,
+.pdbb-page .pdbb-filters select {
+    width: 100%;
+    box-sizing: border-box;
+    height: 36px;
+}
+
+.pdbb-page .pdbb-filter-actions {
+    display: flex;
+    gap: 8px;
+}

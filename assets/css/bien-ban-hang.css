@@ -1,0 +1,168 @@
+.bbh-page .bbh-filters,
+.bbh-page .bbh-meta,
+.bbh-page .bbh-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.bbh-page .bbh-fields {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Ô lọc/nhập: nhãn nằm trên, ô nhập chiếm đủ chiều rộng cột (input không còn nằm lệch cạnh nhãn) */
+.bbh-page .bbh-filters {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    align-items: end;
+}
+
+.bbh-page .bbh-filters label,
+.bbh-page .bbh-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 0;
+    min-width: 0;
+}
+
+.bbh-page .bbh-filters input,
+.bbh-page .bbh-filters select,
+.bbh-page .bbh-fields input:not([type="checkbox"]),
+.bbh-page .bbh-fields select,
+.bbh-page .bbh-fields textarea {
+    width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.bbh-page .bbh-fields label.bbh-check {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bbh-page .bbh-meta p {
+    margin: 0;
+}
+
+.bbh-page .bbh-meta b {
+    display: block;
+    font-size: 12px;
+    color: #67778d;
+    margin-bottom: 4px;
+}
+
+
+.bbh-page .bbh-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.bbh-page .bbh-stock td:nth-child(n + 5) {
+    min-width: 120px;
+}
+
+.bbh-page .bbh-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bbh-page input[type="checkbox"] {
+    width: auto;
+}
+
+.bbh-page [hidden] {
+    display: none;
+}
+
+.bbh-page .bbh-filter-actions {
+    display: flex;
+    gap: 8px;
+    align-items: end;
+}
+
+/* Nút lập biên bản + form hoàn trả */
+.bbh-page .bbh-create {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.bbh-page .bbh-ht-head {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.bbh-page .bbh-ht-head label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 0;
+}
+
+.bbh-page .bbh-ht-head input,
+.bbh-page .bbh-ht-head select,
+.bbh-page .bbh-ht-head textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.bbh-page .bbh-ht-wide {
+    grid-column: 1 / -1;
+}
+
+.bbh-page .bbh-ht td input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.bbh-page .bbh-ht td:nth-child(2) {
+    min-width: 260px;
+}
+
+.bbh-page .bbh-ht-name,
+.bbh-page .muted {
+    display: block;
+    margin-top: 4px;
+    color: #6b7a8f;
+    font-size: 12px;
+}
+
+.bbh-page .bbh-ht-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 1rem 1rem;
+}
+
+.bbh-page .bbh-ht-head input[readonly] {
+    background: #f3f5f8;
+    color: #4a5668;
+}
+
+.bbh-page .bbh-ht-head input,
+.bbh-page .bbh-ht-head select {
+    height: 44px;
+    margin: 0;
+}
+
+/* Dòng hàng hoàn trả: tên hàng hiện dưới ô đầu tiên nên canh các ô theo mép trên cho thẳng hàng. */
+.bbh-page .bbh-ht td {
+    vertical-align: top;
+}
+
+.bbh-page .bbh-ht td input {
+    height: 40px;
+    margin: 0;
+}
+
+.bbh-page .bbh-ht td .remove {
+    margin-top: 6px;
+}

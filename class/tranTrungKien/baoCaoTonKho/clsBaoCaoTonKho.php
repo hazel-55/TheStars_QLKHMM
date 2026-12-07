@@ -16,9 +16,8 @@ final class clsBaoCaoTonKho
     public function khoPhuTrach(string $id): array
     {
         return $this->db->execute_query(
-            'SELECT k.MaKho, k.TenKho FROM phancongquanlykho pc
-             JOIN kho k ON k.MaKho = pc.maKho
-             WHERE pc.maNguoiDung = ? ORDER BY k.TenKho, k.MaKho', [$id]
+            'SELECT k.MaKho, k.TenKho FROM kho k
+             WHERE k.maQuanLy = ? ORDER BY k.TenKho, k.MaKho', [$id]
         )->fetch_all(MYSQLI_ASSOC);
     }
 
@@ -29,8 +28,8 @@ final class clsBaoCaoTonKho
         $sql = <<<'SQL'
 WITH kho_xem AS (
     SELECT k.MaKho, k.TenKho
-    FROM phancongquanlykho pc JOIN kho k ON k.MaKho = pc.maKho
-    WHERE pc.maNguoiDung = ? AND (? = '' OR k.MaKho = ?)
+    FROM kho k
+    WHERE k.maQuanLy = ? AND (? = '' OR k.MaKho = ?)
 ),
 phat_sinh AS (
     SELECT l.maKho, l.maBienThe,
@@ -60,11 +59,13 @@ ket_qua AS (
     LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = h.maDanhMuc
     LEFT JOIN tonkho t ON t.maKho = c.maKho AND t.maBienThe = c.maBienThe
     LEFT JOIN phat_sinh p ON p.maKho = c.maKho AND p.maBienThe = c.maBienThe
-    WHERE (h.MaHang LIKE ? ESCAPE '!' OR h.TenHang LIKE ? ESCAPE '!' OR b.maBienThe LIKE ? ESCAPE '!')
-      AND (COALESCE(dm.tenDanhMuc,h.DanhMuc) LIKE ? ESCAPE '!' OR h.DanhMuc LIKE ? ESCAPE '!')
+    WHERE (h.MaHang LIKE (? COLLATE utf8mb4_unicode_ci) ESCAPE '!'
+        OR h.TenHang LIKE (? COLLATE utf8mb4_unicode_ci) ESCAPE '!'
+        OR b.maBienThe LIKE (? COLLATE utf8mb4_unicode_ci) ESCAPE '!')
+      AND COALESCE(dm.tenDanhMuc,h.DanhMuc) LIKE (? COLLATE utf8mb4_unicode_ci) ESCAPE '!'
 )
 SELECT ket_qua.*,
-       CASE WHEN COUNT(ton) OVER u = COUNT(*) OVER u THEN SUM(ton) OVER u END AS tongTon,
+       SUM(ton) OVER u AS tongTon, COUNT(*) OVER u - COUNT(ton) OVER u AS soDongThieuTon,
        SUM(nhap) OVER u AS tongNhap, SUM(xuat) OVER u AS tongXuat,
        SUM(dieuChinh) OVER u AS tongDieuChinh
 FROM ket_qua
@@ -74,7 +75,7 @@ SQL;
         $mau = static fn(string $v): string => '%' . strtr($v, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $h = $mau($hang);
         $n = $mau($nhom);
-        return $this->db->execute_query($sql, [$id, $kho, $kho, $tu, $sauNgayCuoi, $h, $h, $h, $n, $n])
+        return $this->db->execute_query($sql, [$id, $kho, $kho, $tu, $sauNgayCuoi, $h, $h, $h, $n])
             ->fetch_all(MYSQLI_ASSOC);
     }
 }

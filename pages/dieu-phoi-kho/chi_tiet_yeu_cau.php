@@ -49,7 +49,8 @@ $loaiNghiepVu = trim($_GET['loai'] ?? '');
 $danhSachLoai = [
     'Xuất thành phẩm',
     'Xuất nguyên liệu',
-    'Nhập thành phẩm'
+    'Nhập thành phẩm',
+    DieuPhoiKho::XU_LY_HANG_LOI
 ];
 
 if (
@@ -77,6 +78,9 @@ $laXuatNguyenLieu =
 
 $laNhapThanhPham =
     $loaiNghiepVu === 'Nhập thành phẩm';
+
+$laXuLyHangLoi =
+    $loaiNghiepVu === DieuPhoiKho::XU_LY_HANG_LOI;
 
 $choPhepLapLenh = true;
 
@@ -197,6 +201,8 @@ try {
 
     if ($laXuatNguyenLieu) {
         $loaiKhoCanChon = 'Nguyên liệu';
+    } elseif ($laXuLyHangLoi) {
+        $loaiKhoCanChon = 'Hàng lỗi';
     } else {
         $loaiKhoCanChon = 'Thành phẩm';
     }

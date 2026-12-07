@@ -371,3 +371,119 @@
         flex-wrap: wrap
     }
 }
+/* ===== Bảng chọn hàng theo kho xuất (Lập yêu cầu chuyển kho) ===== */
+.ck-page .hint,
+.ck-page .muted {
+    color: #8290a2;
+    font-weight: 400;
+    font-size: 12px
+}
+
+.ck-page .picker {
+    border: 1px solid #dfe6ef;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 22px;
+    background: #fbfcfe
+}
+
+.ck-page .picker-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px
+}
+
+.ck-page .picker-bar input[type=search] {
+    flex: 1;
+    max-width: 520px
+}
+
+.ck-page .picker-table {
+    max-height: 420px;
+    overflow-y: auto;
+    border: 1px solid #edf0f5;
+    border-radius: 6px;
+    background: #fff
+}
+
+.ck-page .picker-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1
+}
+
+.ck-page .picker-table td {
+    padding: 9px 10px
+}
+
+.ck-page .picker-table tbody tr {
+    cursor: pointer
+}
+
+.ck-page .picker-table tbody tr:hover {
+    background: #f1f8f8
+}
+
+.ck-page .picker-table tr.picked {
+    background: #eef7f2;
+    cursor: default
+}
+
+.ck-page .pick {
+    padding: 5px 12px;
+    font-size: 12px
+}
+
+.ck-page .pick:disabled {
+    color: #26754d;
+    border-color: #cfe6d9;
+    background: transparent;
+    opacity: 1
+}
+
+.ck-page .pager {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    padding-top: 10px;
+    font-size: 12px;
+    color: #67778d
+}
+
+.ck-page .pager button {
+    padding: 6px 12px
+}
+
+.ck-page .pager button:disabled {
+    opacity: .45;
+    cursor: default
+}
+
+.ck-page h3.sub {
+    font-size: 14px;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px
+}
+
+.ck-page .code {
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    color: #28536a;
+    white-space: nowrap
+}
+
+.ck-page td .name {
+    font-weight: 600
+}
+
+.ck-page .num {
+    text-align: right
+}
+
+.ck-page label small.hint {
+    display: inline
+}
