@@ -142,15 +142,20 @@ $cotGiaiTrinh = [
     'noiDungGiaiTrinh' => 'Nội dung giải trình'
 ];
 
-renderHeader('Phê duyệt phiếu kiểm kê', ($giamDoc['HoTen'] ?? 'Người xem'), ($coQuyenDuyet ? 'Ban Giám đốc' : 'Xem phiếu kiểm kê'), $baseUrl);
-renderSidebar([
-    ['key' => 'home', 'label' => 'Trang chủ',
-     'url' => $baseUrl . '/index.php', 'icon' => '⌂'],
-    ['key' => 'duyet', 'label' => 'Phê duyệt phiếu kiểm kê',
-     'url' => $baseUrl . '/pages/phe-duyet-kiem-ke/index.php', 'icon' => '▤'],
-    ['key' => 'tong-quan', 'label' => 'Báo cáo thống kê tổng quan',
-     'url' => $baseUrl . '/pages/bao-cao-tong-quan/index.php', 'icon' => '▤'],
-], 'duyet', 'Ban Giám đốc');
+$roleConfig = $menuConfig['roles']['BGD'];
+
+renderHeader(
+    'Phê duyệt phiếu kiểm kê',
+    $giamDoc['HoTen'] ?? 'Người xem',
+    $coQuyenDuyet ? $roleConfig['roleName'] : 'Xem phiếu kiểm kê',
+    $baseUrl
+);
+renderSidebar(
+    $roleConfig['items'],
+    'phe-duyet-kiem-ke',
+    $roleConfig['roleName'],
+    $menuConfig['bottomItems'] ?? []
+);
 ?>
 
 <link rel="stylesheet" href="<?= kienH($baseUrl) ?>/assets/css/phe-duyet-kiem-ke.css">

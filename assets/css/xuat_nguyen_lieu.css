@@ -452,6 +452,23 @@
   min-width: 100px;
 }
 
+.xnl-page .xnl-search.xnl-request-search {
+  flex-flow: row nowrap;
+  align-items: center;
+  margin-top: 0;
+}
+
+.xnl-page .xnl-search.xnl-request-search input {
+  min-width: 0;
+}
+
+.xnl-page .xnl-search.xnl-request-search .xnl-button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
 .xnl-page .xnl-list-table td:last-child {
   min-width: 180px;
 }

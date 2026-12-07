@@ -1,1 +1,4 @@
-<?php require_once __DIR__.'/_init.php';if(($_SERVER['REQUEST_METHOD']??'')!=='POST'){http_response_code(405);exit;} $id='';try{khCheckCsrf();$id=($_POST['id']??'')!==''?khMaDuongDan($_POST['id']):'';$a=$_POST['action']??'';if($a==='delete'){$dh->model->delete($id);khThongBao('Đã xóa phiếu nháp.');khDiChuyen('index.php');}if(!in_array($a,['draft','send'],true))throw new InvalidArgumentException('Thao tác không hợp lệ.');$id=$dh->save($id,$_POST,$a==='send');khThongBao($a==='send'?'Đã gửi phiếu đến hộp thư nhà cung cấp demo.':'Đã lưu bản nháp.');khDiChuyen('chi-tiet.php?id='.rawurlencode($id));}catch(Throwable $e){dhError($e);khDiChuyen('lap-phieu.php'.($id!==''?'?id='.rawurlencode($id):''));}
+<?php
+$screen='error';
+require __DIR__."/_init.php";
+require __DIR__."/_view.php";
