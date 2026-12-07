@@ -58,7 +58,8 @@ $error = '';
 $flash = $_SESSION['bbh_flash'] ?? '';
 unset($_SESSION['bbh_flash']);
 $_SESSION['bbh_csrf'] ??= bin2hex(random_bytes(32));
-$list = $stock = $details = $saved = $inspectors = [];
+$list = $stock = $details = $saved = $inspectors = $ketQuaKD = [];
+$daKiemDinh = false;
 $record = null;
 $editable = false;
 // Lập mới: ?tao=1 (hàng lỗi) hoặc ?tao=1&loai=HOAN_TRA (hoàn trả).
@@ -80,8 +81,12 @@ try {
         }
         $details = BienBanHang::chiTiet($conn, $id);
         $loai = $record['LoaiBienBan'];
+        $daKiemDinh = $record['TrangThaiKD'] === 'Hoàn tất kiểm định';
+        if ($daKiemDinh) {
+            $ketQuaKD = BienBanHang::ketQuaKiemDinh($conn, $id, $record['MaPhieuKD']);
+        }
     }
-    $editable = ($tao || ($record && in_array($record['TrangThai'], ['CHO_XU_LY', 'NHAP'], true)));
+    $editable = ($tao || ($record && !$daKiemDinh && in_array($record['TrangThai'], ['CHO_XU_LY', 'NHAP'], true)));
     if ($editable && $loai === 'HANG_LOI') {
         $stock = BienBanHang::khoLoi($conn);
         foreach ($details as $row) {
@@ -161,7 +166,7 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                 </div>
             </div>
             <div class="table-wrap"><table>
-                <thead><tr><th>Mã biên bản</th><th>Loại</th><th>Đơn hàng / Khách hàng</th><th>Ngày hoàn trả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th>Mã biên bản</th><th>Loại</th><th>Đơn hàng / Khách hàng</th><th>Ngày hoàn trả</th><th>Trạng thái</th><th>Kết quả kiểm định</th><th>Thao tác</th></tr></thead>
                 <tbody id="bbh-list">
                 <?php foreach ($list as $row): ?>
                     <tr data-loai="<?= bbh($row['LoaiBienBan']) ?>" data-trangthai="<?= bbh($row['TrangThai']) ?>" data-ngay="<?= bbh($row['NgayHoanTra']) ?>">
@@ -170,6 +175,12 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                         <td><?= bbh($row['MaDonHang'] ?? '—') ?> / <?= bbh($row['KhachHang'] ?? '—') ?></td>
                         <td><?= bbh($row['NgayHoanTra'] ?? '—') ?></td>
                         <td><span class="badge <?= bbh($row['TrangThai']) ?>"><?= bbh($row['TrangThaiKD'] ?? $labels[$row['TrangThai']] ?? $row['TrangThai']) ?></span></td>
+                        <td>
+                            <?php if ($row['SoLuongDatKD'] !== null && $row['SoLuongKhongDatKD'] !== null): ?>
+                                <?= bbh(TruyVan::soLuong($row['SoLuongDatKD'])) ?> đạt /
+                                <?= bbh(TruyVan::soLuong($row['SoLuongKhongDatKD'])) ?> không đạt
+                            <?php else: ?>—<?php endif; ?>
+                        </td>
                         <td><a href="?id=<?= rawurlencode($row['MaBienBan']) ?>"><?= $row['TrangThai'] === 'CHO_XU_LY' ? 'Lập biên bản' : 'Chi tiết' ?></a></td>
                     </tr>
                 <?php endforeach; ?>
@@ -218,7 +229,7 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                 <?php require __DIR__ . '/hoan-tra.php'; ?>
             <?php else: ?>
                 <div class="table-wrap"><table>
-                    <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><?php if ($loai === 'HANG_LOI'): ?><th>Kho / Biến thể</th><th>Phương án</th><th>Lý do</th><th>Ghi chú</th><?php endif; ?></tr></thead>
+                    <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng</th><?php if ($loai === 'HANG_LOI'): ?><th>Kho / Biến thể</th><th>Phương án</th><th>Lý do</th><th>Ghi chú</th><?php endif; ?><?php if ($daKiemDinh): ?><th>Kết quả kiểm định</th><?php endif; ?></tr></thead>
                     <tbody>
                     <?php $phanTrangHang = phanTrang($details, $_GET['pageHang'] ?? null); ?>
                     <?php foreach ($phanTrangHang['duLieu'] as $row): ?>
@@ -231,6 +242,15 @@ renderSidebar($roleConfig['items'], 'bien-ban-xu-ly', $roleConfig['roleName'], $
                                 <td><?= bbh(BienBanHang::PHUONG_AN[$row['PhuongAn']] ?? $row['PhuongAn']) ?></td>
                                 <td><?= bbh($row['LyDoXuLy']) ?></td>
                                 <td><?= bbh($row['GhiChu']) ?></td>
+                            <?php endif; ?>
+                            <?php if ($daKiemDinh): ?>
+                                <?php $ketQuaDong = $ketQuaKD[$row['MaCTHoanTra']] ?? null; ?>
+                                <td>
+                                    <?php if (isset($ketQuaDong['SoLuongDat'], $ketQuaDong['SoLuongKhongDat'])): ?>
+                                        <?= bbh(TruyVan::soLuong($ketQuaDong['SoLuongDat'])) ?> đạt /
+                                        <?= bbh(TruyVan::soLuong($ketQuaDong['SoLuongKhongDat'])) ?> không đạt
+                                    <?php else: ?>—<?php endif; ?>
+                                </td>
                             <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>

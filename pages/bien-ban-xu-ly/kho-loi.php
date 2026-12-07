@@ -1,3 +1,4 @@
+<?php $phuongAnChon = array_diff_key(BienBanHang::PHUONG_AN, ['SUA_CHUA' => true, 'TAI_CHE' => true]); ?>
 <div class="bbh-filters" data-bbh-filters="bbh-stock">
     <label>Tìm hàng<input type="search" data-bbh-field="search" placeholder="Mã hoặc tên hàng (VD: KBT0061, chỉ may)"></label>
     <label>Kho<select data-bbh-field="kho"><option value="">Tất cả</option><?php foreach (array_unique(array_column($stock, 'TenKho', 'maKho')) as $key => $label): ?><option value="<?= bbh($key) ?>"><?= bbh($label) ?></option><?php endforeach; ?></select></label>
@@ -26,7 +27,7 @@
             <td><?= bbh($row['TinhTrang'] ?? 'Chưa ghi nhận') ?></td>
             <td><?= bbh($row['KetQuaKD'] ?? 'Chưa có kết quả') ?></td>
             <td><input name="<?= bbh($prefix) ?>[sl]" type="number" min="1" step="1" inputmode="numeric" aria-label="Số lượng <?= bbh($row['maBienThe']) ?>" value="<?= bbh(is_string($item['sl'] ?? null) ? $item['sl'] : '') ?>"></td>
-            <td><select name="<?= bbh($prefix) ?>[phuongAn]" aria-label="Phương án <?= bbh($row['maBienThe']) ?>"><option value="">Chọn</option><?php foreach (BienBanHang::PHUONG_AN as $code => $label): ?><option value="<?= bbh($code) ?>" <?= ($item['phuongAn'] ?? '') === $code ? 'selected' : '' ?>><?= bbh($label) ?></option><?php endforeach; ?></select></td>
+            <td><select name="<?= bbh($prefix) ?>[phuongAn]" aria-label="Phương án <?= bbh($row['maBienThe']) ?>"><option value="">Chọn</option><?php foreach ($phuongAnChon as $code => $label): ?><option value="<?= bbh($code) ?>" <?= ($item['phuongAn'] ?? '') === $code ? 'selected' : '' ?>><?= bbh($label) ?></option><?php endforeach; ?></select></td>
             <td><input name="<?= bbh($prefix) ?>[lyDo]" maxlength="200" aria-label="Lý do <?= bbh($row['maBienThe']) ?>" value="<?= bbh(is_string($item['lyDo'] ?? null) ? $item['lyDo'] : '') ?>"></td>
             <td><input name="<?= bbh($prefix) ?>[ghiChu]" maxlength="300" aria-label="Ghi chú <?= bbh($row['maBienThe']) ?>" value="<?= bbh(is_string($item['ghiChu'] ?? null) ? $item['ghiChu'] : '') ?>"></td>
         </tr>

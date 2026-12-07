@@ -43,13 +43,29 @@ class BienBanHang
     /** Biên bản do mình lập + hồ sơ hoàn trả đang chờ lập biên bản (chưa gửi kiểm định). */
     public static function danhSach(mysqli $db, string $nguoiLap): array
     {
-        return TruyVan::query($db, "SELECT bb.*,
-            (SELECT p.TrangThai FROM phieuyeucaukiemdinh p WHERE p.MaBBHoanTra = bb.MaBienBan
-             ORDER BY p.NgayLap DESC, p.MaPhieu DESC LIMIT 1) AS TrangThaiKD
+        return TruyVan::query($db, "SELECT bb.*, kd.MaPhieu AS MaPhieuKD, kd.TrangThai AS TrangThaiKD,
+            (SELECT SUM(ct.SoLuongDat) FROM chitietyeucaukiemdinh ct
+             WHERE ct.MaYCKD = kd.MaPhieu AND kd.TrangThai = 'Hoàn tất kiểm định') AS SoLuongDatKD,
+            (SELECT SUM(ct.SoLuongKhongDat) FROM chitietyeucaukiemdinh ct
+             WHERE ct.MaYCKD = kd.MaPhieu AND kd.TrangThai = 'Hoàn tất kiểm định') AS SoLuongKhongDatKD
             FROM bienbanhanghoantra bb
+            LEFT JOIN phieuyeucaukiemdinh kd ON kd.MaPhieu = (
+                SELECT p.MaPhieu FROM phieuyeucaukiemdinh p WHERE p.MaBBHoanTra = bb.MaBienBan
+                ORDER BY p.NgayLap DESC, p.MaPhieu DESC LIMIT 1
+            )
             WHERE bb.MaNguoiLap = ? OR (bb.LoaiBienBan = 'HOAN_TRA' AND bb.TrangThai = 'CHO_XU_LY'
                  AND NOT EXISTS (SELECT 1 FROM phieuyeucaukiemdinh p WHERE p.MaBBHoanTra = bb.MaBienBan))
             ORDER BY bb.NgayLap DESC, bb.MaBienBan DESC", [$nguoiLap])->fetchAll();
+    }
+
+    public static function ketQuaKiemDinh(mysqli $db, string $id, string $maPhieu): array
+    {
+        $rows = TruyVan::query($db, "SELECT ct.MaCTHoanTra, ct.SoLuongDat, ct.SoLuongKhongDat
+            FROM chitietyeucaukiemdinh ct
+            JOIN phieuyeucaukiemdinh p ON p.MaPhieu = ct.MaYCKD
+            WHERE p.MaBBHoanTra = ? AND p.MaPhieu = ? AND p.TrangThai = 'Hoàn tất kiểm định'",
+            [$id, $maPhieu])->fetchAll();
+        return array_column($rows, null, 'MaCTHoanTra');
     }
 
     public static function chiTiet(mysqli $db, string $id, bool $lock = false): array
