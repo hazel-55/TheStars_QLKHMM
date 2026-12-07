@@ -1,11 +1,118 @@
 <?php
-declare(strict_types=1);
-if(!in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true)){http_response_code(403);exit('Chỉ kiểm thử localhost.');}
-require_once __DIR__.'/../ke-hoach-san-xuat/_init.php';
-require_once __DIR__.'/../../class/leKhanhDuy/lapPhieuDatHang/ctrlDatHang.php';
-mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
-$dh=new CtrlDuyDatHang(new DuyDatHang($conn));
-function dhOpen(string $title,bool $ncc=false):void {global $khMenu;$base=$khMenu['baseUrl'];$role=$ncc?'Nhà cung cấp (demo)':'Bộ phận Mua hàng (demo)';renderHeader($title,$role,$role,$base);renderSidebar([['key'=>'dh','label'=>'Phiếu đặt hàng','url'=>$base.'/pages/dat-hang/index.php','icon'=>'▤'],['key'=>'ncc','label'=>'Phiếu gửi nhà cung cấp','url'=>$base.'/pages/dat-hang/nha-cung-cap.php','icon'=>'▤'],['key'=>'kh','label'=>'Kế hoạch sản xuất','url'=>$base.'/pages/ke-hoach-san-xuat/index.php','icon'=>'▤']],$ncc?'ncc':'dh',$role,[]);echo '<link rel="stylesheet" href="'.khHtml($base).'/assets/css/nhap-thanh-pham.css?v=1"><main class="app-main"><div class="ntp-wrap">';$f=khLayThongBao();if($f)echo '<div class="ntp-alert '.($f[0]==='error'?'error':'success').'">'.khHtml($f[1]).'</div>';}
-function dhClose():void {echo '</div></main>';khDongTrang();}
-function dhMoney(mixed $n):string{return number_format((float)$n,2,',','.');}
-function dhError(Throwable $e):void {error_log('[UC23] '.$e->getMessage());khThongBao($e instanceof mysqli_sql_exception?'Không thể lưu hoặc tải dữ liệu. Kiểm tra database.':($e instanceof RuntimeException||$e instanceof InvalidArgumentException?$e->getMessage():'Thao tác thất bại.'),'error');}
+$mode='order';
+$root=dirname(__DIR__,2);
+if(session_status()!==PHP_SESSION_ACTIVE)session_start();
+require_once $root.'/class/common/connect.php';
+require_once $root.'/class/leKhanhDuy/lapPhieuDatHang/ctrlPhieuDatHang.php';
+foreach(['header','sidebar','footer'] as $f)require_once $root.'/components/layout/'.$f.'.php';
+$menu=require $root.'/class/common/menuconfig.php';
+$db=new PhieuDatHang($conn); $controller=new CtrlPhieuDatHang($db); $e=fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+$roles=['plan'=>'KHSX','approve'=>'BGD','order'=>'MUA_HANG','receive'=>'QUAN_LY_XUONG'];
+$titles=['plan'=>'Lập kế hoạch sản xuất','approve'=>'Phê duyệt kế hoạch sản xuất','order'=>'Lập phiếu đặt hàng','receive'=>'Lập phiếu yêu cầu nhập thành phẩm'];
+$paths=['plan'=>'ke-hoach-san-xuat','approve'=>'phe-duyet-ke-hoach-san-xuat','order'=>'dat-hang','receive'=>'yeu-cau-nhap-thanh-pham'];
+$_SESSION['duy_csrf']??=bin2hex(random_bytes(32)); $token=$_SESSION['duy_csrf']; $err='';
+
+$u = null;
+
+// Su dung session dang nhap chung cua nhom
+if (
+    ($_SESSION['daDangNhap'] ?? false) !== true
+    || empty($_SESSION['tenDangNhap'])
+) {
+    header('Location: ' . rtrim($menu['baseUrl'], '/') . '/index.php');
+    exit;
+}
+
+// Lay thong tin tai khoan tu database
+try {
+    $u = $db->one(
+        'SELECT * FROM nguoidung
+         WHERE tenDangNhap = ?
+         AND HoatDong = 1',
+        [$_SESSION['tenDangNhap']]
+    );
+} catch (Throwable $ex) {
+    error_log($ex->getMessage());
+    http_response_code(500);
+    exit('Không thể kiểm tra tài khoản.');
+}
+
+// Kiem tra tai khoan con hoat dong
+if (!$u) {
+    http_response_code(403);
+    exit('Tài khoản không tồn tại hoặc đã ngừng hoạt động.');
+}
+
+// Kiem tra danh tinh trong session
+if (
+    !isset($_SESSION['maNguoiDung'])
+    || (string)$u['MaNguoiDung'] !== (string)$_SESSION['maNguoiDung']
+) {
+    http_response_code(403);
+    exit('Phiên đăng nhập không hợp lệ.');
+}
+
+// Kiem tra quyen quan ly xuong
+if ($u['VaiTro'] !== 'MUA_HANG') {
+    http_response_code(403);
+    exit('Bạn không có quyền truy cập chức năng này.');
+}
+
+// Xu ly nghiep vu
+try {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+        if (
+            !is_string($_POST['csrf'] ?? null)
+            || !hash_equals($token, $_POST['csrf'])
+        ) {
+            throw new InvalidArgumentException(
+                'Phiên biểu mẫu không hợp lệ.'
+            );
+        }
+
+        if (isset($_POST['logout'])) {
+            $_SESSION = [];
+
+            if (ini_get('session.use_cookies')) {
+                $p = session_get_cookie_params();
+
+                setcookie(
+                    session_name(),
+                    '',
+                    time() - 42000,
+                    $p['path'],
+                    $p['domain'],
+                    $p['secure'],
+                    $p['httponly']
+                );
+            }
+
+            session_destroy();
+
+            header('Location: ' . rtrim($menu['baseUrl'], '/') . '/index.php');
+            exit;
+        }
+
+        if (isset($_POST['action'])) {
+
+            $id = $controller->xuLy($u, $_POST);
+
+            $_SESSION['duy_flash'] =
+                'Đã lưu thao tác: ' . $id;
+
+            header('Location: index.php');
+            exit;
+        }
+    }
+
+} catch (Throwable $ex) {
+
+    $err = $ex instanceof InvalidArgumentException
+        ? $ex->getMessage()
+        : 'Không thể thực hiện. Vui lòng thử lại.';
+
+    error_log($ex->getMessage());
+}
+
+$u=$u??null;$role=$u['VaiTro']??'';$rc=$menu['roles'][$role]??['roleName'=>$role,'items'=>[]];

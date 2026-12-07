@@ -12,6 +12,13 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 
+$baseUrl = $menuConfig['baseUrl'];
+$username = 'Quản lý xưởng';
+
+
+$maNhanVien = 'NVX001';
+$userName = 'Lê Hoàng Yến';
+$role = 'QUAN_LY_XUONG';
 
 $baseUrl = $menuConfig['baseUrl'];
 
@@ -41,14 +48,14 @@ if ($makehoach === '') {
     $loi = 'Không tìm thấy mã kế hoạch sản xuất.';
 } else {
     try {
-        // Chỉ lấy kế hoạch đã được duyệt thuộc xưởng hiện tại.
+        // Cho phép xem kế hoạch đã duyệt của các xưởng.
         $keHoach = $xuatNguyenLieu->layThongTinKeHoach(
             $makehoach,
-            $maxuong
+            null
         );
 
         if (!$keHoach) {
-            $loi = 'Kế hoạch không tồn tại, không thuộc xưởng của bạn hoặc chưa được duyệt.';
+            $loi = 'Kế hoạch không tồn tại hoặc chưa được duyệt.';
         } else {
             // Kiểm tra kế hoạch đã có phiếu yêu cầu chưa.
             $phieu = $xuatNguyenLieu->layPhieuTheoKeHoach(
@@ -78,6 +85,8 @@ if ($makehoach === '') {
         $loi = 'Lỗi chi tiết: ' . $e->getMessage();
     }
 }
+
+$coQuyenThaoTac = $keHoach && $keHoach['maxuong'] === $maxuong;
 
 renderHeader(
     'Chi tiết kế hoạch sản xuất',
@@ -323,12 +332,14 @@ renderSidebar(
                     <?php hienThiPhanTrang($phanTrangPhieu, $_GET, 'pagePhieu'); ?>
 
                     <div class="xnl-actions">
+                        <?php if ($coQuyenThaoTac): ?>
                         <a
                             class="xnl-button xnl-primary"
                             href="suaphieu.php?mayeucau=<?= urlencode($phieu['mayeucau']) ?>">
                             Chỉnh sửa phiếu
                         </a>
 
+                        <?php if (trim($phieu['trangthai'] ?? '') !== 'Đã xử lý'): ?>
                         <form
                             method="post"
                             action="xoaphieu.php"
@@ -347,6 +358,8 @@ renderSidebar(
                                 Xóa phiếu
                             </button>
                         </form>
+                        <?php endif; ?>
+                        <?php endif; ?>
 
                         <a href="danh_sach_phieu.php" class="xnl-button">
                             Danh sách phiếu
@@ -425,6 +438,7 @@ renderSidebar(
                     </div>
                     <?php hienThiPhanTrang($phanTrangKeHoach, $_GET, 'pageKeHoach'); ?>
 
+                    <?php if ($coQuyenThaoTac): ?>
                     <form
                         method="post"
                         action="lap_yeu_cau.php"
@@ -468,6 +482,7 @@ renderSidebar(
                         </div>
 
                     </form>
+                    <?php endif; ?>
 
                 <?php endif; ?>
 

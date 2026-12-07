@@ -30,6 +30,13 @@ class DanhMuc
             ->fetch_all(MYSQLI_ASSOC);
     }
 
+    public function layDanhSachLoaiHang()
+    {
+        return $this->conn
+            ->query("SELECT id_loaihang, tenloaihang FROM loaihang ORDER BY id_loaihang")
+            ->fetch_all(MYSQLI_ASSOC);
+    }
+
     // Lấy thông tin một kho
     public function layKho($maKho)
     {

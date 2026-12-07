@@ -79,7 +79,7 @@ class XuatNguyenLieu
                 WHERE py.makehoach = kh.makehoach
             ) AS dacophieu
         FROM kehoachsanxuat kh
-        WHERE kh.maxuong = ?
+        WHERE (? IS NULL OR kh.maxuong = ?)
           AND LOWER(TRIM(kh.trangthaipheduyet))
               IN ('đã duyệt', 'da duyet')
     ";
@@ -88,7 +88,7 @@ class XuatNguyenLieu
             $sql .= " AND kh.makehoach LIKE ?";
         }
 
-        $sql .= " ORDER BY kh.ngaylap DESC";
+        $sql .= " ORDER BY kh.ngaylap DESC, kh.makehoach DESC";
 
         $stmt = $this->conn->prepare($sql);
 
@@ -98,9 +98,9 @@ class XuatNguyenLieu
 
         if ($tukhoa !== '') {
             $tuKhoaTim = '%' . $tukhoa . '%';
-            $stmt->bind_param('ss', $maxuong, $tuKhoaTim);
+            $stmt->bind_param('sss', $maxuong, $maxuong, $tuKhoaTim);
         } else {
-            $stmt->bind_param('s', $maxuong);
+            $stmt->bind_param('ss', $maxuong, $maxuong);
         }
 
         $stmt->execute();
@@ -118,7 +118,7 @@ class XuatNguyenLieu
 
 
     /*
-     * Chỉ trả về kế hoạch đã duyệt của đúng xưởng.
+     * Lấy kế hoạch đã duyệt, giới hạn theo xưởng khi có mã xưởng.
      */
     public function layThongTinKeHoach($makehoach, $maxuong)
     {
@@ -131,7 +131,7 @@ class XuatNguyenLieu
                 trangthaipheduyet
             FROM kehoachsanxuat
             WHERE makehoach = ?
-              AND maxuong = ?
+              AND (? IS NULL OR maxuong = ?)
               AND LOWER(TRIM(trangthaipheduyet))
                   IN ('đã duyệt', 'da duyet')
             LIMIT 1
@@ -143,7 +143,7 @@ class XuatNguyenLieu
             throw new Exception('Không thể truy vấn thông tin kế hoạch.');
         }
 
-        $stmt->bind_param('ss', $makehoach, $maxuong);
+        $stmt->bind_param('sss', $makehoach, $maxuong, $maxuong);
         $stmt->execute();
 
         $keHoach = $stmt->get_result()->fetch_assoc();
@@ -411,7 +411,7 @@ class XuatNguyenLieu
     /*
      * Lấy một phiếu theo mã phiếu và mã xưởng.
      */
-    public function layThongTinPhieu($mayeucau, $maxuong)
+    public function layThongTinPhieu($mayeucau, $maxuong, bool $khoaPhieu = false)
     {
         $sql = "
             SELECT
@@ -427,6 +427,10 @@ class XuatNguyenLieu
               AND kh.maxuong = ?
             LIMIT 1
         ";
+
+        if ($khoaPhieu) {
+            $sql .= ' FOR UPDATE';
+        }
 
         $stmt = $this->conn->prepare($sql);
 
@@ -600,10 +604,13 @@ class XuatNguyenLieu
         try {
             $this->conn->begin_transaction();
 
-            $phieu = $this->layThongTinPhieu($mayeucau, $maxuong);
+            $phieu = $this->layThongTinPhieu($mayeucau, $maxuong, true);
 
             if (!$phieu) {
                 throw new Exception('Không tìm thấy phiếu yêu cầu.');
+            }
+            if (trim($phieu['trangthai'] ?? '') === 'Đã xử lý') {
+                throw new DomainException('Không thể xóa phiếu yêu cầu đã xử lý.');
             }
 
             $sqlChiTiet = "
