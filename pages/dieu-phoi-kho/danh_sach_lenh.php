@@ -10,16 +10,16 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
-
 $baseUrl = $menuConfig['baseUrl'];
 
-$userName = 'Lê Hoàng Yến';
-$role = 'QUAN_LY_KHO';
+// Lấy vai trò từ session
+$role = $_SESSION['vaiTro'] ?? '';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Quản lý kho',
-    'items' => [],
-];
+$roleConfig = $menuConfig['roles'][$role];
+
+// Lấy thông tin người dùng từ session
+$maNguoiLap = $_SESSION['maNguoiDung'] ?? '';
+$userName = $_SESSION['hoTen'] ?? '';
 
 // Lấy từ khóa và trạng thái lọc.
 $tukhoa = trim($_GET['tukhoa'] ?? '');

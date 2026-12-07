@@ -13,13 +13,11 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
 
-$userName = 'Nhân viên bán hàng';
-$role = 'BO_PHAN_BAN_HANG';
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Bộ phận bán hàng',
-    'items' => []
-];
+$roleConfig = $menuConfig['roles'][$role];
 
 $tukhoa = trim($_GET['tukhoa'] ?? '');
 
@@ -96,7 +94,7 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=21',
+                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=22',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -147,8 +145,9 @@ renderSidebar(
                 </p>
             </div>
 
-            <a href="index.php" class="xtp-button xtp-secondary">
-                Quay lại
+            <a href="index.php" class="xtp-back-button">
+                <i class="fas fa-arrow-left"></i>
+                ← Quay lại
             </a>
         </div>
 

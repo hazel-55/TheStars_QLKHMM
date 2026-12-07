@@ -8,16 +8,4 @@ for (const input of document.querySelectorAll('[data-pnx-quantity]')) {
     });
 }
 
-for (const select of document.querySelectorAll('[data-pnx-stock]')) {
-    const location = document.getElementById(select.dataset.pnxLocation);
-    const stock = document.getElementById(select.dataset.pnxStock);
-    select.addEventListener('change', () => {
-        const option = select.selectedOptions[0];
-        stock.textContent = option?.dataset.stock ?? '—';
-        if (location) {
-            location.textContent = option?.dataset.location || 'Chưa có biến thể';
-        }
-    });
-}
-
 document.querySelector('[data-pnx-print]')?.addEventListener('click', () => window.print());

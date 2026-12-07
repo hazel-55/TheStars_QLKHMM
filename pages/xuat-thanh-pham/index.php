@@ -9,22 +9,16 @@ require_once __DIR__ . '/../../class/leHoangYen/yeuCauXuatThanhPham/clsxuatthanh
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
-
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
 
-// Thông tin người dùng
-$userName = 'Lê Hoàng Yến';
-$role = 'BO_PHAN_BAN_HANG';
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Bộ phận bán hàng',
-    'items' => []
-];
+$roleConfig = $menuConfig['roles'][$role];
 
-// Lấy danh sách chức năng của vai trò
-$danhSachChucNang = $roleConfig['items'];
 
 // Khởi tạo lớp xử lý
 $yeuCauXuat = new YeuCauXuatThanhPham($conn);
@@ -67,7 +61,7 @@ renderHeader(
 );
 
 renderSidebar(
-    $danhSachChucNang,
+    $roleConfig['items'],
     'xuat-thanh-pham',
     $roleConfig['roleName'],
     []
@@ -76,7 +70,7 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=2',
+                rtrim($baseUrl, '/') . '/assets/css/xuat_thanh_pham.css?v=4',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -98,7 +92,7 @@ renderSidebar(
                     </p>
                 </div>
 
-                <a class="xtp-button"
+                <a class="xtp-button xtp-primary"
                     href="danh_sach_phieu.php">
                     <i class="fas fa-list"></i>
                     Danh sách phiếu yêu cầu
@@ -256,7 +250,7 @@ renderSidebar(
                                                 href="lap_yeu_cau.php?madon=<?= urlencode((string)$maDon) ?>">
 
                                                 <i class="fas fa-eye"></i>
-                                                Xem chi tiết
+                                                Lập yêu cầu
 
                                             </a>
                                         </td>

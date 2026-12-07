@@ -220,12 +220,40 @@
   color: #dc2626;
 }
 
-.xnl-actions {
+/* ===== CÁC NÚT THAO TÁC TRONG BẢNG ===== */
+
+.xnl-page .xnl-list-table td:last-child {
+  min-width: 240px;
+  white-space: nowrap;
+}
+
+.xnl-page .xnl-list-table .xnl-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 20px;
+  justify-content: flex-start;
+  gap: 8px;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.xnl-page .xnl-list-table .xnl-actions > a.xnl-button {
+  flex: 0 0 auto;
+  min-width: 55px;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+.xnl-page .xnl-list-table .xnl-actions > form {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+}
+
+.xnl-page .xnl-list-table .xnl-actions > form button {
+  min-width: 55px;
+  min-height: 36px;
+  padding: 8px 12px;
 }
 
 .xnl-error,
@@ -521,4 +549,113 @@
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+}
+/* ===== TÌM KIẾM DANH SÁCH PHIẾU ===== */
+
+.xnl-page form .xnl-form-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  margin-bottom: 20px;
+}
+
+.xnl-page form .xnl-form-group label {
+  display: none;
+}
+
+.xnl-page form .xnl-form-group input[type="text"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 42px;
+  margin: 0;
+}
+
+.xnl-page form .xnl-form-group .xnl-button {
+  flex-shrink: 0;
+  min-width: 100px;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .xnl-page form .xnl-form-group {
+    flex-wrap: wrap;
+  }
+
+  .xnl-page form .xnl-form-group input[type="text"] {
+    flex-basis: 100%;
+  }
+
+  .xnl-page form .xnl-form-group .xnl-button {
+    flex: 1;
+  }
+}
+.xnl-page .xnl-list-table td:last-child {
+  min-width: 240px;
+}
+
+.xnl-page .xnl-list-table .xnl-actions {
+  flex-wrap: nowrap;
+}
+/* ===== 3 NÚT THAO TÁC CUỐI CHI TIẾT PHIẾU ===== */
+
+.xnl-page .xnl-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  flex-wrap: nowrap;
+  margin-top: 24px;
+}
+
+.xnl-page .xnl-actions > a.xnl-button {
+  flex: 0 0 auto;
+}
+
+.xnl-page .xnl-actions > form {
+  display: flex;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.xnl-page .xnl-actions > form button {
+  flex: 0 0 auto;
+}
+
+/* Trên màn hình nhỏ */
+@media (max-width: 600px) {
+  .xnl-page .xnl-actions {
+    flex-wrap: wrap;
+  }
+}
+/* ÉP 3 NÚT CUỐI TRANG NẰM NGANG NHAU */
+.xnl-page .xnl-card .xnl-actions {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+  margin-top: 24px !important;
+}
+
+.xnl-page .xnl-card .xnl-actions > a,
+.xnl-page .xnl-card .xnl-actions > form {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin: 0 !important;
+}
+
+.xnl-page .xnl-card .xnl-actions > form button {
+  width: auto !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 600px) {
+  .xnl-page .xnl-card .xnl-actions {
+    flex-wrap: wrap !important;
+  }
 }

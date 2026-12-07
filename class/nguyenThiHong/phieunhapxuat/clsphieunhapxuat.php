@@ -210,14 +210,11 @@ class PhieuNhapXuat
         }
 
         $dong = $this->layDong($phieu, $phieu['maYCXNL']);
-        $luaChon = $phieu['trangThai'] === 'NHAP'
-            ? $this->layLuaChonBienThe($dong, $phieu['maYCXNL'])['theoDong']
-            : [];
-        $maBienThe = array_column($dong, 'maBienThe');
-        foreach ($luaChon as $cacBienThe) {
-            $maBienThe = array_merge($maBienThe, array_column($cacBienThe, 'maBienThe'));
+        if ($phieu['trangThai'] === 'NHAP') {
+            $luaChon = $this->layLuaChonBienThe($dong, $phieu['maYCXNL'])['theoDong'];
+            $dong = $this->ganBienTheChoDong($dong, $luaChon);
         }
-        $maBienThe = array_values(array_unique(array_filter($maBienThe)));
+        $maBienThe = array_values(array_unique(array_filter(array_column($dong, 'maBienThe'))));
         $viTriLayHang = $phieu['loaiPhieu'] === 'XUAT' ? $this->layViTriBienThe($phieu['maKho'], $maBienThe) : [];
         $tonKho = [];
         if ($maBienThe) {
@@ -228,7 +225,7 @@ class PhieuNhapXuat
             )->fetch_all(MYSQLI_ASSOC), 'soLuongTon', 'maBienThe');
         }
 
-        return ['phieu' => $phieu, 'dong' => $dong, 'luaChon' => $luaChon, 'viTriLayHang' => $viTriLayHang, 'tonKho' => $tonKho];
+        return ['phieu' => $phieu, 'dong' => $dong, 'viTriLayHang' => $viTriLayHang, 'tonKho' => $tonKho];
     }
 
     public function layViTriBienThe(string $maKho, array $maBienThe): array
@@ -273,6 +270,9 @@ class PhieuNhapXuat
 
     private function layDong(array $phieu, ?string $maYCXNL): array
     {
+        $cotBienThe = $phieu['trangThai'] === 'NHAP'
+            ? 'COALESCE(NULLIF(ct.maBienThe, \'\'), d.maBienThe)'
+            : 'd.maBienThe';
         $dong = $this->conn->execute_query(
             "SELECT d.*, ct.maBienThe AS maBienTheDuocGiao,
                 ct.maViTriNhap, ct.maViTriXuat,
@@ -281,7 +281,7 @@ class PhieuNhapXuat
                 bt.mauSac, bt.kichThuoc, bt.kieuDang
              FROM chitietnhapxuat d
              JOIN chitietdieuphoi ct ON ct.maLenh = d.maLenhDP AND ct.sttDong = d.sttDong
-             LEFT JOIN bienthehanghoa bt ON bt.maBienThe = d.maBienThe
+             LEFT JOIN bienthehanghoa bt ON bt.maBienThe = $cotBienThe
              LEFT JOIN hanghoa hh ON hh.MaHang = COALESCE(bt.maHangHoa, NULLIF(ct.maNguyenLieu, ''))
              WHERE d.maPhieu = ? ORDER BY d.sttDong",
             [$phieu['maPhieu']]
@@ -345,7 +345,27 @@ class PhieuNhapXuat
         return ['theoDong' => $theoDong, 'gioiHan' => $gioiHan];
     }
 
-    public function luuPhieu(string $maNhanVien, string $maLenh, array $soLuong, array $bienThe, string $ghiChu, bool $xacNhan): array
+    private function ganBienTheChoDong(array $dong, array $luaChon): array
+    {
+        foreach ($dong as &$hang) {
+            if ($hang['maBienTheDuocGiao']) {
+                $hang['maBienThe'] = $hang['maBienTheDuocGiao'];
+                continue;
+            }
+
+            $cacBienThe = array_column($luaChon[$hang['sttDong']] ?? [], null, 'maBienThe');
+            $bienThe = $cacBienThe[$hang['maBienThe'] ?? '']
+                ?? (count($cacBienThe) === 1 ? reset($cacBienThe) : null);
+            $hang['maBienThe'] = $bienThe['maBienThe'] ?? null;
+            foreach (['mauSac', 'kichThuoc', 'kieuDang'] as $truong) {
+                $hang[$truong] = $bienThe[$truong] ?? null;
+            }
+        }
+        unset($hang);
+        return $dong;
+    }
+
+    public function luuPhieu(string $maNhanVien, string $maLenh, array $soLuong, string $ghiChu, bool $xacNhan): array
     {
         $this->conn->begin_transaction();
         try {
@@ -364,23 +384,21 @@ class PhieuNhapXuat
                 throw new DomainException('Phiếu chưa có dòng hàng hóa.');
             }
             ['theoDong' => $luaChon, 'gioiHan' => $gioiHan] = $this->layLuaChonBienThe($dong, $lenh['maYCXNL']);
+            $dong = $this->ganBienTheChoDong($dong, $luaChon);
             $loi = [];
             $duLieu = [];
             $tong = [];
             foreach ($dong as $hang) {
                 $stt = $hang['sttDong'];
                 $giaTri = $soLuong[$stt] ?? ($xacNhan ? '' : (string) ($hang['soLuongThucTe'] ?? ''));
-                $maBienThe = $hang['maBienTheDuocGiao'] ?: ($bienThe[$stt] ?? $hang['maBienThe'] ?? '');
+                $maBienThe = $hang['maBienThe'] ?? '';
                 if (!is_string($giaTri) || ($giaTri !== '' && !preg_match('/^[0-9]{1,10}$/D', $giaTri))
                     || ($giaTri !== '' && ((int) $giaTri < 1 || (int) $giaTri > 2147483647))
                     || ($xacNhan && $giaTri === '')) {
                     $loi[$stt][] = 'Nhập số lượng thực tế là số nguyên dương tối đa 2147483647.';
                 }
-                if (!$hang['maBienTheDuocGiao'] && $maBienThe !== ''
-                    && (!is_string($maBienThe) || !in_array($maBienThe, array_column($luaChon[$stt] ?? [], 'maBienThe'), true))) {
-                    $loi[$stt][] = 'Chọn biến thể phù hợp với mặt hàng và phiếu nguồn.';
-                } elseif ($xacNhan && $maBienThe === '') {
-                    $loi[$stt][] = 'Dòng này cần có mã biến thể trước khi xác nhận.';
+                if ($xacNhan && $maBienThe === '') {
+                    $loi[$stt][] = 'Dòng này cần xác định biến thể trên lệnh điều phối hoặc phiếu nguồn trước khi xác nhận.';
                 }
                 if (isset($loi[$stt])) {
                     continue;

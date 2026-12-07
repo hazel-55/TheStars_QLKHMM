@@ -11,21 +11,25 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
-$username = 'Quản lý xưởng';
 
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
-$maNhanVien = 'NVX001';
-$userName = 'Lê Hoàng Yến';
-$role = 'QUAN_LY_XUONG';
+if (empty($_SESSION['daDangNhap']) || $role !== 'QUAN_LY_XUONG') {
+    http_response_code(403);
+    exit('Bạn không có quyền chỉnh sửa phiếu yêu cầu.');
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && (!is_string($_POST['csrf'] ?? null) || !isset($_SESSION['csrfXuatNguyenLieu'])
+        || !hash_equals($_SESSION['csrfXuatNguyenLieu'], $_POST['csrf']))) {
+    http_response_code(403);
+    exit('Phiên gửi yêu cầu không hợp lệ.');
+}
+$_SESSION['csrfXuatNguyenLieu'] ??= bin2hex(random_bytes(32));
 
-$baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
+$roleConfig = $menuConfig['roles'][$role];
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Chưa xác định vai trò',
-    'items' => [],
-];
 
 $xuatNguyenLieu = new XuatNguyenLieu($conn);
 
@@ -43,11 +47,11 @@ if ($mayeucau === '') {
     try {
         $phieu = $xuatNguyenLieu->layThongTinPhieu(
             $mayeucau,
-            $maxuong
+            null
         );
 
         if (!$phieu) {
-            $thongBao = 'Không tìm thấy phiếu hoặc phiếu không thuộc xưởng của bạn.';
+            $thongBao = 'Không tìm thấy phiếu yêu cầu.';
         } else {
             // Lấy mã kế hoạch theo cả tên cột thường và tên cột viết hoa.
             $makehoach = trim((string) (
@@ -63,7 +67,7 @@ if ($mayeucau === '') {
 
                 $ketQua = $xuatNguyenLieu->suaYeuCauXuat(
                     $mayeucau,
-                    $maxuong,
+                    null,
                     $ghichu,
                     $soLuongTheoChiTiet
                 );
@@ -189,6 +193,9 @@ renderSidebar(
                     action="suaphieu.php?mayeucau=<?= urlencode($mayeucau) ?>"
                     data-xnl-form
                     data-action="edit">
+
+                    <input type="hidden" name="csrf"
+                           value="<?= htmlspecialchars($_SESSION['csrfXuatNguyenLieu'], ENT_QUOTES, 'UTF-8') ?>">
 
                     <input type="hidden" name="mayeucau"
                         value="<?= htmlspecialchars($mayeucau, ENT_QUOTES, 'UTF-8') ?>">

@@ -13,7 +13,6 @@ $urlPhieu = 'tao-phieu.php?malenh=' . rawurlencode($maLenh);
 $loiDong = [];
 $loi = '';
 $soLuong = [];
-$bienThe = [];
 $ghiChu = null;
 $thongBao = $_SESSION['thongBaoPhieuNhapXuat'][$maLenh] ?? '';
 unset($_SESSION['thongBaoPhieuNhapXuat'][$maLenh]);
@@ -31,7 +30,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $soLuong = is_array($_POST['soluong'] ?? null) ? $_POST['soluong'] : [];
-    $bienThe = is_array($_POST['bienthe'] ?? null) ? $_POST['bienthe'] : [];
     $ghiChu = is_string($_POST['ghichu'] ?? null) ? $_POST['ghichu'] : '';
 
     try {
@@ -40,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (mb_strlen(trim($ghiChu), 'UTF-8') > 300) {
             $loi = 'Ghi chú tối đa 300 ký tự.';
         } else {
-            $loiDong = $xuLy->luuPhieu($maNhanVien, $maLenh, $soLuong, $bienThe, trim($ghiChu), $thaoTac === 'xacnhan');
+            $loiDong = $xuLy->luuPhieu($maNhanVien, $maLenh, $soLuong, trim($ghiChu), $thaoTac === 'xacnhan');
         }
 
         if (!$loi && !$loiDong) {
@@ -99,7 +97,7 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
 ?>
 <link rel="stylesheet" href="<?= $hienThi($baseUrl . '/assets/css/tiepnhanlenhdp.css?v=9') ?>">
 <link rel="stylesheet" href="<?= $hienThi($baseUrl . '/assets/css/phieunhapxuat.css?v=4') ?>">
-<script defer src="<?= $hienThi($baseUrl . '/js/phieu-nhap-xuat.js?v=4') ?>"></script>
+<script defer src="<?= $hienThi($baseUrl . '/js/phieu-nhap-xuat.js?v=5') ?>"></script>
 
 <div class="app-main pnx-receipt">
     <main class="tnldp-page">
@@ -156,33 +154,15 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                         <?php foreach ($thongTin['dong'] as $dong): ?>
                             <?php
                             $stt = $dong['sttDong'];
-                            $maBienThe = !$chiDoc && !$dong['maBienTheDuocGiao']
-                                ? ($bienThe[$stt] ?? $dong['maBienThe'] ?? '')
-                                : ($dong['maBienThe'] ?? '');
-                            $maBienThe = is_string($maBienThe) ? $maBienThe : '';
-                            $cacBienThe = $thongTin['luaChon'][$stt] ?? [];
+                            $maBienThe = $dong['maBienThe'] ?? '';
                             ?>
                             <tr>
                                 <td><?= $hienThi($stt) ?></td>
                                 <td><?= $hienThi($dong['maHang'] ?: '—') ?></td>
                                 <td><?= $hienThi($dong['tenHang'] ?: '—') ?></td>
                                 <td>
-                                    <?php if (!$chiDoc && !$dong['maBienTheDuocGiao'] && $cacBienThe): ?>
-                                        <select form="pnx-form" name="bienthe[<?= $hienThi($stt) ?>]" aria-label="Biến thể dòng <?= $hienThi($stt) ?>"
-                                            data-pnx-stock="pnx-ton-<?= $hienThi($stt) ?>"
-                                            <?php if (!$laNhap): ?>data-pnx-location="pnx-vitri-<?= $hienThi($stt) ?>"<?php endif; ?>>
-                                            <option value="">Chọn biến thể</option>
-                                            <?php foreach ($cacBienThe as $bt): ?>
-                                                <option value="<?= $hienThi($bt['maBienThe']) ?>"
-                                                    data-stock="<?= $hienThi($tonKho[$bt['maBienThe']] ?? 0) ?>"
-                                                    data-location="<?= $hienThi(implode("\n", $viTriLayHang[$bt['maBienThe']] ?? [$viTriChuaGan])) ?>"
-                                                    <?= $maBienThe === $bt['maBienThe'] ? 'selected' : '' ?>>
-                                                    <?= $hienThi($bt['maBienThe'] . ' ' . $tenBienThe($bt)) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    <?php elseif ($dong['maBienThe']): ?>
-                                        <?= $hienThi(trim($dong['maBienThe'] . ' ' . $tenBienThe($dong))) ?>
+                                    <?php if ($maBienThe): ?>
+                                        <?= $hienThi(trim($maBienThe . ' ' . $tenBienThe($dong))) ?>
                                     <?php else: ?>
                                         <span class="pnx-row-error">Chưa có biến thể trên lệnh</span>
                                     <?php endif; ?>
