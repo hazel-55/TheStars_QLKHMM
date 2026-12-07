@@ -48,7 +48,7 @@ return [
 
                 [
                     'key' => 'phe-duyet-bien-ban-xu-ly',
-                    'label' => 'Phê duyệt biên bản xử lý hàng lỗi/hoàn trả',
+                    'label' => 'Phê duyệt biên bản xử lý hàng lỗi',
                     // Đường dẫn đề xuất, đối chiếu với trang hiện có trong dự án.
                     'url' => $baseUrl . '/pages/phe-duyet-bien-ban-xu-ly/index.php',
                     'icon' => '▤',
