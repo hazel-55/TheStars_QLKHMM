@@ -1,5 +1,7 @@
+
 <?php
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -11,16 +13,15 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
+
 $baseUrl = $menuConfig['baseUrl'];
+$userName = 'Lê Hoàng Yến';
+$role = 'QUAN_LY_KHO';
 
-// Lấy vai trò từ session
-$role = $_SESSION['vaiTro'] ?? '';
-
-$roleConfig = $menuConfig['roles'][$role];
-
-// Lấy thông tin người dùng từ session
-$maNguoiLap = $_SESSION['maNguoiDung'] ?? '';
-$userName = $_SESSION['hoTen'] ?? '';
+$roleConfig = $menuConfig['roles'][$role] ?? [
+    'roleName' => 'Quản lý kho',
+    'items' => [],
+];
 
 $dieuPhoi = new DieuPhoiKho($conn);
 
@@ -39,8 +40,8 @@ function dpkEscape($value)
 
 $maYeuCau = trim(
     $_GET['maYeuCau']
-        ?? $_GET['maPhieu']
-        ?? ''
+    ?? $_GET['maPhieu']
+    ?? ''
 );
 
 $loaiNghiepVu = trim($_GET['loai'] ?? '');
@@ -116,7 +117,7 @@ try {
     ) {
         throw new Exception(
             'Phiếu yêu cầu không ở trạng thái Chờ xử lý. ' .
-                'Trạng thái hiện tại: ' . $trangThai
+            'Trạng thái hiện tại: ' . $trangThai
         );
     }
 
@@ -143,13 +144,55 @@ try {
         $danhSachKhoJS[$maKho] = [
             'maKho' => $maKho,
             'tenKho' => $kho['TenKho'] ?? '',
-            'loaiKho' => $kho['LoaiKho'] ?? '',
-            'sucChua' => $kho['SucChua'] ?? '',
-            'diaChi' => $kho['DiaChi'] ?? '',
             'maNhanVienKho' => $nhanVien['MaNhanVienKho'] ?? '',
             'tenNhanVienKho' => $nhanVien['tenNhanVienKho'] ?? '',
             'coNhanVien' => !empty($nhanVien)
         ];
+    }
+
+    $nhuCau = [];
+    foreach ($chiTietYeuCau as $dong) {
+        $maHang = $dong['MaHang'] ?? $dong['maHang'] ?? '';
+        $maBienThe = $dong['maBienThe'] ?? '';
+        $nhuCau[$maHang][$maBienThe]['tenHang'] = $dong['tenHang'] ?? '';
+        $nhuCau[$maHang][$maBienThe]['soLuong'] =
+            ($nhuCau[$maHang][$maBienThe]['soLuong'] ?? 0)
+            + (float) ($dong['soLuongYeuCau'] ?? 0);
+    }
+
+    $tonTheoBienThe = [];
+    $tonTheoHang = [];
+    foreach ($dieuPhoi->layTonKhoTheoMatHang(array_keys($danhSachKhoJS), array_keys($nhuCau)) as $ton) {
+        $maKho = $ton['maKho'];
+        $maHang = $ton['maHangHoa'];
+        $tonTheoBienThe[$maKho][$maHang][$ton['maBienThe']] = (float) $ton['soLuongTon'];
+        $tonTheoHang[$maKho][$maHang] = ($tonTheoHang[$maKho][$maHang] ?? 0) + (float) $ton['soLuongTon'];
+    }
+
+    foreach ($danhSachKhoJS as $maKho => $kho) {
+        $duHang = true;
+        $chiTietTon = [];
+        foreach ($nhuCau as $maHang => $cacBienThe) {
+            $tongYeuCau = 0;
+            $tongTon = $tonTheoHang[$maKho][$maHang] ?? 0;
+            foreach ($cacBienThe as $maBienThe => $dong) {
+                $soLuongTon = $maBienThe === ''
+                    ? $tongTon
+                    : ($tonTheoBienThe[$maKho][$maHang][$maBienThe] ?? 0);
+                $tongYeuCau += $dong['soLuong'];
+                $duHang = $duHang && $soLuongTon >= $dong['soLuong'];
+                $chiTietTon[] = [
+                    'maHang' => $maHang,
+                    'tenHang' => $dong['tenHang'],
+                    'maBienThe' => $maBienThe,
+                    'soLuongYeuCau' => $dong['soLuong'],
+                    'soLuongTon' => $soLuongTon,
+                ];
+            }
+            $duHang = $duHang && $tongTon >= $tongYeuCau;
+        }
+        $danhSachKhoJS[$maKho]['duHang'] = $duHang;
+        $danhSachKhoJS[$maKho]['chiTietTon'] = $chiTietTon;
     }
 
     if ($laXuatNguyenLieu) {
@@ -157,6 +200,7 @@ try {
     } else {
         $loaiKhoCanChon = 'Thành phẩm';
     }
+
 } catch (Throwable $e) {
 
     error_log(
@@ -191,8 +235,8 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= dpkEscape(
-                $baseUrl . '/assets/css/dieu_phoi_kho.css?v=10'
-            ) ?>">
+        $baseUrl . '/assets/css/dieu_phoi_kho.css?v=11'
+    ) ?>">
 
 <div class="app-main">
     <main class="dpk-page">
@@ -260,14 +304,14 @@ renderSidebar(
 
                             <?= dpkEscape(
                                 $thongTinYeuCau['ngayHoanThanhSanXuat']
-                                    ?? 'Không có thông tin'
+                                ?? 'Không có thông tin'
                             ) ?>
 
                         <?php else: ?>
 
                             <?= dpkEscape(
                                 $thongTinYeuCau['thongTinGiaoNhan']
-                                    ?? 'Không có thông tin'
+                                ?? 'Không có thông tin'
                             ) ?>
 
                         <?php endif; ?>
@@ -298,6 +342,7 @@ renderSidebar(
 
             <div class="dpk-table-wrapper">
 
+                <?php $phanTrang = phanTrang($chiTietYeuCau, $_GET['page'] ?? null); ?>
                 <table class="dpk-table">
 
                     <thead>
@@ -305,12 +350,7 @@ renderSidebar(
                             <th>STT</th>
                             <th>Mã hàng</th>
                             <th>Tên hàng</th>
-
-                            <?php if ($laXuatThanhPham): ?>
-                                <th>Màu sắc</th>
-                                <th>Kích thước</th>
-                            <?php endif; ?>
-
+                            <th>Biến thể</th>
                             <th>Số lượng</th>
                             <th>Đơn vị</th>
                         </tr>
@@ -318,7 +358,7 @@ renderSidebar(
 
                     <tbody>
 
-                        <?php foreach ($chiTietYeuCau as $index => $item): ?>
+                        <?php foreach ($phanTrang['duLieu'] as $index => $item): ?>
 
                             <?php
 
@@ -328,6 +368,7 @@ renderSidebar(
                                 $tenHang = $item['tenHang'] ?? '';
                                 $soLuong = $item['soLuongYeuCau'] ?? 0;
                                 $donVi = $item['donVi'] ?? '';
+
                             } elseif ($laNhapThanhPham) {
 
                                 $maHang = $item['maHang'] ?? '';
@@ -336,6 +377,7 @@ renderSidebar(
                                     ?? $item['soLuongYeuCau']
                                     ?? 0;
                                 $donVi = $item['donVi'] ?? '';
+
                             } else {
 
                                 $maHang = $item['maNguyenLieu'] ?? '';
@@ -343,6 +385,15 @@ renderSidebar(
                                 $soLuong = $item['soLuongYeuCau'] ?? 0;
                                 $donVi = $item['donVi'] ?? '';
                             }
+
+                            $thuocTinhBienThe = [];
+                            foreach (['mauSac', 'kichThuoc', 'chatLieu', 'kieuDang'] as $thuocTinh) {
+                                $giaTri = trim((string) ($item[$thuocTinh] ?? ''));
+                                if ($giaTri !== '') {
+                                    $thuocTinhBienThe[] = $giaTri;
+                                }
+                            }
+                            $bienThe = $thuocTinhBienThe ? implode(' / ', $thuocTinhBienThe) : '—';
 
                             ?>
 
@@ -353,17 +404,7 @@ renderSidebar(
 
                                 <td><?= dpkEscape($tenHang) ?></td>
 
-                                <?php if ($laXuatThanhPham): ?>
-
-                                    <td>
-                                        <?= dpkEscape($item['mauSac'] ?? '') ?>
-                                    </td>
-
-                                    <td>
-                                        <?= dpkEscape($item['kichThuoc'] ?? '') ?>
-                                    </td>
-
-                                <?php endif; ?>
+                                <td><?= dpkEscape($bienThe) ?></td>
 
                                 <td><?= dpkEscape($soLuong) ?></td>
 
@@ -377,6 +418,7 @@ renderSidebar(
                 </table>
 
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <!-- GHI CHÚ -->
 
@@ -445,10 +487,10 @@ renderSidebar(
 
                                     <?= dpkEscape(
                                         $kho['maKho'] . ' - ' .
-                                            $kho['tenKho'] .
-                                            (empty($kho['coNhanVien'])
-                                                ? ' (Chưa phân công nhân viên)'
-                                                : '')
+                                        $kho['tenKho'] .
+                                        (empty($kho['coNhanVien'])
+                                            ? ' (Chưa phân công nhân viên)'
+                                            : '')
                                     ) ?>
 
                                 </option>
@@ -461,18 +503,54 @@ renderSidebar(
 
                     <!-- THÔNG TIN KHO -->
 
-                    <div class="dpk-form-group">
-
+                    <div class="dpk-form-group dpk-full">
                         <label>Thông tin kho</label>
-
-                        <div
-                            class="dpk-auto-info"
-                            id="thongTinKho">
-
-                            Chọn kho để hiển thị thông tin.
-
+                        <div class="dpk-auto-info" id="thongTinKho">Chọn kho để hiển thị thông tin.</div>
+                        <div id="bangThongTinKho" hidden>
+                            <div class="dpk-table-wrapper">
+                                <table class="dpk-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Mã kho</th>
+                                            <th scope="col">Tên kho</th>
+                                            <th scope="col">Khả năng đáp ứng</th>
+                                            <th scope="col">Thao tác</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td id="maKhoHienThi"></td>
+                                            <td id="tenKhoHienThi"></td>
+                                            <td id="khaNangDapUng" aria-live="polite"></td>
+                                            <td>
+                                                <button type="button" class="dpk-button" id="btnXemTonKho"
+                                                    aria-haspopup="dialog" aria-controls="chiTietTonKho">Xem tồn kho</button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <dialog class="dpk-stock-dialog" id="chiTietTonKho" aria-labelledby="tieuDeTonKho">
+                                <div class="dpk-stock-dialog-header">
+                                    <h2 id="tieuDeTonKho">Tồn kho</h2>
+                                    <button type="button" class="dpk-button" id="btnDongTonKho" autofocus>Đóng</button>
+                                </div>
+                                <div class="dpk-table-wrapper">
+                                    <table class="dpk-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Mã hàng</th>
+                                                <th scope="col">Tên hàng</th>
+                                                <th scope="col">Mã biến thể</th>
+                                                <th scope="col">Số lượng yêu cầu</th>
+                                                <th scope="col">Số lượng tồn</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="dongTonKho"></tbody>
+                                    </table>
+                                </div>
+                            </dialog>
                         </div>
-
                     </div>
 
                     <!-- NHÂN VIÊN -->
@@ -539,30 +617,44 @@ renderSidebar(
 
 <script>
     var danhSachKho = <?= json_encode(
-                            $danhSachKhoJS,
-                            JSON_UNESCAPED_UNICODE
-                                | JSON_HEX_TAG
-                                | JSON_HEX_APOS
-                                | JSON_HEX_QUOT
-                                | JSON_HEX_AMP
-                        ) ?>;
+        $danhSachKhoJS,
+        JSON_UNESCAPED_UNICODE
+        | JSON_HEX_TAG
+        | JSON_HEX_APOS
+        | JSON_HEX_QUOT
+        | JSON_HEX_AMP
+    ) ?>;
 
     var maKhoSelect = document.getElementById('maKho');
     var thongTinKho = document.getElementById('thongTinKho');
     var nhanVienKho = document.getElementById('nhanVienKho');
     var btnLapLenh = document.getElementById('btnLapLenh');
+    var bangThongTinKho = document.getElementById('bangThongTinKho');
+    var btnXemTonKho = document.getElementById('btnXemTonKho');
+    var chiTietTonKho = document.getElementById('chiTietTonKho');
+    var dongTonKho = document.getElementById('dongTonKho');
+    var dinhDangSoLuong = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 10});
 
-    maKhoSelect.addEventListener('change', function() {
+    btnXemTonKho.addEventListener('click', function() {
+        chiTietTonKho.showModal();
+    });
 
-        var maKho = this.value;
+    document.getElementById('btnDongTonKho').addEventListener('click', function() {
+        chiTietTonKho.close();
+    });
+
+    function capNhatKhoDaChon() {
+
+        var maKho = maKhoSelect.value;
         var kho = danhSachKho[maKho];
 
         btnLapLenh.disabled = true;
+        thongTinKho.hidden = Boolean(kho);
+        bangThongTinKho.hidden = !kho;
+        chiTietTonKho.close();
+        dongTonKho.replaceChildren();
 
         if (!kho) {
-
-            thongTinKho.textContent =
-                'Chọn kho để hiển thị thông tin.';
 
             nhanVienKho.textContent =
                 'Chọn kho để hiển thị nhân viên phụ trách.';
@@ -570,12 +662,20 @@ renderSidebar(
             return;
         }
 
-        thongTinKho.textContent =
-            'Mã kho: ' + kho.maKho +
-            ' | Tên kho: ' + kho.tenKho +
-            ' | Loại kho: ' + kho.loaiKho +
-            ' | Sức chứa: ' + kho.sucChua +
-            ' | Địa chỉ: ' + kho.diaChi;
+        document.getElementById('maKhoHienThi').textContent = kho.maKho;
+        document.getElementById('tenKhoHienThi').textContent = kho.tenKho;
+        document.getElementById('tieuDeTonKho').textContent = 'Tồn kho ' + kho.maKho + ' · ' + kho.tenKho;
+        document.getElementById('khaNangDapUng').textContent = kho.duHang ? 'Đủ hàng' : 'Thiếu hàng';
+        for (var dong of kho.chiTietTon) {
+            var hangTon = dongTonKho.insertRow();
+            for (var giaTri of [
+                dong.maHang, dong.tenHang, dong.maBienThe || '—',
+                dinhDangSoLuong.format(dong.soLuongYeuCau),
+                dinhDangSoLuong.format(dong.soLuongTon)
+            ]) {
+                hangTon.insertCell().textContent = giaTri;
+            }
+        }
 
         if (kho.coNhanVien && kho.maNhanVienKho) {
 
@@ -590,7 +690,10 @@ renderSidebar(
             nhanVienKho.textContent =
                 'Kho chưa được phân công nhân viên hoạt động.';
         }
-    });
+    }
+
+    maKhoSelect.addEventListener('change', capNhatKhoDaChon);
+    capNhatKhoDaChon();
 </script>
 
 <?php renderFooter(); ?>

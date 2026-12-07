@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -11,6 +12,13 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 
+$baseUrl = $menuConfig['baseUrl'];
+$username = 'Quản lý xưởng';
+
+
+$maNhanVien = 'NVX001';
+$userName = 'Lê Hoàng Yến';
+$role = 'QUAN_LY_XUONG';
 
 $baseUrl = $menuConfig['baseUrl'];
 
@@ -40,14 +48,14 @@ if ($makehoach === '') {
     $loi = 'Không tìm thấy mã kế hoạch sản xuất.';
 } else {
     try {
-        // Chỉ lấy kế hoạch đã được duyệt thuộc xưởng hiện tại.
+        // Cho phép xem kế hoạch đã duyệt của các xưởng.
         $keHoach = $xuatNguyenLieu->layThongTinKeHoach(
             $makehoach,
-            $maxuong
+            null
         );
 
         if (!$keHoach) {
-            $loi = 'Kế hoạch không tồn tại, không thuộc xưởng của bạn hoặc chưa được duyệt.';
+            $loi = 'Kế hoạch không tồn tại hoặc chưa được duyệt.';
         } else {
             // Kiểm tra kế hoạch đã có phiếu yêu cầu chưa.
             $phieu = $xuatNguyenLieu->layPhieuTheoKeHoach(
@@ -77,6 +85,8 @@ if ($makehoach === '') {
         $loi = 'Lỗi chi tiết: ' . $e->getMessage();
     }
 }
+
+$coQuyenThaoTac = $keHoach && $keHoach['maxuong'] === $maxuong;
 
 renderHeader(
     'Chi tiết kế hoạch sản xuất',
@@ -248,12 +258,14 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangPhieu = phanTrang($chiTietPhieu, $_GET['pagePhieu'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
                                     <th>STT</th>
                                     <th>Mã nguyên liệu</th>
                                     <th>Tên nguyên liệu</th>
+                                    <th>Biến thể</th>
                                     <th>Đơn vị tính</th>
                                     <th>Số lượng theo kế hoạch</th>
                                     <th>Số lượng yêu cầu</th>
@@ -261,7 +273,7 @@ renderSidebar(
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietPhieu as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangPhieu['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -276,6 +288,14 @@ renderSidebar(
                                         <td>
                                             <?= htmlspecialchars(
                                                 (string) $chiTiet['tennguyenlieu'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= htmlspecialchars(
+                                                (string) ($chiTiet['bienthe'] ?? '—'),
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>
@@ -309,14 +329,17 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangPhieu, $_GET, 'pagePhieu'); ?>
 
                     <div class="xnl-actions">
+                        <?php if ($coQuyenThaoTac): ?>
                         <a
                             class="xnl-button xnl-primary"
                             href="suaphieu.php?mayeucau=<?= urlencode($phieu['mayeucau']) ?>">
                             Chỉnh sửa phiếu
                         </a>
 
+                        <?php if (trim($phieu['trangthai'] ?? '') !== 'Đã xử lý'): ?>
                         <form
                             method="post"
                             action="xoaphieu.php"
@@ -335,6 +358,8 @@ renderSidebar(
                                 Xóa phiếu
                             </button>
                         </form>
+                        <?php endif; ?>
+                        <?php endif; ?>
 
                         <a href="danh_sach_phieu.php" class="xnl-button">
                             Danh sách phiếu
@@ -349,19 +374,21 @@ renderSidebar(
                     </h2>
 
                     <div class="xnl-scroll">
+                        <?php $phanTrangKeHoach = phanTrang($chiTietKeHoach, $_GET['pageKeHoach'] ?? null); ?>
                         <table class="xnl-list-table">
                             <thead>
                                 <tr>
                                     <th>STT</th>
                                     <th>Mã nguyên liệu</th>
                                     <th>Tên nguyên liệu</th>
+                                    <th>Biến thể</th>
                                     <th>Đơn vị tính</th>
                                     <th>Số lượng cần xuất</th>
                                 </tr>
                             </thead>
 
                             <tbody>
-                                <?php foreach ($chiTietKeHoach as $index => $chiTiet): ?>
+                                <?php foreach ($phanTrangKeHoach['duLieu'] as $index => $chiTiet): ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
 
@@ -376,6 +403,14 @@ renderSidebar(
                                         <td>
                                             <?= htmlspecialchars(
                                                 (string) $chiTiet['tennguyenlieu'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= htmlspecialchars(
+                                                (string) ($chiTiet['bienthe'] ?? '—'),
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>
@@ -401,7 +436,9 @@ renderSidebar(
                             </tbody>
                         </table>
                     </div>
+                    <?php hienThiPhanTrang($phanTrangKeHoach, $_GET, 'pageKeHoach'); ?>
 
+                    <?php if ($coQuyenThaoTac): ?>
                     <form
                         method="post"
                         action="lap_yeu_cau.php"
@@ -445,6 +482,7 @@ renderSidebar(
                         </div>
 
                     </form>
+                    <?php endif; ?>
 
                 <?php endif; ?>
 

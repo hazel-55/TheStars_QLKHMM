@@ -1,7 +1,6 @@
 <?php
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
+require_once __DIR__ . '/_init.php';
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (!isset($_GET['maPhieu']) || !is_string($_GET['maPhieu']) || trim($_GET['maPhieu']) === '') {
     header('Location: index.php');
     exit;
@@ -13,10 +12,6 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
-// Tạm dùng local; sau này thay bằng tài khoản đăng nhập.
-$maNhanVien = 'NVKD001';
-$role = 'KIEM_DINH';
-$userName = 'Nguyễn Thị Hồng';
 if (empty($_SESSION['csrf_kiem_dinh'])) {
     $_SESSION['csrf_kiem_dinh'] = bin2hex(random_bytes(32));
 }
@@ -37,8 +32,10 @@ $thamSoRouter = $trang['thamSoRouter'];
 $urlDanhSach = 'index.php?' . http_build_query([
     'tuKhoa' => $trang['tuKhoa'],
     'trangThai' => $trang['trangThaiLoc'],
+    'page' => is_string($_GET['page'] ?? null) ? $_GET['page'] : '1',
 ]);
 $chiXem = $trang['chiXem'];
+$moLyDoHuy = $loi !== '' && ($_POST['hanhDong'] ?? '') === 'huy';
 $phienBanForm = $trang['phienBanForm'];
 $duLieuTrang = $trang['duLieuTrang'];
 $roleConfig = $menuConfig['roles'][$role] ?? [
@@ -59,7 +56,7 @@ renderSidebar(
 );
 ?>
 <!-- Nạp trực tiếp CSS của page: không phụ thuộc header có hỗ trợ tham số thứ 5. -->
-<link rel="stylesheet" href="<?= htmlspecialchars(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/kiem-dinh.css?v=4', ENT_QUOTES, 'UTF-8') ?>">
+<link rel="stylesheet" href="<?= htmlspecialchars(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/kiem-dinh.css?v=8', ENT_QUOTES, 'UTF-8') ?>">
 <main class="app-main">
 <div class="kd-page">
     <?php if ($loi !== ''): ?>
@@ -159,7 +156,7 @@ renderSidebar(
             Đối với phiếu kiểm định có nhiều mặt hàng, cần tách nhóm nếu kết quả khác nhau.
     Tổng số lượng các nhóm của mỗi mặt hàng phải bằng số lượng yêu cầu kiểm định.
         </div>
-        <form method="post" id="kd-form">
+        <form method="post" id="kd-form" novalidate>
             <input
                 type="hidden"
                 name="csrf"
@@ -182,41 +179,66 @@ renderSidebar(
             <noscript><div class="kd-error">Cần bật JavaScript để thêm nhóm và lưu kết quả. Thông tin phiếu vẫn có thể xem bên dưới.</div></noscript>
             <div id="kd-items" data-readonly="<?= $chiXem ? '1' : '0' ?>">
                 <?php foreach ($phieu['HangHoa'] as $hang): ?>
-                    <section class="kd-card kd-item" data-id="<?= (int) $hang['MaCTKD'] ?>" data-qty="<?= htmlspecialchars($hang['SoLuongYeuCauKiemDinh'], ENT_QUOTES, 'UTF-8') ?>" data-unit="<?= htmlspecialchars($hang['DonViTinh'], ENT_QUOTES, 'UTF-8') ?>">
-                        <h2>Kiểm định: <?= htmlspecialchars($hang['TenHang'], ENT_QUOTES, 'UTF-8') ?></h2>
-                        <p class="kd-muted"><?= htmlspecialchars($hang['MaHang'].' · '.$hang['DanhMuc'].' · '.$hang['QuyCach'], ENT_QUOTES, 'UTF-8') ?></p>
-                        <p>Số lượng yêu cầu: <strong><?= htmlspecialchars(
-    rtrim(
-        rtrim((string) $hang['SoLuongYeuCauKiemDinh'], '0'),
-        '.'
-    ) . ' ' . $hang['DonViTinh'],
-    ENT_QUOTES,
-    'UTF-8'
-) ?></strong></p>
+    <?php
+    $soLuongGoc = (string) $hang['SoLuongYeuCauKiemDinh'];
+    $soLuongHienThi = str_contains($soLuongGoc, '.')
+        ? rtrim(rtrim($soLuongGoc, '0'), '.')
+        : $soLuongGoc;
+    $daPhanNhom = array_sum(array_map('intval', array_column($hang['NhomKiemDinh'], 'SoLuong')));
+    $soLuongDat = (int) $hang['SoLuongDat'];
+    $soLuongKhongDat = (int) $hang['SoLuongKhongDat'];
+    $chuaKiemDinh = max(0, (int) $soLuongGoc - $soLuongDat - $soLuongKhongDat);
+    ?>
+    <section
+        class="kd-card kd-item"
+        data-id="<?= (int) $hang['MaCTKD'] ?>"
+        data-qty="<?= htmlspecialchars($soLuongGoc, ENT_QUOTES, 'UTF-8') ?>"
+        data-unit="<?= htmlspecialchars($hang['DonViTinh'], ENT_QUOTES, 'UTF-8') ?>"
+    >
+        <h2>Kiểm định: <?= htmlspecialchars($hang['TenHang'], ENT_QUOTES, 'UTF-8') ?></h2>
+
+        <p class="kd-muted">
+            <?= htmlspecialchars(
+                $hang['MaHang'] . ' · ' . $hang['DanhMuc'],
+                ENT_QUOTES,
+                'UTF-8'
+            ) ?>
+        </p>
+
+        <p>
+            Số lượng yêu cầu:
+            <strong><?= htmlspecialchars(
+                $soLuongHienThi . ' ' . $hang['DonViTinh'],
+                ENT_QUOTES,
+                'UTF-8'
+            ) ?></strong>
+        </p>
                         <div class="kd-summary">
-                            <div>Đã phân nhóm<b class="kd-allocated">—</b></div>
-                            <div>Đạt<b class="kd-passed"><?= htmlspecialchars($hang['SoLuongDat'], ENT_QUOTES, 'UTF-8') ?></b></div>
-                            <div>Không đạt<b class="kd-failed"><?= htmlspecialchars($hang['SoLuongKhongDat'], ENT_QUOTES, 'UTF-8') ?></b></div>
-                            <div>Chưa kiểm định<b class="kd-pending">—</b></div>
+                            <div>Đã phân nhóm<b class="kd-allocated"><?= number_format($daPhanNhom, 0, ',', '.') ?></b></div>
+                            <div>Đạt<b class="kd-passed"><?= number_format($soLuongDat, 0, ',', '.') ?></b></div>
+                            <div>Không đạt<b class="kd-failed"><?= number_format($soLuongKhongDat, 0, ',', '.') ?></b></div>
+                            <div>Chưa kiểm định<b class="kd-pending"><?= number_format($chuaKiemDinh, 0, ',', '.') ?></b></div>
                         </div>
                         <p class="kd-validation kd-muted" role="status"></p>
                         <?php if (empty($hang['TieuChi'])): ?><div class="kd-error">Dòng hàng này chưa có bộ tiêu chí. Cần bổ sung tiêu chí trước khi kiểm định.</div><?php endif; ?>
                         <div class="kd-groups">
                             <?php foreach ($hang['NhomKiemDinh'] as $stt => $nhom): ?>
+                                <?php
+                                $ketLuanNhom = $nhom['KetLuan'] ?? 'Chưa hoàn tất';
+                                $mauKetLuan = match ($ketLuanNhom) {
+                                    'Đạt' => 'kd-result-pass',
+                                    'Không đạt' => 'kd-result-fail',
+                                    default => '',
+                                };
+                                ?>
                                 <section class="kd-group">
     <div class="kd-group-head">
         <strong class="kd-group-title">Nhóm <?= (int) $stt + 1 ?></strong>
         <label>Số lượng (<?= htmlspecialchars($hang['DonViTinh'], ENT_QUOTES, 'UTF-8') ?>)
-            <input class="kd-qty" type="number" aria-label="Số lượng nhóm" min="<?= $hang['DonViTinh'] === 'Mét' ? '0.001' : '1' ?>" step="<?= $hang['DonViTinh'] === 'Mét' ? '0.001' : '1' ?>" value="<?= htmlspecialchars(
-    rtrim(
-        rtrim((string) $nhom['SoLuong'], '0'),
-        '.'
-    ),
-    ENT_QUOTES,
-    'UTF-8'
-) ?>" <?= $chiXem ? 'disabled' : '' ?>>
+            <input class="kd-qty" type="number" aria-label="Số lượng nhóm" min="1" step="1"
+                value="<?= htmlspecialchars((string) $nhom['SoLuong'], ENT_QUOTES, 'UTF-8') ?>" <?= $chiXem ? 'disabled' : '' ?>>
         </label>
-        <span class="kd-badge kd-conclusion"><?= htmlspecialchars($nhom['KetLuan'] ?? 'Chưa hoàn tất', ENT_QUOTES, 'UTF-8') ?></span>
+        <span class="kd-badge kd-conclusion <?= $mauKetLuan ?>"><?= htmlspecialchars($ketLuanNhom, ENT_QUOTES, 'UTF-8') ?></span>
         <?php if (!$chiXem): ?><button type="button" class="kd-button kd-remove">Xóa nhóm</button><?php endif; ?>
     </div>
     <div class="kd-scroll">
@@ -251,7 +273,7 @@ renderSidebar(
     <div class="kd-group-head">
         <strong class="kd-group-title">Nhóm <?= (int) $stt + 1 ?></strong>
         <label>Số lượng (<?= htmlspecialchars($hang['DonViTinh'], ENT_QUOTES, 'UTF-8') ?>)
-            <input class="kd-qty" type="number" aria-label="Số lượng nhóm" min="<?= $hang['DonViTinh'] === 'Mét' ? '0.001' : '1' ?>" step="<?= $hang['DonViTinh'] === 'Mét' ? '0.001' : '1' ?>" value="<?= htmlspecialchars((string) $nhom['SoLuong'], ENT_QUOTES, 'UTF-8') ?>" <?= $chiXem ? 'disabled' : '' ?>>
+            <input class="kd-qty" type="number" aria-label="Số lượng nhóm" min="1" step="1" value="<?= htmlspecialchars((string) $nhom['SoLuong'], ENT_QUOTES, 'UTF-8') ?>" <?= $chiXem ? 'disabled' : '' ?>>
         </label>
         <span class="kd-badge kd-conclusion"><?= htmlspecialchars($nhom['KetLuan'] ?? 'Chưa hoàn tất', ENT_QUOTES, 'UTF-8') ?></span>
         <?php if (!$chiXem): ?><button type="button" class="kd-button kd-remove">Xóa nhóm</button><?php endif; ?>
@@ -288,6 +310,7 @@ renderSidebar(
                 <?php endforeach; ?>
                 <?php if (empty($phieu['HangHoa'])): ?><div class="kd-error">Phiếu chưa có dòng hàng hóa để kiểm định.</div><?php endif; ?>
             </div>
+            <?php hienThiPhanTrangDong('kd-items-pages', $menuConfig['baseUrl'], '#kd-items > .kd-item'); ?>
             <p id="kd-form-error" class="kd-invalid" role="alert"></p>
             <div class="kd-actions">
                 <a
@@ -300,6 +323,12 @@ renderSidebar(
                 >
                     Quay lại
                 </a>
+                <?php if ($phieu['TrangThai'] === 'Hoàn tất kiểm định'): ?>
+                    <button type="button" class="kd-button kd-danger" id="kd-cancel-toggle"
+                        aria-controls="kd-cancel-form" aria-expanded="<?= $moLyDoHuy ? 'true' : 'false' ?>">
+                        Hủy phiếu
+                    </button>
+                <?php endif; ?>
                 <?php if (!$chiXem): ?>
                     <button
                         type="submit"
@@ -321,11 +350,31 @@ renderSidebar(
             </div>
         </form>
 
+        <?php if ($phieu['TrangThai'] === 'Hoàn tất kiểm định'): ?>
+            <form method="post" class="kd-card kd-cancel" id="kd-cancel-form" <?= $moLyDoHuy ? '' : 'hidden' ?>>
+                <h2>Hủy phiếu kiểm định</h2>
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="phienBan" value="<?= (int) $phieu['PhienBan'] ?>">
+                <label for="kd-ly-do-huy">Lý do hủy (bắt buộc)</label>
+                <textarea id="kd-ly-do-huy" class="kd-criterion-note" name="lyDoHuy" rows="3" maxlength="300" required><?= htmlspecialchars(
+                    is_string($_POST['lyDoHuy'] ?? null) ? $_POST['lyDoHuy'] : '',
+                    ENT_QUOTES,
+                    'UTF-8'
+                ) ?></textarea>
+                <button type="submit" class="kd-button kd-danger" name="hanhDong" value="huy">Xác nhận hủy</button>
+            </form>
+        <?php elseif ($phieu['TrangThai'] === 'Đã hủy' && !empty($phieu['GhiChu'])): ?>
+            <section class="kd-card">
+                <h2>Ghi chú hủy phiếu</h2>
+                <p><?= nl2br(htmlspecialchars($phieu['GhiChu'], ENT_QUOTES, 'UTF-8')) ?></p>
+            </section>
+        <?php endif; ?>
+
     <?php endif; ?>
 </div>
 </main>
 
-<script src="<?= htmlspecialchars(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/kiem-dinh.js?v=4', ENT_QUOTES, 'UTF-8') ?>"></script>
+<script src="<?= htmlspecialchars(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/kiem-dinh.js?v=6', ENT_QUOTES, 'UTF-8') ?>"></script>
 <script>
 if (window.KiemDinhPage) {
     KiemDinhPage.init();

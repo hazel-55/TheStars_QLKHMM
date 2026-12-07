@@ -1,12 +1,14 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/nguyenTuanKiet/quanLyHangHoa/HangHoa.php';
+require_once __DIR__ . '/../../class/nguyenTuanKiet/quanLyDanhMuc/DanhMuc.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
@@ -111,15 +113,21 @@ if (!$coQuyenQuanLy &&
 $danhSach = [];
 $danhSachDanhMuc = [];
 $danhSachKho = [];
+$cacLoaiHang = [];
+$loaiHangDaChon = '';
+$cacKhoDaChon = [];
+$loaiHangTheoKho = [];
 $danhSachBienThe = [];
 $danhSachTonKho = [];
 $chiTiet = null;
+$cacBienTheMoi = [];
+$viTriTheoKho = [];
+$khoTheoViTri = [];
 
 $form = [
     'TenHang' => '',
     'maDanhMuc' => '',
     'DonViTinh' => '',
-    'QuyCach' => '',
     'kieuDang' => '',
     'mauSac' => '',
     'kichThuoc' => '',
@@ -129,11 +137,29 @@ $form = [
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-$hangHoa = new HangHoa($conn);
+$hangHoa = new HangHoa($conn, $coQuyenQuanLy ? null : $maNguoiDung);
 
 try {
     $danhSachDanhMuc = $hangHoa->layDanhSachDanhMuc();
     $danhSachKho = $hangHoa->layDanhSachKho();
+
+    if ($coQuyenQuanLy && ($mode === 'add' || ($_POST['hanhDong'] ?? '') === 'them')) {
+        $cacLoaiHang = (new DanhMuc($conn))->layDanhSachLoaiHang();
+        foreach ($hangHoa->layDanhSachViTriKho() as $viTriKho) {
+            $viTriTheoKho[$viTriKho['maKho']][] = $viTriKho;
+            $khoTheoViTri[$viTriKho['maViTri']] = $viTriKho['maKho'];
+        }
+        $maLoaiTheoTen = array_column($cacLoaiHang, 'id_loaihang', 'tenloaihang');
+        $tenLoaiKhoCu = [
+            'Nguyen lieu' => 'Nguyên liệu',
+            'Phu lieu' => 'Nguyên liệu',
+            'Thanh pham' => 'Thành phẩm',
+        ];
+        foreach ($danhSachKho as $kho) {
+            $tenLoai = $tenLoaiKhoCu[$kho['LoaiKho']] ?? $kho['LoaiKho'];
+            $loaiHangTheoKho[$kho['MaKho']] = (string) ($maLoaiTheoTen[$tenLoai] ?? '');
+        }
+    }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$coQuyenQuanLy) {
@@ -155,8 +181,76 @@ try {
         if ($hanhDong === 'them') {
             $mode = 'add';
             $form = $hangHoa->chuanHoaDuLieu($_POST);
+            $bienTheTuForm = $_POST['bienThe'] ?? [];
+            if (!is_array($bienTheTuForm)) {
+                throw new InvalidArgumentException('Thông tin biến thể không hợp lệ.');
+            }
+            $bienTheHopLe = [];
+            foreach ($bienTheTuForm as $bienThe) {
+                if (!is_array($bienThe) || !is_string($bienThe['mauSac'] ?? null)
+                    || !is_string($bienThe['kichThuoc'] ?? null)) {
+                    throw new InvalidArgumentException('Thông tin biến thể không hợp lệ.');
+                }
+                $cacViTri = $bienThe['maViTri'] ?? [];
+                if (!is_array($cacViTri) || count(array_filter($cacViTri, 'is_string')) !== count($cacViTri)) {
+                    throw new InvalidArgumentException('Vị trí lưu trữ của biến thể không hợp lệ.');
+                }
+                $bienTheHopLe[] = [
+                    'mauSac' => hhLayDuLieu($bienThe, 'mauSac'),
+                    'kichThuoc' => hhLayDuLieu($bienThe, 'kichThuoc'),
+                    'maViTri' => array_unique(array_filter($cacViTri, static fn ($ma) => $ma !== '')),
+                ];
+            }
+            $cacBienTheMoi = $bienTheHopLe;
+            $loaiHangDaChon = hhLayDuLieu($_POST, 'loaiHang');
+            $khoTuForm = $_POST['maKhoLuuTru'] ?? [];
+            if (is_array($khoTuForm)) {
+                $cacKhoDaChon = array_unique(array_filter($khoTuForm, 'is_string'));
+            }
 
-            $hangHoa->themHangHoa($form);
+            if (!isset($_SESSION['maHangChoThem'][$maHang])
+                || !preg_match('/^HH[0-9]+$/D', $maHang)) {
+                throw new InvalidArgumentException(
+                    'Mã hàng hóa không còn hợp lệ. Vui lòng lưu lại với mã mới.'
+                );
+            }
+
+            $loaiHangTheoDanhMuc = array_column($danhSachDanhMuc, 'maloaihang', 'maDanhMuc');
+            if ($loaiHangDaChon === ''
+                || !in_array($loaiHangDaChon, array_map('strval', array_column($cacLoaiHang, 'id_loaihang')), true)
+                || (string) ($loaiHangTheoDanhMuc[$form['maDanhMuc']] ?? '') !== $loaiHangDaChon) {
+                throw new InvalidArgumentException('Vui lòng chọn danh mục đúng với loại hàng hóa.');
+            }
+
+            if (!is_array($khoTuForm) || count(array_filter($khoTuForm, 'is_string')) !== count($khoTuForm)) {
+                throw new InvalidArgumentException('Danh sách kho lưu trữ không hợp lệ.');
+            }
+            foreach ($cacKhoDaChon as $maKhoLuuTru) {
+                if (($loaiHangTheoKho[$maKhoLuuTru] ?? '') !== $loaiHangDaChon) {
+                    throw new InvalidArgumentException('Vui lòng chọn kho lưu trữ đúng với loại hàng hóa.');
+                }
+            }
+            foreach ($cacBienTheMoi as $bienThe) {
+                foreach ($bienThe['maViTri'] as $maViTri) {
+                    if (!in_array($khoTheoViTri[$maViTri] ?? null, $cacKhoDaChon, true)) {
+                        throw new InvalidArgumentException('Vị trí của biến thể phải thuộc kho lưu trữ đã chọn.');
+                    }
+                }
+            }
+
+            try {
+                $hangHoa->themHangHoa($form, $maHang, $cacKhoDaChon, $cacBienTheMoi);
+            } catch (mysqli_sql_exception $e) {
+                if ($e->getCode() !== 1062 || !$hangHoa->layThongTinHangHoa($maHang)) {
+                    throw $e;
+                }
+
+                unset($_SESSION['maHangChoThem'][$maHang]);
+                throw new InvalidArgumentException(
+                    'Mã hàng hóa vừa được sử dụng. Hệ thống đã cấp mã mới, vui lòng bấm Lưu lại.'
+                );
+            }
+            unset($_SESSION['maHangChoThem'][$maHang]);
 
             $_SESSION['thongBaoHangHoa'] =
                 'Thêm hàng hóa thành công.';
@@ -226,7 +320,9 @@ try {
             $loi = 'Không tìm thấy hàng hóa.';
         } else {
             $danhSachBienThe = $hangHoa->layBienThe($maHang);
-            $danhSachTonKho = $hangHoa->layTonKho($maHang);
+            foreach ($hangHoa->layTonKho($maHang) as $tonKho) {
+                $danhSachTonKho[$tonKho['maBienThe']][] = $tonKho;
+            }
 
             if ($mode === 'edit' &&
                 $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -267,6 +363,13 @@ try {
     $mode = 'list';
 }
 
+if ($mode === 'add' && (!isset($_SESSION['maHangChoThem'][$maHang])
+    || !preg_match('/^HH[0-9]+$/D', $maHang))) {
+    $maHang = $hangHoa->taoMaHangHoa();
+    $_SESSION['maHangChoThem'][$maHang] = true;
+    $_SESSION['maHangChoThem'] = array_slice($_SESSION['maHangChoThem'], -20, null, true);
+}
+
 renderHeader(
     $tieuDe,
     $userName,
@@ -283,7 +386,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-      href="<?= hhEscape($baseUrl . '/assets/css/quan-ly-hang-hoa.css?v=1') ?>">
+      href="<?= hhEscape($baseUrl . '/assets/css/quan-ly-hang-hoa.css?v=3') ?>">
 
 <main class="app-main">
     <div class="hh-page">
@@ -344,7 +447,7 @@ renderSidebar(
                     </select>
 
                     <select name="maKho">
-                        <option value="">Tất cả kho</option>
+                        <option value=""><?= $coQuyenQuanLy ? 'Tất cả kho' : 'Kho phụ trách' ?></option>
 
                         <?php foreach ($danhSachKho as $kho): ?>
                             <option
@@ -367,6 +470,7 @@ renderSidebar(
                 </form>
 
                 <div class="hh-scroll">
+                    <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
                     <table class="hh-table">
                         <thead>
                             <tr>
@@ -380,7 +484,7 @@ renderSidebar(
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($danhSach as $item): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $item): ?>
                                 <?php
                                 $ma = rawurlencode($item['MaHang']);
                                 ?>
@@ -421,6 +525,7 @@ renderSidebar(
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrang, $_GET); ?>
             </section>
 
         <?php elseif ($mode === 'view' && $chiTiet): ?>
@@ -441,8 +546,8 @@ renderSidebar(
                     'Mã hàng hóa' => $chiTiet['MaHang'],
                     'Tên hàng hóa' => $chiTiet['TenHang'],
                     'Danh mục' => $chiTiet['tenDanhMuc'],
+                    'Loại hàng hóa' => $chiTiet['tenLoaiHang'],
                     'Đơn vị tính' => $chiTiet['DonViTinh'],
-                    'Quy cách' => $chiTiet['QuyCach'],
                     'Kiểu dáng' => $chiTiet['kieuDang'],
                     'Trạng thái' => hhTrangThai($chiTiet['trangThai']),
                     'Mô tả' => $chiTiet['moTa']
@@ -465,9 +570,10 @@ renderSidebar(
             </section>
 
             <section class="hh-card">
-                <h2>Thông tin biến thể</h2>
+                <h2>Biến thể và tồn kho</h2>
 
                 <div class="hh-scroll">
+                    <?php $phanTrangBienThe = phanTrang($danhSachBienThe, $_GET['pageBienThe'] ?? null); ?>
                     <table class="hh-table">
                         <thead>
                             <tr>
@@ -475,29 +581,48 @@ renderSidebar(
                                 <th>Màu sắc</th>
                                 <th>Size / Kích thước</th>
                                 <th>Trạng thái</th>
+                                <th>Kho lưu trữ</th>
+                                <th>Vị trí</th>
+                                <th>Số lượng tồn</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($danhSachBienThe as $bt): ?>
-                                <tr>
-                                    <td><?= hhEscape($bt['maBienThe']) ?></td>
-                                    <td><?= hhEscape($bt['mauSac']) ?></td>
-                                    <td><?= hhEscape($bt['kichThuoc']) ?></td>
-                                    <td><?= hhEscape(hhTrangThai($bt['trangThai'])) ?></td>
-                                </tr>
+                            <?php foreach ($phanTrangBienThe['duLieu'] as $bt): ?>
+                                <?php
+                                $tonTheoKho = $danhSachTonKho[$bt['maBienThe']] ?? [null];
+                                $soDong = count($tonTheoKho);
+                                ?>
+                                <?php foreach ($tonTheoKho as $viTri => $ton): ?>
+                                    <tr>
+                                        <?php if ($viTri === 0): ?>
+                                            <td rowspan="<?= $soDong ?>"><?= hhEscape($bt['maBienThe']) ?></td>
+                                            <td rowspan="<?= $soDong ?>"><?= hhEscape($bt['mauSac']) ?></td>
+                                            <td rowspan="<?= $soDong ?>"><?= hhEscape($bt['kichThuoc']) ?></td>
+                                            <td rowspan="<?= $soDong ?>"><?= hhEscape(hhTrangThai($bt['trangThai'])) ?></td>
+                                        <?php endif; ?>
+                                        <?php if ($ton === null): ?>
+                                            <td colspan="3">Chưa phát sinh tồn kho.</td>
+                                        <?php else: ?>
+                                            <td><?= hhEscape($ton['TenKho']) ?></td>
+                                            <td><?= hhEscape($ton['viTriLuuTru'] ?? 'Chưa có vị trí') ?></td>
+                                            <td><?= hhEscape($ton['soLuongTon']) ?></td>
+                                        <?php endif; ?>
+                                    </tr>
+                                <?php endforeach; ?>
                             <?php endforeach; ?>
 
                             <?php if (empty($danhSachBienThe)): ?>
                                 <tr>
-                                    <td colspan="4">Chưa có biến thể.</td>
+                                    <td colspan="7">Chưa có biến thể.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
+                <?php hienThiPhanTrang($phanTrangBienThe, $_GET, 'pageBienThe'); ?>
 
                 <?php if ($coQuyenQuanLy): ?>
-                    <?php foreach ($danhSachBienThe as $bt): ?>
+                    <?php foreach ($phanTrangBienThe['duLieu'] as $bt): ?>
                         <details class="hh-variant">
                             <summary>
                                 Sửa biến thể <?= hhEscape($bt['maBienThe']) ?>
@@ -543,43 +668,6 @@ renderSidebar(
                         </details>
                     <?php endforeach; ?>
                 <?php endif; ?>
-            </section>
-
-            <section class="hh-card">
-                <h2>Thông tin tồn kho</h2>
-
-                <div class="hh-scroll">
-                    <table class="hh-table">
-                        <thead>
-                            <tr>
-                                <th>Kho lưu trữ</th>
-                                <th>Mã biến thể</th>
-                                <th>Màu sắc</th>
-                                <th>Kích thước</th>
-                                <th>Số lượng tồn</th>
-                                <th>Số lượng giữ chỗ</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($danhSachTonKho as $ton): ?>
-                                <tr>
-                                    <td><?= hhEscape($ton['TenKho']) ?></td>
-                                    <td><?= hhEscape($ton['maBienThe']) ?></td>
-                                    <td><?= hhEscape($ton['mauSac']) ?></td>
-                                    <td><?= hhEscape($ton['kichThuoc']) ?></td>
-                                    <td><?= hhEscape($ton['soLuongTon']) ?></td>
-                                    <td><?= hhEscape($ton['soLuongGiuCho']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-
-                            <?php if (empty($danhSachTonKho)): ?>
-                                <tr>
-                                    <td colspan="6">Chưa phát sinh tồn kho.</td>
-                                </tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
 
                 <div class="hh-form-actions">
                     <a class="hh-button"
@@ -613,13 +701,14 @@ renderSidebar(
                     <input type="hidden" name="maHang"
                            value="<?= hhEscape($maHang) ?>">
 
+                    <?php if ($mode === 'add'): ?>
+                        <h3>Thông tin chung</h3>
+                    <?php endif; ?>
                     <div class="hh-grid">
                         <div class="hh-field">
-                            <label>Mã hàng hóa</label>
-                            <input type="text"
-                                   value="<?= $mode === 'add'
-                                       ? 'Hệ thống tự động sinh'
-                                       : hhEscape($maHang) ?>"
+                            <label for="maHangHienThi">Mã hàng hóa</label>
+                            <input type="text" id="maHangHienThi"
+                                   value="<?= hhEscape($maHang) ?>"
                                    readonly>
                         </div>
 
@@ -631,6 +720,21 @@ renderSidebar(
                                    required>
                         </div>
 
+                        <?php if ($mode === 'add'): ?>
+                            <div class="hh-field">
+                                <label for="loaiHang">Loại hàng hóa *</label>
+                                <select id="loaiHang" name="loaiHang" required>
+                                    <option value="">-- Chọn loại hàng hóa --</option>
+                                    <?php foreach ($cacLoaiHang as $loaiHang): ?>
+                                        <option value="<?= hhEscape($loaiHang['id_loaihang']) ?>"
+                                            <?= $loaiHangDaChon === (string) $loaiHang['id_loaihang'] ? 'selected' : '' ?>>
+                                            <?= hhEscape($loaiHang['tenloaihang']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif; ?>
+
                         <div class="hh-field">
                             <label for="maDanhMuc">Danh mục *</label>
                             <select name="maDanhMuc"
@@ -640,6 +744,7 @@ renderSidebar(
                                 <?php foreach ($danhSachDanhMuc as $dm): ?>
                                     <option
                                         value="<?= hhEscape($dm['maDanhMuc']) ?>"
+                                        data-loai-hang="<?= hhEscape($dm['maloaihang']) ?>"
                                         <?= $form['maDanhMuc'] === $dm['maDanhMuc']
                                             ? 'selected' : '' ?>>
                                         <?= hhEscape($dm['tenDanhMuc']) ?>
@@ -647,6 +752,24 @@ renderSidebar(
                                 <?php endforeach; ?>
                             </select>
                         </div>
+
+                        <?php if ($mode === 'add'): ?>
+                            <fieldset class="hh-kho-luu-tru" id="khoLuuTru">
+                                <legend>Kho lưu trữ</legend>
+                                <small>Các kho đã chọn được lưu cho từng biến thể khi thêm biến thể.</small>
+                                <p id="thongBaoKhoLuuTru" aria-live="polite"></p>
+                                <?php foreach ($danhSachKho as $kho): ?>
+                                    <?php $loaiKho = $loaiHangTheoKho[$kho['MaKho']] ?? ''; ?>
+                                    <?php if ($loaiKho === '') continue; ?>
+                                    <label data-loai-hang="<?= hhEscape($loaiKho) ?>">
+                                        <input type="checkbox" name="maKhoLuuTru[]"
+                                               value="<?= hhEscape($kho['MaKho']) ?>"
+                                               <?= in_array($kho['MaKho'], $cacKhoDaChon, true) ? 'checked' : '' ?>>
+                                        <?= hhEscape($kho['TenKho']) ?> (<?= hhEscape($kho['MaKho']) ?>)
+                                    </label>
+                                <?php endforeach; ?>
+                            </fieldset>
+                        <?php endif; ?>
 
                         <div class="hh-field">
                             <label for="DonViTinh">Đơn vị tính *</label>
@@ -658,34 +781,11 @@ renderSidebar(
                         </div>
 
                         <div class="hh-field">
-                            <label for="QuyCach">Quy cách</label>
-                            <input type="text" id="QuyCach"
-                                   name="QuyCach" maxlength="200"
-                                   value="<?= hhEscape($form['QuyCach']) ?>">
-                        </div>
-
-                        <div class="hh-field">
                             <label for="kieuDang">Kiểu dáng</label>
                             <input type="text" id="kieuDang"
                                    name="kieuDang" maxlength="100"
                                    value="<?= hhEscape($form['kieuDang']) ?>">
                         </div>
-
-                        <?php if ($mode === 'add'): ?>
-                            <div class="hh-field">
-                                <label for="mauSac">Màu sắc</label>
-                                <input type="text" id="mauSac"
-                                       name="mauSac" maxlength="50"
-                                       value="<?= hhEscape($form['mauSac']) ?>">
-                            </div>
-
-                            <div class="hh-field">
-                                <label for="kichThuoc">Size / Kích thước</label>
-                                <input type="text" id="kichThuoc"
-                                       name="kichThuoc" maxlength="50"
-                                       value="<?= hhEscape($form['kichThuoc']) ?>">
-                            </div>
-                        <?php endif; ?>
 
                         <div class="hh-field">
                             <label for="trangThai">Trạng thái *</label>
@@ -711,6 +811,60 @@ renderSidebar(
                                       rows="4"><?= hhEscape($form['moTa']) ?></textarea>
                         </div>
                     </div>
+
+                    <?php if ($mode === 'add'): ?>
+                        <section class="hh-bien-the-moi" aria-labelledby="tieuDeBienTheMoi">
+                            <h3 id="tieuDeBienTheMoi">Biến thể</h3>
+                            <div id="danhSachBienTheMoi">
+                                <?php foreach ([...$cacBienTheMoi, null] as $viTri => $bienThe): ?>
+                                    <?php if ($bienThe === null): ?>
+                                        <template id="mauBienTheMoi">
+                                    <?php endif; ?>
+                                    <fieldset class="hh-bien-the-row">
+                                        <legend>Biến thể <?= $viTri + 1 ?></legend>
+                                        <div class="hh-grid">
+                                            <label class="hh-field">
+                                                Màu sắc
+                                                <input type="text" data-truong="mauSac" maxlength="50"
+                                                       name="bienThe[<?= $viTri ?>][mauSac]"
+                                                       value="<?= hhEscape($bienThe['mauSac'] ?? '') ?>">
+                                            </label>
+                                            <label class="hh-field">
+                                                Size / Kích thước
+                                                <input type="text" data-truong="kichThuoc" maxlength="50"
+                                                       name="bienThe[<?= $viTri ?>][kichThuoc]"
+                                                       value="<?= hhEscape($bienThe['kichThuoc'] ?? '') ?>">
+                                            </label>
+                                            <?php foreach ($danhSachKho as $kho): ?>
+                                                <?php if (empty($viTriTheoKho[$kho['MaKho']])) continue; ?>
+                                                <label class="hh-field" data-kho-vi-tri="<?= hhEscape($kho['MaKho']) ?>"
+                                                       <?= in_array($kho['MaKho'], $cacKhoDaChon, true) ? '' : 'hidden' ?>>
+                                                    Vị trí tại <?= hhEscape($kho['TenKho']) ?>
+                                                    <select data-truong="maViTri" name="bienThe[<?= $viTri ?>][maViTri][]"
+                                                            <?= in_array($kho['MaKho'], $cacKhoDaChon, true) ? '' : 'disabled' ?>>
+                                                        <option value="">Chưa gán vị trí</option>
+                                                        <?php foreach ($viTriTheoKho[$kho['MaKho']] as $viTriKho): ?>
+                                                            <option value="<?= hhEscape($viTriKho['maViTri']) ?>"
+                                                                <?= in_array($viTriKho['maViTri'], $bienThe['maViTri'] ?? [], true) ? 'selected' : '' ?>>
+                                                                <?= hhEscape("Tầng {$viTriKho['tang']} · Dãy {$viTriKho['day']} · Kệ {$viTriKho['ke']} ({$viTriKho['maViTri']})") ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                        <button type="button" class="hh-button hh-xoa-bien-the">
+                                            Xóa biến thể
+                                        </button>
+                                    </fieldset>
+                                    <?php if ($bienThe === null): ?>
+                                        </template>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </div>
+                            <button type="button" id="themBienTheMoi" class="hh-button">+ Thêm biến thể</button>
+                        </section>
+                    <?php endif; ?>
 
                     <div class="hh-form-actions">
                         <button type="submit"
@@ -784,6 +938,6 @@ renderSidebar(
     </div>
 </main>
 
-<script src="<?= hhEscape($baseUrl . '/assets/js/quan-ly-hang-hoa.js?v=1') ?>"></script>
+<script src="<?= hhEscape($baseUrl . '/assets/js/quan-ly-hang-hoa.js?v=4') ?>"></script>
 
 <?php renderFooter(); ?>

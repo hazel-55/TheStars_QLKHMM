@@ -24,14 +24,17 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     if (timKiem && danhSach) {
+        const locLoaiDanhMuc = document.getElementById("locLoaiDanhMuc");
+        const khongCoDanhMucPhuHop = document.getElementById("khongCoDanhMucPhuHop");
+        const rows = Array.from(danhSach.rows).filter(row => row.cells.length > 1);
+        const locDong = phanTrangDong("dm-pagination", rows);
 
-        timKiem.addEventListener("input", function () {
+        function capNhatDanhSach() {
 
-            const tuKhoa = chuanHoa(this.value);
+            const tuKhoa = chuanHoa(timKiem.value);
+            const loaiDanhMuc = locLoaiDanhMuc.value;
 
-            const rows = danhSach.querySelectorAll("tr");
-
-            rows.forEach(function (row) {
+            const soDongPhuHop = locDong(function (row) {
 
                 const ma = row.cells[0]?.textContent || "";
 
@@ -41,14 +44,19 @@ document.addEventListener("DOMContentLoaded", function () {
                     ma + " " + ten
                 );
 
-                row.style.display =
-                    noiDung.includes(tuKhoa)
-                    ? ""
-                    : "none";
+                return noiDung.includes(tuKhoa)
+                    && (!loaiDanhMuc || row.dataset.loaiDanhMuc === loaiDanhMuc);
 
             });
 
-        });
+            if (khongCoDanhMucPhuHop) {
+                khongCoDanhMucPhuHop.hidden = soDongPhuHop > 0;
+            }
+        }
+
+        timKiem.addEventListener("input", capNhatDanhSach);
+        locLoaiDanhMuc.addEventListener("change", capNhatDanhSach);
+        capNhatDanhSach();
 
     }
 

@@ -73,12 +73,13 @@ class XuatNguyenLieu
             kh.ngaylap,
             kh.ngaypheduyet,
             kh.trangthaipheduyet,
-            py.mayeucau,
-            py.trangthai AS trangthaiphieu
+            EXISTS (
+                SELECT 1
+                FROM phieuyeucauxuatnguyenlieu py
+                WHERE py.makehoach = kh.makehoach
+            ) AS dacophieu
         FROM kehoachsanxuat kh
-        LEFT JOIN phieuyeucauxuatnguyenlieu py
-            ON py.makehoach = kh.makehoach
-        WHERE kh.maxuong = ?
+        WHERE (? IS NULL OR kh.maxuong = ?)
           AND LOWER(TRIM(kh.trangthaipheduyet))
               IN ('đã duyệt', 'da duyet')
     ";
@@ -87,7 +88,7 @@ class XuatNguyenLieu
             $sql .= " AND kh.makehoach LIKE ?";
         }
 
-        $sql .= " ORDER BY kh.ngaylap DESC";
+        $sql .= " ORDER BY kh.ngaylap DESC, kh.makehoach DESC";
 
         $stmt = $this->conn->prepare($sql);
 
@@ -97,9 +98,9 @@ class XuatNguyenLieu
 
         if ($tukhoa !== '') {
             $tuKhoaTim = '%' . $tukhoa . '%';
-            $stmt->bind_param('ss', $maxuong, $tuKhoaTim);
+            $stmt->bind_param('sss', $maxuong, $maxuong, $tuKhoaTim);
         } else {
-            $stmt->bind_param('s', $maxuong);
+            $stmt->bind_param('ss', $maxuong, $maxuong);
         }
 
         $stmt->execute();
@@ -117,7 +118,7 @@ class XuatNguyenLieu
 
 
     /*
-     * Chỉ trả về kế hoạch đã duyệt của đúng xưởng.
+     * Lấy kế hoạch đã duyệt, giới hạn theo xưởng khi có mã xưởng.
      */
     public function layThongTinKeHoach($makehoach, $maxuong)
     {
@@ -130,7 +131,7 @@ class XuatNguyenLieu
                 trangthaipheduyet
             FROM kehoachsanxuat
             WHERE makehoach = ?
-              AND maxuong = ?
+              AND (? IS NULL OR maxuong = ?)
               AND LOWER(TRIM(trangthaipheduyet))
                   IN ('đã duyệt', 'da duyet')
             LIMIT 1
@@ -142,7 +143,7 @@ class XuatNguyenLieu
             throw new Exception('Không thể truy vấn thông tin kế hoạch.');
         }
 
-        $stmt->bind_param('ss', $makehoach, $maxuong);
+        $stmt->bind_param('sss', $makehoach, $maxuong, $maxuong);
         $stmt->execute();
 
         $keHoach = $stmt->get_result()->fetch_assoc();
@@ -159,17 +160,21 @@ class XuatNguyenLieu
         $sql = "
             SELECT
                 ct.machitietkehoach,
-                ct.manguyenlieu,
-                nl.tennguyenlieu,
-                nl.donvitinh,
-                ct.soluongcanxuat,
-                k.makho,
-                k.tenkho
+                hh.MaHang AS manguyenlieu,
+                hh.TenHang AS tennguyenlieu,
+                hh.DonViTinh AS donvitinh,
+                NULLIF(CONCAT_WS(' / ',
+                    NULLIF(TRIM(bt.mauSac), ''),
+                    NULLIF(TRIM(bt.kichThuoc), ''),
+                    NULLIF(TRIM(bt.chatLieu), ''),
+                    NULLIF(TRIM(bt.kieuDang), '')
+                ), '') AS bienthe,
+                ct.soluongcanxuat
             FROM chitietkehoachsanxuat ct
-            INNER JOIN nguyenlieu nl
-                ON ct.manguyenlieu = nl.manguyenlieu
-            LEFT JOIN kho k
-                ON k.manguyenlieu = nl.manguyenlieu
+            INNER JOIN hanghoa hh
+                ON hh.MaHang = ct.mahanghoa
+            LEFT JOIN bienthehanghoa bt
+                ON bt.maBienThe = ct.MaBienThe AND bt.maHangHoa = hh.MaHang
             WHERE ct.makehoach = ?
             ORDER BY ct.machitietkehoach
         ";
@@ -406,7 +411,7 @@ class XuatNguyenLieu
     /*
      * Lấy một phiếu theo mã phiếu và mã xưởng.
      */
-    public function layThongTinPhieu($mayeucau, $maxuong)
+    public function layThongTinPhieu($mayeucau, $maxuong, bool $khoaPhieu = false)
     {
         $sql = "
             SELECT
@@ -422,6 +427,10 @@ class XuatNguyenLieu
               AND kh.maxuong = ?
             LIMIT 1
         ";
+
+        if ($khoaPhieu) {
+            $sql .= ' FOR UPDATE';
+        }
 
         $stmt = $this->conn->prepare($sql);
 
@@ -451,15 +460,23 @@ class XuatNguyenLieu
                 ct.mayeucau,
                 ct.machitietkehoach,
                 ct.soluongyeucau,
-                nl.manguyenlieu,
-                nl.tennguyenlieu,
-                nl.donvitinh,
+                hh.MaHang AS manguyenlieu,
+                hh.TenHang AS tennguyenlieu,
+                hh.DonViTinh AS donvitinh,
+                NULLIF(CONCAT_WS(' / ',
+                    NULLIF(TRIM(bt.mauSac), ''),
+                    NULLIF(TRIM(bt.kichThuoc), ''),
+                    NULLIF(TRIM(bt.chatLieu), ''),
+                    NULLIF(TRIM(bt.kieuDang), '')
+                ), '') AS bienthe,
                 khct.soluongcanxuat
             FROM chitietyeucauxuatnguyenlieu ct
-            INNER JOIN chitietkehoachsanxuat khct
+            JOIN chitietkehoachsanxuat khct
                 ON khct.machitietkehoach = ct.machitietkehoach
-            INNER JOIN nguyenlieu nl
-                ON nl.manguyenlieu = khct.manguyenlieu
+            JOIN hanghoa hh
+                ON hh.MaHang = khct.mahanghoa
+            LEFT JOIN bienthehanghoa bt
+                ON bt.maBienThe = khct.MaBienThe AND bt.maHangHoa = hh.MaHang
             WHERE ct.mayeucau = ?
             ORDER BY ct.machitietyeucau
         ";
@@ -587,10 +604,13 @@ class XuatNguyenLieu
         try {
             $this->conn->begin_transaction();
 
-            $phieu = $this->layThongTinPhieu($mayeucau, $maxuong);
+            $phieu = $this->layThongTinPhieu($mayeucau, $maxuong, true);
 
             if (!$phieu) {
                 throw new Exception('Không tìm thấy phiếu yêu cầu.');
+            }
+            if (trim($phieu['trangthai'] ?? '') === 'Đã xử lý') {
+                throw new DomainException('Không thể xóa phiếu yêu cầu đã xử lý.');
             }
 
             $sqlChiTiet = "

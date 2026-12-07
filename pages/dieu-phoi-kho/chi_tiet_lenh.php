@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/../../class/common/pagination.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -105,7 +106,7 @@ if ($laNguyenLieu) {
 $tongSoLuong = 0;
 
 foreach ($danhSachChiTiet as $item) {
-    $tongSoLuong += (float) ($item['soLuong'] ?? 0);
+    $tongSoLuong += (int) ($item['soLuong'] ?? 0);
 }
 
 renderHeader(
@@ -211,6 +212,7 @@ renderSidebar(
             </div>
 
             <div class="dpk-table-wrapper">
+                <?php $phanTrang = phanTrang($danhSachChiTiet, $_GET['page'] ?? null); ?>
                 <table class="dpk-table">
 
                     <thead>
@@ -233,7 +235,7 @@ renderSidebar(
 
                         <?php if (!empty($danhSachChiTiet)): ?>
 
-                            <?php foreach ($danhSachChiTiet as $index => $item): ?>
+                            <?php foreach ($phanTrang['duLieu'] as $index => $item): ?>
 
                                 <?php
 
@@ -242,12 +244,12 @@ renderSidebar(
                                     $tenHang = $item['tenNguyenLieu'] ?? '';
                                     $donVi = $item['donViNguyenLieu'] ?? '';
                                 } else {
-                                    $maHang = $item['maBienThe'] ?? '';
+                                    $maHang = $item['maHangHienThi'] ?? '';
                                     $tenHang = $item['tenHang'] ?? '';
                                     $donVi = $item['donVi'] ?? '';
                                 }
 
-                                $soLuong = (float) ($item['soLuong'] ?? 0);
+                                $soLuong = (int) ($item['soLuong'] ?? 0);
 
                                 ?>
 
@@ -264,12 +266,7 @@ renderSidebar(
                                     <?php endif; ?>
 
                                     <td>
-                                        <?= dpkEscapeChiTiet(
-                                            rtrim(
-                                                rtrim(number_format($soLuong, 3, '.', ','), '0'),
-                                                '.'
-                                            )
-                                        ) ?>
+                                        <?= number_format($soLuong, 0, '.', ',') ?>
                                     </td>
 
                                     <td><?= dpkEscapeChiTiet($donVi) ?></td>
@@ -291,6 +288,7 @@ renderSidebar(
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 
             <div class="dpk-note">
                 <strong>Tổng số dòng hàng:</strong>
@@ -299,12 +297,7 @@ renderSidebar(
                 <br>
 
                 <strong>Tổng số lượng:</strong>
-                <?= dpkEscapeChiTiet(
-                    rtrim(
-                        rtrim(number_format($tongSoLuong, 3, '.', ','), '0'),
-                        '.'
-                    )
-                ) ?>
+                <?= number_format($tongSoLuong, 0, '.', ',') ?>
             </div>
 
             <!-- 4. THÔNG TIN KHO -->

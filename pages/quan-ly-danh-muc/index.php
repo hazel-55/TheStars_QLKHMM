@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
@@ -136,6 +137,15 @@ $loi = '';
 $thongBao = '';
 
 $danhSach = [];
+$cacLoaiHang = [];
+
+$cacLoaiKho = ['Nguyên liệu', 'Thành phẩm', 'Hàng lỗi'];
+$loaiKhoCu = [
+    'Nguyen lieu' => 'Nguyên liệu',
+    'Thanh pham' => 'Thành phẩm',
+    'Hang loi' => 'Hàng lỗi',
+    'Phu lieu' => 'Nguyên liệu',
+];
 
 // Dữ liệu mặc định của biểu mẫu
 $form = [
@@ -185,12 +195,7 @@ try {
             if ($loai === 'kho') {
 
                 // Chuẩn hóa dữ liệu loại kho cũ
-                $form['LoaiKho'] = [
-                    'Nguyen lieu' => 'Nguyên liệu',
-                    'Thanh pham' => 'Thành phẩm',
-                    'Hang loi' => 'Hàng lỗi',
-                    'Phu lieu' => 'Nguyên liệu'
-                ][$form['LoaiKho']] ?? $form['LoaiKho'];
+                $form['LoaiKho'] = $loaiKhoCu[$form['LoaiKho']] ?? $form['LoaiKho'];
 
                 // Chuẩn hóa trạng thái kho
                 $form['TrangThai'] = [
@@ -382,6 +387,10 @@ try {
         ? $danhMuc->layDanhSachKho()
         : $danhMuc->layDanhSachHangHoa();
 
+    if ($loai === 'hanghoa' && $mode === 'list') {
+        $cacLoaiHang = $danhMuc->layDanhSachLoaiHang();
+    }
+
 } catch (mysqli_sql_exception $e) {
 
     error_log($e->getMessage());
@@ -412,7 +421,7 @@ renderSidebar(
 <link
     rel="stylesheet"
     href="<?= h(
-        $baseUrl . '/assets/css/quan-ly-danh-muc.css?v=2'
+        $baseUrl . '/assets/css/quan-ly-danh-muc.css?v=3'
     ) ?>"
 >
 
@@ -512,6 +521,24 @@ renderSidebar(
                         placeholder="Tìm kiếm theo mã hoặc tên..."
                     >
 
+                    <?php if ($loai === 'kho'): ?>
+                        <select id="locLoaiDanhMuc" aria-label="Lọc theo loại kho">
+                            <option value="">Tất cả loại kho</option>
+                            <?php foreach ($cacLoaiKho as $value): ?>
+                                <option value="<?= h($value) ?>"><?= h($value) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php else: ?>
+                        <select id="locLoaiDanhMuc" aria-label="Lọc theo loại hàng hóa">
+                            <option value="">Tất cả loại hàng hóa</option>
+                            <?php foreach ($cacLoaiHang as $loaiHang): ?>
+                                <option value="<?= h($loaiHang['id_loaihang']) ?>">
+                                    <?= h($loaiHang['tenloaihang']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+
                 </div>
 
                 <div class="dm-scroll">
@@ -568,7 +595,9 @@ renderSidebar(
 
                                 ?>
 
-                                <tr>
+                                <tr data-loai-danh-muc="<?= h($loai === 'kho'
+                                    ? ($loaiKhoCu[$dong['LoaiKho']] ?? $dong['LoaiKho'])
+                                    : $dong['maloaihang']) ?>">
 
                                     <?php if ($loai === 'kho'): ?>
 
@@ -697,6 +726,14 @@ renderSidebar(
 
                                 </tr>
 
+                            <?php else: ?>
+                                <tr id="khongCoDanhMucPhuHop" hidden>
+                                    <td colspan="<?= $loai === 'kho' ? 7 : 4 ?>">
+                                        <?= $loai === 'kho'
+                                            ? 'Không tìm thấy kho phù hợp.'
+                                            : 'Không tìm thấy danh mục hàng hóa phù hợp.' ?>
+                                    </td>
+                                </tr>
                             <?php endif; ?>
 
                         </tbody>
@@ -704,6 +741,7 @@ renderSidebar(
                     </table>
 
                 </div>
+                <?php hienThiPhanTrangDong('dm-pagination', $baseUrl); ?>
 
             <?php else: ?>
 
@@ -809,11 +847,7 @@ renderSidebar(
                                 required
                             >
 
-                                <?php foreach ([
-                                    'Nguyên liệu',
-                                    'Thành phẩm',
-                                    'Hàng lỗi'
-                                ] as $value): ?>
+                                <?php foreach ($cacLoaiKho as $value): ?>
 
                                     <option
                                         value="<?= h($value) ?>"
@@ -981,7 +1015,7 @@ renderSidebar(
 
 <script
     src="<?= h(
-        $baseUrl . '/assets/js/quan-ly-danh-muc.js?v=2'
+        $baseUrl . '/assets/js/quan-ly-danh-muc.js?v=5'
     ) ?>"
 ></script>
 

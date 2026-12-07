@@ -5,14 +5,14 @@ class HangHoa
 {
     private mysqli $conn;
 
-    public function __construct(mysqli $conn)
+    public function __construct(mysqli $conn, private ?string $maNhanVienKho = null)
     {
         $this->conn = $conn;
     }
 
     public function layDanhSachDanhMuc(): array
     {
-        $sql = "SELECT maDanhMuc, tenDanhMuc
+        $sql = "SELECT maDanhMuc, tenDanhMuc, maloaihang
                 FROM danhmuchanghoa
                 ORDER BY tenDanhMuc";
 
@@ -21,9 +21,17 @@ class HangHoa
 
     public function layDanhSachKho(): array
     {
-        $sql = "SELECT MaKho, TenKho FROM kho ORDER BY TenKho";
+        return $this->conn->execute_query(
+            'SELECT MaKho, TenKho, LoaiKho FROM kho WHERE (? IS NULL OR MaNhanVienKho = ?) ORDER BY TenKho',
+            [$this->maNhanVienKho, $this->maNhanVienKho]
+        )->fetch_all(MYSQLI_ASSOC);
+    }
 
-        return $this->conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+    public function layDanhSachViTriKho(): array
+    {
+        return $this->conn->query(
+            'SELECT maViTri, maKho, tang, day, ke FROM vitrikho ORDER BY maKho, tang, day, ke, maViTri'
+        )->fetch_all(MYSQLI_ASSOC);
     }
 
     public function layDanhSachHangHoa(
@@ -37,7 +45,9 @@ class HangHoa
                            SELECT SUM(t.soLuongTon)
                            FROM bienthehanghoa b
                            JOIN tonkho t ON t.maBienThe = b.maBienThe
+                           JOIN kho k ON k.MaKho = t.maKho
                            WHERE b.maHangHoa = h.MaHang
+                           AND (? IS NULL OR (k.MaNhanVienKho = ? AND (? = '' OR t.maKho = ?)))
                        ), 0) AS soLuongTon
                 FROM hanghoa h
                 LEFT JOIN danhmuchanghoa d
@@ -45,12 +55,14 @@ class HangHoa
                 WHERE (h.MaHang LIKE ? OR h.TenHang LIKE ?)
                 AND (? = '' OR h.maDanhMuc = ?)
                 AND (
-                    ? = '' OR EXISTS (
+                    (? IS NULL AND ? = '') OR EXISTS (
                         SELECT 1
                         FROM bienthehanghoa b
                         JOIN tonkho t ON t.maBienThe = b.maBienThe
+                        JOIN kho k ON k.MaKho = t.maKho
                         WHERE b.maHangHoa = h.MaHang
-                        AND t.maKho = ?
+                        AND (? IS NULL OR k.MaNhanVienKho = ?)
+                        AND (? = '' OR t.maKho = ?)
                     )
                 )
                 ORDER BY h.MaHang";
@@ -59,11 +71,19 @@ class HangHoa
 
         $stmt = $this->conn->prepare($sql);
         $stmt->bind_param(
-            "ssssss",
+            "ssssssssssssss",
+            $this->maNhanVienKho,
+            $this->maNhanVienKho,
+            $maKho,
+            $maKho,
             $timKiem,
             $timKiem,
             $maDanhMuc,
             $maDanhMuc,
+            $this->maNhanVienKho,
+            $maKho,
+            $this->maNhanVienKho,
+            $this->maNhanVienKho,
             $maKho,
             $maKho
         );
@@ -78,15 +98,23 @@ class HangHoa
     public function layThongTinHangHoa(string $maHang): ?array
     {
         $sql = "SELECT h.*,
-                       COALESCE(d.tenDanhMuc, h.DanhMuc) AS tenDanhMuc
+                       COALESCE(d.tenDanhMuc, h.DanhMuc) AS tenDanhMuc,
+                       l.tenloaihang AS tenLoaiHang
                 FROM hanghoa h
                 LEFT JOIN danhmuchanghoa d
                     ON d.maDanhMuc = h.maDanhMuc
+                LEFT JOIN loaihang l ON l.id_loaihang = d.maloaihang
                 WHERE h.MaHang = ?
+                AND (? IS NULL OR EXISTS (
+                    SELECT 1 FROM bienthehanghoa b
+                    JOIN tonkho t ON t.maBienThe = b.maBienThe
+                    JOIN kho k ON k.MaKho = t.maKho
+                    WHERE b.maHangHoa = h.MaHang AND k.MaNhanVienKho = ?
+                ))
                 LIMIT 1";
 
         $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param("s", $maHang);
+        $stmt->bind_param("sss", $maHang, $this->maNhanVienKho, $this->maNhanVienKho);
         $stmt->execute();
 
         $data = $stmt->get_result()->fetch_assoc();
@@ -97,13 +125,18 @@ class HangHoa
 
     public function layBienThe(string $maHang): array
     {
-        $sql = "SELECT *
-                FROM bienthehanghoa
-                WHERE maHangHoa = ?
-                ORDER BY maBienThe";
+        $sql = "SELECT b.*
+                FROM bienthehanghoa b
+                WHERE b.maHangHoa = ?
+                AND (? IS NULL OR EXISTS (
+                    SELECT 1 FROM tonkho t
+                    JOIN kho k ON k.MaKho = t.maKho
+                    WHERE t.maBienThe = b.maBienThe AND k.MaNhanVienKho = ?
+                ))
+                ORDER BY b.maBienThe";
 
         $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param("s", $maHang);
+        $stmt->bind_param("sss", $maHang, $this->maNhanVienKho, $this->maNhanVienKho);
         $stmt->execute();
 
         $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -116,16 +149,30 @@ class HangHoa
     {
         $sql = "SELECT k.MaKho, k.TenKho,
                        b.maBienThe, b.mauSac, b.kichThuoc,
-                       t.soLuongTon, t.soLuongGiuCho
+                       t.soLuongTon, t.soLuongGiuCho,
+                       (
+                           SELECT GROUP_CONCAT(
+                               COALESCE(NULLIF(CONCAT_WS(' · ',
+                                   CONCAT('Tầng ', NULLIF(vt.tang, '')),
+                                   CONCAT('Dãy ', NULLIF(vt.day, '')),
+                                   CONCAT('Kệ ', NULLIF(vt.ke, ''))
+                               ), ''), vt.maViTri)
+                               ORDER BY vt.tang, vt.day, vt.ke, vt.maViTri SEPARATOR ', '
+                           )
+                           FROM vitribienthe vb
+                           JOIN vitrikho vt ON vt.maViTri = vb.maViTri
+                           WHERE vb.maBienThe = b.maBienThe AND vt.maKho = t.maKho
+                       ) AS viTriLuuTru
                 FROM tonkho t
                 JOIN bienthehanghoa b
                     ON b.maBienThe = t.maBienThe
                 JOIN kho k ON k.MaKho = t.maKho
                 WHERE b.maHangHoa = ?
+                AND (? IS NULL OR k.MaNhanVienKho = ?)
                 ORDER BY k.TenKho, b.maBienThe";
 
         $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param("s", $maHang);
+        $stmt->bind_param("sss", $maHang, $this->maNhanVienKho, $this->maNhanVienKho);
         $stmt->execute();
 
         $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -142,7 +189,6 @@ class HangHoa
             'TenHang',
             'maDanhMuc',
             'DonViTinh',
-            'QuyCach',
             'kieuDang',
             'mauSac',
             'kichThuoc',
@@ -175,10 +221,6 @@ class HangHoa
         if ($data['DonViTinh'] === '' ||
             mb_strlen($data['DonViTinh']) > 20) {
             $loi['DonViTinh'] = 'Đơn vị tính không hợp lệ.';
-        }
-
-        if (mb_strlen($data['QuyCach']) > 200) {
-            $loi['QuyCach'] = 'Quy cách không vượt quá 200 ký tự.';
         }
 
         if (mb_strlen($data['kieuDang']) > 100) {
@@ -236,13 +278,31 @@ class HangHoa
         return $data['tenDanhMuc'];
     }
 
-    private function taoMa(string $tienTo): string
+    private function laySoBienTheTiepTheo(): int
     {
-        return $tienTo . strtoupper(bin2hex(random_bytes(8)));
+        $sql = "SELECT COALESCE(MAX(CAST(SUBSTRING(maBienThe, 3) AS UNSIGNED)), 0)
+                FROM bienthehanghoa
+                WHERE maBienThe REGEXP '^BT[0-9]+$'";
+
+        return (int) $this->conn->query($sql)->fetch_row()[0] + 1;
     }
 
-    public function themHangHoa(array $data): string
+    public function taoMaHangHoa(): string
     {
+        $sql = "SELECT COALESCE(MAX(CAST(SUBSTRING(MaHang, 3) AS UNSIGNED)), 0)
+                FROM hanghoa
+                WHERE MaHang REGEXP '^HH[0-9]+$'";
+        $soLonNhat = (int) $this->conn->query($sql)->fetch_row()[0];
+
+        return 'HH' . str_pad((string) ($soLonNhat + 1), 4, '0', STR_PAD_LEFT);
+    }
+
+    public function themHangHoa(
+        array $data,
+        ?string $maHang = null,
+        array $cacMaKho = [],
+        ?array $cacBienThe = null
+    ): string {
         $loi = $this->kiemTraDuLieu($data);
 
         if (!empty($loi)) {
@@ -251,35 +311,42 @@ class HangHoa
             );
         }
 
-        $maHang = $this->taoMa('HH');
-        $maBienThe = $this->taoMa('BT');
+        $maHang ??= $this->taoMaHangHoa();
         $tenDanhMuc = $this->layTenDanhMuc($data['maDanhMuc']);
 
-        $quyCach = $data['QuyCach'] !== ''
-            ? $data['QuyCach'] : 'Chưa cung cấp';
+        $cacBienThe ??= [$data];
+        foreach ($cacBienThe as $bienThe) {
+            if (mb_strlen($bienThe['mauSac']) > 50 || mb_strlen($bienThe['kichThuoc']) > 50) {
+                throw new InvalidArgumentException('Màu sắc và kích thước của mỗi biến thể tối đa 50 ký tự.');
+            }
+        }
 
-        $mauSac = $data['mauSac'] !== ''
-            ? $data['mauSac'] : 'Không áp dụng';
-
-        $kichThuoc = $data['kichThuoc'] !== ''
-            ? $data['kichThuoc'] : 'Không áp dụng';
-
+        $khoaDaCap = false;
         $this->conn->begin_transaction();
 
         try {
+            if ($cacBienThe) {
+                $khoaDaCap = (int) $this->conn->query(
+                    "SELECT GET_LOCK(CONCAT('ma-bien-the:', LEFT(SHA2(DATABASE(), 256), 48)), 5)"
+                )->fetch_row()[0] === 1;
+                if (!$khoaDaCap) {
+                    throw new InvalidArgumentException('Hệ thống đang cấp mã biến thể. Vui lòng bấm Lưu lại.');
+                }
+                $soBienTheTiepTheo = $this->laySoBienTheTiepTheo();
+            }
+
             $sql = "INSERT INTO hanghoa (
-                        MaHang, TenHang, DanhMuc, QuyCach,
+                        MaHang, TenHang, DanhMuc,
                         DonViTinh, trangThai, moTa,
                         maDanhMuc, kieuDang
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
             $stmt = $this->conn->prepare($sql);
             $stmt->bind_param(
-                "sssssssss",
+                "ssssssss",
                 $maHang,
                 $data['TenHang'],
                 $tenDanhMuc,
-                $quyCach,
                 $data['DonViTinh'],
                 $data['trangThai'],
                 $data['moTa'],
@@ -296,16 +363,26 @@ class HangHoa
                     ) VALUES (?, ?, ?, ?, ?)";
 
             $stmt = $this->conn->prepare($sql);
-            $stmt->bind_param(
-                "sssss",
-                $maBienThe,
-                $maHang,
-                $mauSac,
-                $kichThuoc,
-                $data['trangThai']
-            );
+            foreach ($cacBienThe as $bienThe) {
+                $maBienThe = 'BT' . str_pad((string) $soBienTheTiepTheo, 4, '0', STR_PAD_LEFT);
+                $soBienTheTiepTheo++;
+                $mauSac = $bienThe['mauSac'] !== '' ? $bienThe['mauSac'] : 'Không áp dụng';
+                $kichThuoc = $bienThe['kichThuoc'] !== '' ? $bienThe['kichThuoc'] : 'Không áp dụng';
+                $stmt->execute([$maBienThe, $maHang, $mauSac, $kichThuoc, $data['trangThai']]);
 
-            $stmt->execute();
+                foreach ($cacMaKho as $maKho) {
+                    $this->conn->execute_query(
+                        'INSERT INTO tonkho (maKho, maBienThe, soLuongTon, soLuongGiuCho) VALUES (?, ?, 0, 0)',
+                        [$maKho, $maBienThe]
+                    );
+                }
+                foreach ($bienThe['maViTri'] ?? [] as $maViTri) {
+                    $this->conn->execute_query(
+                        'INSERT INTO vitribienthe (maViTri, maBienThe) VALUES (?, ?)',
+                        [$maViTri, $maBienThe]
+                    );
+                }
+            }
             $stmt->close();
 
             $this->conn->commit();
@@ -315,6 +392,12 @@ class HangHoa
         } catch (Throwable $e) {
             $this->conn->rollback();
             throw $e;
+        } finally {
+            if ($khoaDaCap) {
+                $this->conn->query(
+                    "SELECT RELEASE_LOCK(CONCAT('ma-bien-the:', LEFT(SHA2(DATABASE(), 256), 48)))"
+                );
+            }
         }
     }
 
@@ -336,13 +419,9 @@ class HangHoa
 
         $tenDanhMuc = $this->layTenDanhMuc($data['maDanhMuc']);
 
-        $quyCach = $data['QuyCach'] !== ''
-            ? $data['QuyCach'] : 'Chưa cung cấp';
-
         $sql = "UPDATE hanghoa
                 SET TenHang = ?,
                     DanhMuc = ?,
-                    QuyCach = ?,
                     DonViTinh = ?,
                     trangThai = ?,
                     moTa = ?,
@@ -352,10 +431,9 @@ class HangHoa
 
         $stmt = $this->conn->prepare($sql);
         $stmt->bind_param(
-            "sssssssss",
+            "ssssssss",
             $data['TenHang'],
             $tenDanhMuc,
-            $quyCach,
             $data['DonViTinh'],
             $data['trangThai'],
             $data['moTa'],
@@ -425,6 +503,16 @@ class HangHoa
 
         $cacBang = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
+
+        if ($bangCha === 'bienthehanghoa' && $cotCha === 'maBienThe') {
+            // Các chứng từ này lưu mã biến thể mà chưa có khóa ngoại.
+            $cacBang = array_merge($cacBang, [
+                ['TABLE_NAME' => 'chitietdieuphoi', 'COLUMN_NAME' => 'maBienThe'],
+                ['TABLE_NAME' => 'chitietdonhangkhachhang', 'COLUMN_NAME' => 'maBienThe'],
+                ['TABLE_NAME' => 'chitiethanghoantra', 'COLUMN_NAME' => 'MaBienThe'],
+                ['TABLE_NAME' => 'chitietyeucauxuatthanhpham', 'COLUMN_NAME' => 'maBienThe'],
+            ]);
+        }
 
         foreach ($cacBang as $bang) {
             $tenBang = $bang['TABLE_NAME'];
@@ -501,7 +589,7 @@ class HangHoa
                 'bienthehanghoa',
                 'maBienThe',
                 $bienThe['maBienThe'],
-                ['tonkho']
+                ['tonkho', 'vitribienthe']
             )) {
                 return false;
             }
@@ -550,6 +638,13 @@ class HangHoa
             $stmt->bind_param("s", $maHang);
             $stmt->execute();
             $stmt->close();
+
+            $this->conn->execute_query(
+                'DELETE vb FROM vitribienthe vb
+                 JOIN bienthehanghoa b ON b.maBienThe = vb.maBienThe
+                 WHERE b.maHangHoa = ?',
+                [$maHang]
+            );
 
             // Xóa biến thể hàng hóa.
             $stmt = $this->conn->prepare(

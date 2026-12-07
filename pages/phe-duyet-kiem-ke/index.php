@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../class/common/pagination.php';
 require_once __DIR__ . '/../lap-phieu-kiem-ke/bootstrap.php';
 require_once __DIR__ . '/../../class/tranTrungKien/pheDuyetPhieuKiemKe/clsPheDuyetPhieuKiemKe.php';
 
@@ -141,15 +142,20 @@ $cotGiaiTrinh = [
     'noiDungGiaiTrinh' => 'Nội dung giải trình'
 ];
 
-renderHeader('Phê duyệt phiếu kiểm kê', ($giamDoc['HoTen'] ?? 'Người xem'), ($coQuyenDuyet ? 'Ban Giám đốc' : 'Xem phiếu kiểm kê'), $baseUrl);
-renderSidebar([
-    ['key' => 'home', 'label' => 'Trang chủ',
-     'url' => $baseUrl . '/index.php', 'icon' => '⌂'],
-    ['key' => 'duyet', 'label' => 'Phê duyệt phiếu kiểm kê',
-     'url' => $baseUrl . '/pages/phe-duyet-kiem-ke/index.php', 'icon' => '▤'],
-    ['key' => 'tong-quan', 'label' => 'Báo cáo thống kê tổng quan',
-     'url' => $baseUrl . '/pages/bao-cao-tong-quan/index.php', 'icon' => '▤'],
-], 'duyet', 'Ban Giám đốc');
+$roleConfig = $menuConfig['roles']['BGD'];
+
+renderHeader(
+    'Phê duyệt phiếu kiểm kê',
+    $giamDoc['HoTen'] ?? 'Người xem',
+    $coQuyenDuyet ? $roleConfig['roleName'] : 'Xem phiếu kiểm kê',
+    $baseUrl
+);
+renderSidebar(
+    $roleConfig['items'],
+    'phe-duyet-kiem-ke',
+    $roleConfig['roleName'],
+    $menuConfig['bottomItems'] ?? []
+);
 ?>
 
 <link rel="stylesheet" href="<?= kienH($baseUrl) ?>/assets/css/phe-duyet-kiem-ke.css">
@@ -203,6 +209,7 @@ renderSidebar([
         </form>
 
         <div class="bgd-scroll">
+            <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
             <table aria-label="Danh sách phiếu kiểm kê">
                 <thead>
                     <tr>
@@ -214,7 +221,7 @@ renderSidebar([
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($danhSach as $dong): ?>
+                <?php foreach ($phanTrang['duLieu'] as $dong): ?>
                     <?php $link = http_build_query($boLoc + ['ma' => $dong['maPhieuKiemKe']]); ?>
                     <tr class="<?= $maPhieu === $dong['maPhieuKiemKe'] ? 'bgd-selected' : '' ?>">
                         <td>
@@ -239,6 +246,7 @@ renderSidebar([
                 </tbody>
             </table>
         </div>
+        <?php hienThiPhanTrang($phanTrang, $_GET); ?>
     </section>
 
     <?php if ($phieu): ?>
@@ -270,6 +278,7 @@ renderSidebar([
 
             <h3>Đối chiếu hàng hóa</h3>
             <div class="bgd-scroll bgd-items">
+                <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
                 <table aria-label="Đối chiếu số lượng kiểm kê">
                     <thead>
                         <tr>
@@ -280,7 +289,7 @@ renderSidebar([
                         </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($chiTiet as $hang): ?>
+                    <?php foreach ($phanTrangHang['duLieu'] as $hang): ?>
                         <tr>
                             <td>
                                 <strong><?= kienH($hang['TenHang']) ?></strong>
@@ -309,6 +318,7 @@ renderSidebar([
                     </tbody>
                 </table>
             </div>
+            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
 
             <?php if ($giaiTrinh): ?>
                 <h3>Giải trình tổng thể</h3>
