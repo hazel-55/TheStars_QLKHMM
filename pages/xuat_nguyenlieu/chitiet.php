@@ -21,12 +21,14 @@ $userName = 'Lê Hoàng Yến';
 $role = 'QUAN_LY_XUONG';
 
 $baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
 
-$roleConfig = $menuConfig['roles'][$role] ?? [
-    'roleName' => 'Chưa xác định vai trò',
-    'items' => [],
-];
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
+
+$roleConfig = $menuConfig['roles'][$role];
+
+
 
 
 $xuatNguyenLieu = new XuatNguyenLieu($conn);
@@ -83,7 +85,11 @@ if ($makehoach === '') {
     }
 }
 
-$coQuyenThaoTac = $keHoach && $keHoach['maxuong'] === $maxuong;
+$coQuyenThaoTac = !empty($_SESSION['daDangNhap']) && $role === 'QUAN_LY_XUONG';
+$coQuyenLapYeuCau = $keHoach && $loi === '' && $coQuyenThaoTac;
+if ($coQuyenThaoTac) {
+    $_SESSION['csrfXuatNguyenLieu'] ??= bin2hex(random_bytes(32));
+}
 
 renderHeader(
     'Chi tiết kế hoạch sản xuất',
@@ -101,7 +107,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=3', ENT_QUOTES, 'UTF-8') ?>">
+    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=5', ENT_QUOTES, 'UTF-8') ?>">
 
 <div class="app-main">
     <main class="xnl-page">
@@ -342,6 +348,8 @@ renderSidebar(
                             action="xoaphieu.php"
                             onsubmit="return confirm('Bạn có chắc chắn muốn xóa phiếu yêu cầu này không?');">
 
+                            <input type="hidden" name="csrf"
+                                   value="<?= htmlspecialchars($_SESSION['csrfXuatNguyenLieu'], ENT_QUOTES, 'UTF-8') ?>">
                             <input
                                 type="hidden"
                                 name="mayeucau"
@@ -435,11 +443,14 @@ renderSidebar(
                     </div>
                     <?php hienThiPhanTrang($phanTrangKeHoach, $_GET, 'pageKeHoach'); ?>
 
-                    <?php if ($coQuyenThaoTac): ?>
+                    <?php if ($coQuyenLapYeuCau): ?>
                     <form
                         method="post"
                         action="lap_yeu_cau.php"
                         data-xnl-form>
+
+                        <input type="hidden" name="csrf"
+                               value="<?= htmlspecialchars($_SESSION['csrfXuatNguyenLieu'], ENT_QUOTES, 'UTF-8') ?>">
 
                         <input
                             type="hidden"

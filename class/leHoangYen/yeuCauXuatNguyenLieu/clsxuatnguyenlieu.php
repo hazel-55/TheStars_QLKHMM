@@ -1,4 +1,3 @@
-
 <?php
 
 class XuatNguyenLieu
@@ -255,19 +254,19 @@ class XuatNguyenLieu
             $sqlKhoa = "
                 SELECT makehoach, maxuong, trangthaipheduyet
                 FROM kehoachsanxuat
-                WHERE makehoach = ? AND maxuong = ?
+                WHERE makehoach = ? AND (? IS NULL OR maxuong = ?)
                 FOR UPDATE
             ";
 
             $stmtKhoa = $this->conn->prepare($sqlKhoa);
-            $stmtKhoa->bind_param('ss', $makehoach, $maxuong);
+            $stmtKhoa->bind_param('sss', $makehoach, $maxuong, $maxuong);
             $stmtKhoa->execute();
 
             $keHoach = $stmtKhoa->get_result()->fetch_assoc();
             $stmtKhoa->close();
 
             if (!$keHoach) {
-                throw new Exception('Không tìm thấy kế hoạch thuộc xưởng này.');
+                throw new Exception('Không tìm thấy kế hoạch sản xuất.');
             }
 
             $trangThaiKeHoach = mb_strtolower(
@@ -373,26 +372,27 @@ class XuatNguyenLieu
                 py.makehoach,
                 py.ngaylap,
                 py.ghichu,
-                py.trangthai
+                py.trangthai,
+                kh.maxuong
             FROM phieuyeucauxuatnguyenlieu py
             INNER JOIN kehoachsanxuat kh
                 ON kh.makehoach = py.makehoach
-            WHERE kh.maxuong = ?
+            WHERE (? IS NULL OR kh.maxuong = ?)
         ";
 
         if ($tukhoa !== '') {
             $sql .= " AND (py.mayeucau LIKE ? OR py.makehoach LIKE ?)";
         }
 
-        $sql .= " ORDER BY py.ngaylap DESC";
+        $sql .= " ORDER BY py.ngaylap DESC, py.mayeucau DESC";
 
         $stmt = $this->conn->prepare($sql);
 
         if ($tukhoa !== '') {
             $tuKhoaTim = '%' . $tukhoa . '%';
-            $stmt->bind_param('sss', $maxuong, $tuKhoaTim, $tuKhoaTim);
+            $stmt->bind_param('ssss', $maxuong, $maxuong, $tuKhoaTim, $tuKhoaTim);
         } else {
-            $stmt->bind_param('s', $maxuong);
+            $stmt->bind_param('ss', $maxuong, $maxuong);
         }
 
         $stmt->execute();
@@ -424,7 +424,7 @@ class XuatNguyenLieu
             INNER JOIN kehoachsanxuat kh
                 ON kh.makehoach = py.makehoach
             WHERE py.mayeucau = ?
-              AND kh.maxuong = ?
+              AND (? IS NULL OR kh.maxuong = ?)
             LIMIT 1
         ";
 
@@ -440,7 +440,7 @@ class XuatNguyenLieu
             );
         }
 
-        $stmt->bind_param('ss', $mayeucau, $maxuong);
+        $stmt->bind_param('sss', $mayeucau, $maxuong, $maxuong);
         $stmt->execute();
 
         $phieu = $stmt->get_result()->fetch_assoc();

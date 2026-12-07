@@ -1,4 +1,3 @@
-
 <?php
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -7,8 +6,6 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/leHoangYen/yeuCauXuatNguyenLieu/clsxuatnguyenlieu.php';
 
-$maxuong = 'XUONG001';
-
 // Chỉ xử lý khi biểu mẫu gửi bằng POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: index.php');
@@ -16,13 +13,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // Lấy dữ liệu từ biểu mẫu
-$makehoach = isset($_POST['makehoach'])
+$makehoach = is_string($_POST['makehoach'] ?? null)
     ? trim($_POST['makehoach'])
     : '';
 
-$ghichu = isset($_POST['ghichu'])
+$ghichu = is_string($_POST['ghichu'] ?? null)
     ? trim($_POST['ghichu'])
     : '';
+
+if (empty($_SESSION['daDangNhap']) || ($_SESSION['vaiTro'] ?? '') !== 'QUAN_LY_XUONG'
+    || !is_string($_POST['csrf'] ?? null) || !isset($_SESSION['csrfXuatNguyenLieu'])
+    || !hash_equals($_SESSION['csrfXuatNguyenLieu'], $_POST['csrf'])) {
+    http_response_code(403);
+    exit('Phiên gửi yêu cầu không hợp lệ.');
+}
 
 // Kiểm tra mã kế hoạch
 if ($makehoach === '') {
@@ -47,7 +51,7 @@ try {
 
     $ketQua = $xuatNguyenLieu->lapYeuCauXuat(
         $makehoach,
-        $maxuong,
+        null,
         $ghichu
     );
 
@@ -55,8 +59,7 @@ try {
         $_SESSION['thongbao_xuat'] = $ketQua['message'];
         $_SESSION['loai_thongbao_xuat'] = 'success';
 
-        // Lập phiếu thành công: chuyển đến danh sách phiếu
-        header('Location: danh_sach_phieu.php');
+        header('Location: danh_sach_phieu.php', true, 303);
         exit;
     }
 

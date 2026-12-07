@@ -11,8 +11,9 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
 
-$userName = 'Nhân viên bán hàng';
-$role = 'BO_PHAN_BAN_HANG';
+// Thông tin người dùng từ session
+$userName = $_SESSION['hoTen'] ?? '';
+$role = $_SESSION['vaiTro'] ?? '';
 
 $roleConfig = $menuConfig['roles'][$role];
 
