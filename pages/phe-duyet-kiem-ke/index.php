@@ -111,7 +111,20 @@ $cotGiaiTrinh = [
     'noiDungGiaiTrinh' => 'Nội dung giải trình'
 ];
 
-kienRenderLayout('Phê duyệt phiếu kiểm kê', $giamDoc['HoTen'], 'BGD', 'phe-duyet-kiem-ke', $menuConfig);
+$roleConfig = $menuConfig['roles']['BGD'];
+
+renderHeader(
+    'Phê duyệt phiếu kiểm kê',
+    $giamDoc['HoTen'] ?? 'Người xem',
+    $roleConfig['roleName'],
+    $baseUrl
+);
+renderSidebar(
+    $roleConfig['items'],
+    'phe-duyet-kiem-ke',
+    $roleConfig['roleName'],
+    $menuConfig['bottomItems'] ?? []
+);
 ?>
 
 <link rel="stylesheet" href="<?= kienH($baseUrl) ?>/assets/css/phe-duyet-kiem-ke.css">

@@ -1,188 +1,118 @@
 <?php
-declare(strict_types=1);
+$mode='plan';
+$root=dirname(__DIR__,2);
+if(session_status()!==PHP_SESSION_ACTIVE)session_start();
+require_once $root.'/class/common/connect.php';
+require_once $root.'/class/leKhanhDuy/lapKeHoachSanXuat/ctrlKeHoachSanXuat.php';
+foreach(['header','sidebar','footer'] as $f)require_once $root.'/components/layout/'.$f.'.php';
+$menu=require $root.'/class/common/menuconfig.php';
+$db=new KeHoachSanXuat($conn); $controller=new CtrlKeHoachSanXuat($db); $e=fn($v)=>htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');
+$roles=['plan'=>'KHSX','approve'=>'BGD','order'=>'MUA_HANG','receive'=>'QUAN_LY_XUONG'];
+$titles=['plan'=>'Lập kế hoạch sản xuất','approve'=>'Phê duyệt kế hoạch sản xuất','order'=>'Lập phiếu đặt hàng','receive'=>'Lập phiếu yêu cầu nhập thành phẩm'];
+$paths=['plan'=>'ke-hoach-san-xuat','approve'=>'phe-duyet-ke-hoach-san-xuat','order'=>'dat-hang','receive'=>'yeu-cau-nhap-thanh-pham'];
+$_SESSION['duy_csrf']??=bin2hex(random_bytes(32)); $token=$_SESSION['duy_csrf']; $err='';
 
-// Khởi tạo session để sử dụng CSRF và thông báo
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
+$u = null;
 
-// Thiết lập múi giờ
-date_default_timezone_set('Asia/Ho_Chi_Minh');
-
-// Kết nối database
-require_once __DIR__ . '/../../class/common/connect.php';
-
-// Kết nối Controller
-require_once __DIR__ . '/../../class/leKhanhDuy/lapKeHoachSanXuat/ctrlKeHoachSanXuat.php';
-
-// Sử dụng giao diện chung của nhóm
-require_once __DIR__ . '/../../components/layout/header.php';
-require_once __DIR__ . '/../../components/layout/sidebar.php';
-require_once __DIR__ . '/../../components/layout/footer.php';
-
-// Lấy cấu hình menu chung
-$khMenu = require __DIR__ . '/../../class/common/menuconfig.php';
-
-// Khởi tạo Controller
-$khController = new CtrlKeHoachSanXuat($conn);
-
-
-// Chuyển đổi dữ liệu an toàn khi hiển thị HTML
-function khHtml(mixed $value): string
-{
-    return htmlspecialchars(
-        (string) $value,
-        ENT_QUOTES | ENT_SUBSTITUTE,
-        'UTF-8'
-    );
-}
-
-
-// Thông tin giả lập phục vụ kiểm thử localhost
-// Không thực hiện chức năng đăng nhập
-function khTaiKhoan(): array
-{
-    return [
-        'TenDangNhap' => 'Nhân viên KHSX',
-        'VaiTro' => 'KHSX'
-    ];
-}
-
-
-// Tạo CSRF Token
-function khCsrf(): string
-{
-    if (!isset($_SESSION['thestars_ke_hoach_csrf'])) {
-        $_SESSION['thestars_ke_hoach_csrf'] =
-            bin2hex(random_bytes(32));
-    }
-
-    return (string) $_SESSION['thestars_ke_hoach_csrf'];
-}
-
-
-// Kiểm tra CSRF Token
-function khCheckCsrf(): void
-{
-    $token = $_POST['csrf'] ?? null;
-
-    if (
-        !is_string($token)
-        || !hash_equals(khCsrf(), $token)
-    ) {
-
-        throw new RuntimeException(
-            'Phiên thao tác không hợp lệ. Hãy tải lại trang.'
-        );
-    }
-}
-
-
-// Lưu thông báo
-function khThongBao(
-    string $message,
-    string $type = 'ok'
-): void {
-    $_SESSION['thestars_ke_hoach_flash'] = [
-        $type,
-        $message
-    ];
-}
-
-
-// Lấy thông báo
-function khLayThongBao(): ?array
-{
-    $flash = $_SESSION['thestars_ke_hoach_flash'] ?? null;
-
-    unset($_SESSION['thestars_ke_hoach_flash']);
-
-    return is_array($flash) ? $flash : null;
-}
-
-
-// Chuyển hướng trang
-function khDiChuyen(string $url): never
-{
-    header('Location: ' . $url, true, 303);
+// Su dung session dang nhap chung cua nhom
+if (
+    ($_SESSION['daDangNhap'] ?? false) !== true
+    || empty($_SESSION['tenDangNhap'])
+) {
+    header('Location: ' . rtrim($menu['baseUrl'], '/') . '/index.php');
     exit;
 }
 
-
-// Hiển thị Header và Sidebar
-function khMoTrang(
-    string $tieuDe,
-    string $active = 'ke-hoach-san-xuat'
-): void {
-    global $khMenu;
-
-    $user = khTaiKhoan();
-
-    $role = $user['VaiTro'];
-
-    $config = $khMenu['roles'][$role] ?? [
-        'roleName' => 'Bộ phận Kế hoạch sản xuất',
-        'items' => []
-    ];
-
-    $items = $config['items'];
-
-    // Bổ sung menu riêng cho chức năng của Duy
-    // $items[] = [
-    //     'key' => 'ke-hoach-san-xuat',
-    //     'label' => 'Kế hoạch sản xuất',
-    //     'url' => $khMenu['baseUrl']
-    //         . '/pages/ke-hoach-san-xuat/index.php',
-    //     'icon' => '▤'
-    // ];
-
-    // Hiển thị Header chung
-    renderHeader(
-        $tieuDe,
-        $user['TenDangNhap'],
-        $config['roleName'],
-        $khMenu['baseUrl']
+// Lay thong tin tai khoan tu database
+try {
+    $u = $db->one(
+        'SELECT * FROM nguoidung
+         WHERE tenDangNhap = ?
+         AND HoatDong = 1',
+        [$_SESSION['tenDangNhap']]
     );
-
-    // Hiển thị Sidebar chung
-    renderSidebar(
-        $items,
-        $active,
-        $config['roleName'],
-        $khMenu['bottomItems'] ?? []
-    );
-
-    // Sử dụng lại CSS của module nhập thành phẩm
-    echo '<link rel="stylesheet" href="'
-        . khHtml(
-            rtrim($khMenu['baseUrl'], '/')
-            . '/assets/css/nhap-thanh-pham.css?v=1'
-        )
-        . '">';
+} catch (Throwable $ex) {
+    error_log($ex->getMessage());
+    http_response_code(500);
+    exit('Không thể kiểm tra tài khoản.');
 }
 
-
-// Hiển thị Footer chung
-function khDongTrang(): void
-{
-    renderFooter();
+// Kiem tra tai khoan con hoat dong
+if (!$u) {
+    http_response_code(403);
+    exit('Tài khoản không tồn tại hoặc đã ngừng hoạt động.');
 }
 
+// Kiem tra danh tinh trong session
+if (
+    !isset($_SESSION['maNguoiDung'])
+    || (string)$u['MaNguoiDung'] !== (string)$_SESSION['maNguoiDung']
+) {
+    http_response_code(403);
+    exit('Phiên đăng nhập không hợp lệ.');
+}
 
-// Kiểm tra mã kế hoạch từ URL
-function khMaDuongDan(mixed $raw): string
-{
-    if (!is_string($raw)) {
-        http_response_code(400);
-        exit('Mã kế hoạch không hợp lệ.');
+// Kiem tra quyen quan ly xuong
+if ($u['VaiTro'] !== 'KHSX') {
+    http_response_code(403);
+    exit('Bạn không có quyền truy cập chức năng này.');
+}
+
+// Xu ly nghiep vu
+try {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+        if (
+            !is_string($_POST['csrf'] ?? null)
+            || !hash_equals($token, $_POST['csrf'])
+        ) {
+            throw new InvalidArgumentException(
+                'Phiên biểu mẫu không hợp lệ.'
+            );
+        }
+
+        if (isset($_POST['logout'])) {
+            $_SESSION = [];
+
+            if (ini_get('session.use_cookies')) {
+                $p = session_get_cookie_params();
+
+                setcookie(
+                    session_name(),
+                    '',
+                    time() - 42000,
+                    $p['path'],
+                    $p['domain'],
+                    $p['secure'],
+                    $p['httponly']
+                );
+            }
+
+            session_destroy();
+
+            header('Location: ' . rtrim($menu['baseUrl'], '/') . '/index.php');
+            exit;
+        }
+
+        if (isset($_POST['action'])) {
+
+            $id = $controller->xuLy($u, $_POST);
+
+            $_SESSION['duy_flash'] =
+                'Đã lưu thao tác: ' . $id;
+
+            header('Location: index.php');
+            exit;
+        }
     }
 
-    $ma = trim($raw);
+} catch (Throwable $ex) {
 
-    if (!preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $ma)) {
-        http_response_code(400);
-        exit('Mã kế hoạch không hợp lệ.');
-    }
+    $err = $ex instanceof InvalidArgumentException
+        ? $ex->getMessage()
+        : 'Không thể thực hiện. Vui lòng thử lại.';
 
-    return $ma;
+    error_log($ex->getMessage());
 }
+
+$u=$u??null;$role=$u['VaiTro']??'';$rc=$menu['roles'][$role]??['roleName'=>$role,'items'=>[]];

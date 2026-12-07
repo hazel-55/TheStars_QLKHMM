@@ -14,7 +14,6 @@ $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 
 $baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
 $username = 'Quản lý xưởng';
 
 
@@ -41,7 +40,7 @@ $loi = '';
 
 try {
     $danhSachKeHoach = $xuatNguyenLieu->layDanhSachKeHoach(
-        $maxuong,
+        null,
         $tukhoa
     );
 } catch (Throwable $e) {
@@ -221,7 +220,7 @@ renderSidebar(
                                                     Chưa được duyệt
                                                 </span>
 
-                                            <?php elseif ($daCoPhieu): ?>
+                                            <?php elseif ($daCoPhieu || $keHoach['maxuong'] !== $maxuong): ?>
 
                                                 <a
                                                     class="xnl-button"

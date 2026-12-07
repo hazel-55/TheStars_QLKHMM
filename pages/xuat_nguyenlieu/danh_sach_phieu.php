@@ -64,7 +64,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=5', ENT_QUOTES, 'UTF-8') ?>">
+    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=6', ENT_QUOTES, 'UTF-8') ?>">
 
 <div class="app-main">
     <main class="xnl-page">
@@ -116,20 +116,22 @@ renderSidebar(
                     <div class="xnl-form-group">
                         <label for="tukhoa">Tìm kiếm phiếu</label>
 
-                        <input
-                            type="text"
-                            id="tukhoa"
-                            name="tukhoa"
-                            value="<?= htmlspecialchars($tukhoa, ENT_QUOTES, 'UTF-8') ?>"
-                            placeholder="Nhập mã phiếu hoặc mã kế hoạch">
+                        <div class="xnl-search xnl-request-search">
+                            <input
+                                type="text"
+                                id="tukhoa"
+                                name="tukhoa"
+                                value="<?= htmlspecialchars($tukhoa, ENT_QUOTES, 'UTF-8') ?>"
+                                placeholder="Nhập mã phiếu hoặc mã kế hoạch">
 
-                        <button type="submit" class="xnl-button xnl-primary">
-                            Tìm kiếm
-                        </button>
+                            <button type="submit" class="xnl-button xnl-primary">
+                                Tìm kiếm
+                            </button>
 
-                        <a href="danh_sach_phieu.php" class="xnl-button">
-                            Làm mới
-                        </a>
+                            <a href="danh_sach_phieu.php" class="xnl-button">
+                                Làm mới
+                            </a>
+                        </div>
                     </div>
                 </form>
 
@@ -225,6 +227,7 @@ renderSidebar(
                                                     Sửa
                                                 </a>
 
+                                                <?php if (trim($trangThai) !== 'Đã xử lý'): ?>
                                                 <form
                                                     method="post"
                                                     action="xoaphieu.php"
@@ -243,6 +246,7 @@ renderSidebar(
                                                         Xóa
                                                     </button>
                                                 </form>
+                                                <?php endif; ?>
                                             </div>
                                         </td>
                                     </tr>
