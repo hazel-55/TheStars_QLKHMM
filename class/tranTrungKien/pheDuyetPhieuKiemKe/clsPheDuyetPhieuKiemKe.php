@@ -112,7 +112,7 @@ final class clsPheDuyetPhieuKiemKe
     private function capNhatTon(string $ma, string $kho, string $id): void
     {
         $details = $this->db->execute_query(
-            'SELECT maBienThe, soLuongTonHeThong, phienBanTonLucChot, soLuongThucTeConLai
+            'SELECT maBienThe, soLuongThucTeConLai
              FROM chitietphieukiemke WHERE maPhieuKiemKe = ? ORDER BY maBienThe FOR UPDATE',
             [$ma]
         )->fetch_all(MYSQLI_ASSOC);
@@ -122,12 +122,11 @@ final class clsPheDuyetPhieuKiemKe
         foreach ($details as $detail) {
             $sku = $detail['maBienThe'];
             $stock = $this->db->execute_query(
-                'SELECT soLuongTon, COALESCE(phienBan, 0) AS phienBan FROM tonkho
+                'SELECT soLuongTon FROM tonkho
                  WHERE maKho = ? AND maBienThe = ? FOR UPDATE', [$kho, $sku]
             )->fetch_assoc();
-            if (!$stock || kienDocSoLuong($stock['soLuongTon']) !== kienDocSoLuong($detail['soLuongTonHeThong'])
-                || (int)$stock['phienBan'] !== (int)$detail['phienBanTonLucChot']) {
-                throw new DomainException("Tồn kho của $sku đã thay đổi. Cần đối chiếu lại phiếu.");
+            if (!$stock) {
+                throw new DomainException("Không tìm thấy tồn kho của biến thể $sku trong kho $kho.");
             }
             try {
                 $after = kienDocSoLuongNguyen($detail['soLuongThucTeConLai']);

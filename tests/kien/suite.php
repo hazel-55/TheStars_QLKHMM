@@ -102,6 +102,16 @@ $cases['GD03']=function() {
     rejected(fn()=>$gd->xuLy($id,'GD','approve',''),'không còn chờ');
     check(stock()===96.0 && history($id)===1,'Xử lý lặp làm thay đổi tồn hoặc lịch sử');
 };
+$cases['GD04']=function() {
+    global $gd;
+    $id=sheet('gui','A',96,2);
+    sql("UPDATE tonkho SET soLuongTon=112, phienBan=COALESCE(phienBan,0)+1 WHERE maKho='A' AND maBienThe='V1'");
+    $gd->xuLy($id,'GD','approve','');
+    $log=sql('SELECT soLuongTruoc, soLuongSau FROM lichsubiendongtonkho WHERE maPhieuKiemKe=?',[$id])->fetch_assoc();
+    check(stock()===94.0 && (float)$log['soLuongTruoc']===112.0 && (float)$log['soLuongSau']===94.0
+        && (float)scalar("SELECT soLuongTon FROM tonkho WHERE maKho='B' AND maBienThe='V1'")===70.0,
+        'Sai tồn kho hoặc lịch sử khi tồn thay đổi sau lúc gửi phiếu');
+};
 $cases['TD01']=function() {
     global $gd,$td;
     $a=sheet(); $gd->xuLy($a,'GD','approve','');

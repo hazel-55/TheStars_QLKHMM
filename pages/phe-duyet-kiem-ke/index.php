@@ -327,7 +327,7 @@ renderSidebar(
                         Từ chối
                     </button>
                     <button class="bgd-primary" type="submit" name="action" value="approve"
-                            onclick="return confirm('Phê duyệt phiếu và cập nhật tồn kho?')">
+                            onclick="return confirm('Phê duyệt phiếu và đặt tồn kho hiện tại của các biến thể trong phiếu bằng số thực đếm hàng tốt?')">
                         Phê duyệt phiếu
                     </button>
                 </div>
