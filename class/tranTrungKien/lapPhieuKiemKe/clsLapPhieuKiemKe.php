@@ -179,7 +179,7 @@ class clsLapPhieuKiemKe
         return $uploaded;
     }
     /** Luu nhap / gui duyet; moi hanh dong deu co transaction va validation phia server. */
-    public function luu(string $userId, array $form): string
+    public function luu(string $userId, array $form, bool $demHangTot = false): string
     {
         $send = ($form['hanhDong'] ?? '') === 'gui';
         if (!in_array($form['hanhDong'] ?? '', ['gui','nhap'], true)) throw new InvalidArgumentException('Thao tác không hợp lệ.');
@@ -216,7 +216,6 @@ class clsLapPhieuKiemKe
             }
             $inventory = $this->layHangTon($maKho, true);
             $checked = [];
-            $canGiaiTrinh = false;
             foreach ($selected as $key=>$r) {
                 if (!isset($inventory[$key])) throw new KienFieldError('Biến thể không có tồn kho trong kho đã chọn.', 'selection', $key);
                 $item = $inventory[$key];
@@ -231,23 +230,33 @@ class clsLapPhieuKiemKe
                     throw new KienFieldError('Số tồn đã thay đổi; cần tải lại và kiểm kê lại. Với phiếu nháp cũ, hãy lập phiếu mới.', 'selection', $key);
                 }
                 $actual = $this->soLuong($r['soLuongThucTe'] ?? null, !$send, 'soLuongThucTe', 'Số lượng thực đếm', $key);
-                $destroyed = $this->soLuong($r['soLuongHangLoiTieuHuy'] ?? '0', false, 'soLuongHangLoiTieuHuy', 'Số lượng tiêu hủy', $key);
+                $destroyed = $this->soLuong($r['soLuongHangLoiTieuHuy'] ?? '0', true, 'soLuongHangLoiTieuHuy', 'Số lượng tiêu hủy', $key);
                 $destroyed = $destroyed ?? 0;
-                if (($actual === null && $destroyed > 0) || ($actual !== null && $destroyed > $actual)) throw new KienFieldError('Số tiêu hủy không được vượt số thực đếm.', 'soLuongHangLoiTieuHuy', $key);
+                if ($demHangTot) {
+                    if ($actual === null && $destroyed > 0) {
+                        throw new KienFieldError('Nhập số hàng tốt, kể cả khi bằng 0.', 'soLuongThucTe', $key);
+                    }
+                    if ($actual !== null) {
+                        if ($actual + $destroyed > 2147483647000) {
+                            throw new KienFieldError('Tổng hàng tốt và hàng tiêu hủy không được vượt 2.147.483.647.', 'soLuongHangLoiTieuHuy', $key);
+                        }
+                        // Cột DB lưu tổng trước tiêu hủy; cột còn lại sinh tự động.
+                        $actual += $destroyed;
+                    }
+                } else {
+                    if (($actual === null && $destroyed > 0) || ($actual !== null && $destroyed > $actual)) throw new KienFieldError('Số tiêu hủy không được vượt số thực đếm.', 'soLuongHangLoiTieuHuy', $key);
+                }
                 $condition = $this->text($r['tinhTrangHangHoa'] ?? '',255,'Tình trạng hàng hóa', 'tinhTrangHangHoa', $key);
                 $why = $this->text($r['lyDoChenhLech'] ?? '',500,'Lý do chênh lệch', 'lyDoChenhLech', $key);
-                $whyDestroy = $this->text($r['lyDoTieuHuy'] ?? '',500,'Lý do tiêu hủy', 'lyDoTieuHuy', $key);
-                $howDestroy = $this->text($r['hinhThucTieuHuy'] ?? '',255,'Hình thức tiêu hủy', 'hinhThucTieuHuy', $key);
+                $whyDestroy = $this->text($r['lyDoTieuHuy'] ?? $oldR['lyDoTieuHuy'] ?? '',500,'Lý do tiêu hủy', 'lyDoTieuHuy', $key);
+                $howDestroy = $this->text($r['hinhThucTieuHuy'] ?? $oldR['hinhThucTieuHuy'] ?? '',255,'Hình thức tiêu hủy', 'hinhThucTieuHuy', $key);
                 $explain = $this->text($r['noiDungGiaiTrinh'] ?? '',2000,'Giải trình', 'noiDungGiaiTrinh', $key);
                 $snapshot = kienDocSoLuong($oldR ? $oldR['soLuongTonHeThong'] : $item['soLuongTon']);
                 $total = ($actual === null) ? null : kienTinhTon($snapshot, $actual, $destroyed);
-                if ($total !== null && ($total['chenhLech'] !== 0 || $destroyed > 0)) $canGiaiTrinh = true;
-                if ($send) {
+                if ($send && ($total['chenhLech'] !== 0 || $destroyed > 0)) {
                     if ($condition === '') throw new KienFieldError('Nhập tình trạng hàng hóa.', 'tinhTrangHangHoa', $key);
                     if ($total['chenhLech'] != 0 && $why === '') throw new KienFieldError('Nhập lý do chênh lệch.', 'lyDoChenhLech', $key);
-                    if ($destroyed > 0 && $whyDestroy === '') throw new KienFieldError('Nhập lý do tiêu hủy.', 'lyDoTieuHuy', $key);
                     if ($destroyed > 0 && $howDestroy === '') throw new KienFieldError('Nhập hình thức tiêu hủy.', 'hinhThucTieuHuy', $key);
-                    if (($total['chenhLech'] != 0 || $destroyed > 0) && $explain === '') throw new KienFieldError('Nhập nội dung giải trình.', 'noiDungGiaiTrinh', $key);
                 }
                 $checked[$key] = [
                     'maBienThe'=>$item['maBienThe'],
@@ -260,7 +269,6 @@ class clsLapPhieuKiemKe
                     'oldId'=>$oldR['maChiTiet'] ?? null
                 ];
             }
-            if ($send && $canGiaiTrinh && $giaiTrinhTongThe === '') throw new KienFieldError('Cần nhập biên bản giải trình tổng thể khi phiếu có thừa, thiếu hoặc tiêu hủy.', 'giaiTrinhTongThe');
             if ($ma === '') {
                 $ma=$this->taoMaPhieu();
                 $q=$this->db->prepare("INSERT INTO phieukiemke(maPhieuKiemKe,maKho,maNguoiLap,ghiChu,trangThai) VALUES(?,?,?,?,'Nháp')");
@@ -304,7 +312,7 @@ class clsLapPhieuKiemKe
                 $maBienBan = 'BBGT' . substr($ma, 3);
                 $q=$this->db->prepare('INSERT INTO bienbangiaitrinh(maBienBan,maPhieuKiemKe,maNguoiLap,noiDungGiaiTrinh) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE noiDungGiaiTrinh=VALUES(noiDungGiaiTrinh)');
                 $q->bind_param('ssss',$maBienBan,$ma,$userId,$giaiTrinhTongThe);$q->execute();
-            } else {
+            } elseif (array_key_exists('giaiTrinhTongThe', $form)) {
                 $q=$this->db->prepare('DELETE FROM bienbangiaitrinh WHERE maPhieuKiemKe=?');
                 $q->bind_param('s',$ma);$q->execute();
             }

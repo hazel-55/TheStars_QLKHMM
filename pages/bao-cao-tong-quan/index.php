@@ -71,8 +71,8 @@ try {
 $title = 'Báo cáo thống kê tổng quan';
 kienRenderLayout($title, $actor['HoTen'], 'BGD', 'bao-cao-tong-quan', $menuConfig);
 ?>
-<link rel="stylesheet" href="<?=kienH($baseUrl)?>/assets/css/bao-cao-ton-kho.css">
-<main class="app-main"><div class="bc-kho">
+<link rel="stylesheet" href="<?=kienH($baseUrl)?>/assets/css/bao-cao-ton-kho.css?v=<?=filemtime(__DIR__ . '/../../assets/css/bao-cao-ton-kho.css')?>">
+<main class="app-main"><div class="bc-kho bc-tong-quan">
 <h1><?=kienH($title)?></h1>
 <form method="get">
 <label>Kho<select name="kho"><option value="">Toàn bộ kho</option>
@@ -87,25 +87,25 @@ kienRenderLayout($title, $actor['HoTen'], 'BGD', 'bao-cao-tong-quan', $menuConfi
 <?php if ($error || !$rows): ?><p class="bc-note" role="status"><?=kienH($error ?: 'Không có dữ liệu để hiển thị báo cáo.')?></p>
 <?php else: ?>
 <section><h2>Tồn hiện tại và biến động trong kỳ</h2>
-<p>Khoảng ngày áp dụng cho thực nhập, thực xuất và điều chỉnh kiểm kê. Tồn kho và sức chứa được lấy tại thời điểm xem.</p>
+<p>Khoảng ngày áp dụng cho thực nhập, thực xuất và điều chỉnh kiểm kê. Tồn kho và sức chứa được lấy tại thời điểm xem. Điều chỉnh kiểm kê = tồn sau duyệt − tồn trước duyệt.</p>
 <?php if (!$totals): ?><p>Kho chưa có dữ liệu hàng hóa.</p><?php else: ?>
-<div class="bc-scroll"><table><thead><tr><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh</th></tr></thead><tbody>
+<div class="bc-scroll"><table><thead><tr><th>Đơn vị</th><th class="num">Tồn hiện tại</th><th class="num">Thực nhập</th><th class="num">Thực xuất</th><th class="num">Điều chỉnh kiểm kê</th></tr></thead><tbody>
 <?php foreach ($totals as $unit=>$summary): ?><tr><th><?=kienH($unit)?></th>
 <?php foreach ($summary as $col=>$qty): ?><td class="num"><?=$qty === null ? 'Chưa có số tồn' : number_format($qty, 0, ',', '.')?>
 <?php if ($col === 'ton' && $qty !== null && $missingStock[$unit] > 0): ?><small>Thiếu tồn của <?=$missingStock[$unit]?> dòng</small><?php endif ?></td><?php endforeach ?>
 </tr><?php endforeach ?>
 </tbody></table></div><?php endif ?></section>
-<section><h2>Mức sử dụng sức chứa toàn kho</h2><div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Sức chứa thiết kế</th><th>Mức sử dụng</th></tr></thead><tbody>
+<section><h2>Mức sử dụng sức chứa toàn kho</h2><div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Sức chứa</th><th>Mức sử dụng</th></tr></thead><tbody>
 <?php foreach ($warehouses as $w): ?><tr><th><?=kienH($w['TenKho'])?><small><?=kienH($w['MaKho'])?></small></th>
-<td><?=$w['SucChua']===null?'Chưa khai báo':tongQuanSo($w['SucChua']).' '.kienH($w['donViSucChua'] ?: '(chưa có đơn vị)')?></td>
-<td><?=$w['phanTram']===null?'Chưa đủ dữ liệu sức chứa hoặc quy đổi':tongQuanSo($w['phanTram'],2).'%'?></td></tr><?php endforeach ?>
+<td><?=$w['SucChua']===null?'Chưa khai báo':kienH(trim(tongQuanSo($w['SucChua']).' '.($w['donViSucChua'] ?? '')))?></td>
+<td><?=$w['phanTram']===null?'Chưa có sức chứa hợp lệ':tongQuanSo($w['phanTram'],2).'%'?></td></tr><?php endforeach ?>
 </tbody></table></div></section>
 <?php if ($totals): ?>
 <?php $phanTrang = phanTrang(array_filter($rows, static fn ($r) => $r['MaHang'] !== null), $_GET['page'] ?? null); ?>
-<section><h2>Phân bố hàng hóa theo kho</h2><div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn hiện tại</th></tr></thead><tbody>
+<section><h2>Phân bố hàng hóa theo kho</h2><div class="bc-scroll<?=$phanTrang['tongTrang'] > 1 ? ' bc-paged' : ''?>"><table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th class="num">Tồn hiện tại</th></tr></thead><tbody>
 <?php foreach ($phanTrang['duLieu'] as $r): ?><tr><td><?=kienH($r['TenKho'])?><small><?=kienH($r['MaKho'])?></small></td><th><?=kienH($r['TenHang'])?><small><?=kienH($r['MaHang'])?></small></th><td><?=kienH($r['nhom'])?></td><td><?=kienH($r['DonViTinh'])?></td><td class="num"><?=$r['ton'] === null ? 'Chưa có số tồn' : number_format((int)$r['ton'], 0, ',', '.')?>
 <?php if ($r['ton'] !== null && $r['soDongThieuTon'] > 0): ?><small>Thiếu tồn của <?=(int)$r['soDongThieuTon']?> dòng</small><?php endif ?></td></tr><?php endforeach ?>
 </tbody></table></div>
-<?php hienThiPhanTrang($phanTrang, $_GET); ?>
+<?php hienThiPhanTrang($phanTrang, $_GET, viTri: 'kien-phan-trang'); ?>
 </section><?php endif; endif ?>
 </div></main><?php renderFooter(); ?>
