@@ -23,7 +23,6 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 $roleConfig = $menuConfig['roles']['QUAN_LY_KHO'];
-<<<<<<< HEAD
 // Thêm menu cục bộ nếu menuconfig.php chưa có mục này (không sửa menu chung, không bị trùng).
 if (!in_array('chuyen-kho', array_column($roleConfig['items'], 'key'), true)) {
     $roleConfig['items'][] = [
@@ -33,8 +32,6 @@ if (!in_array('chuyen-kho', array_column($roleConfig['items'], 'key'), true)) {
         'icon' => '⇄'
     ];
 }
-=======
->>>>>>> 4c06aea93fefc77a54ce1cdc19d68549a865c8da
 renderHeader(
     'Lập yêu cầu chuyển kho',
     $user['hoTen'] ?? 'Quản lý kho',
