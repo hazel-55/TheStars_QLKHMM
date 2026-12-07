@@ -142,7 +142,9 @@ class PhieuNhapXuat
             }
             $maKho[$kho] = true;
         }
-        if (!empty($lenh['maYCXNL'])) {
+        if (!empty($lenh['maKhoNhapNCC'])) {
+            $khoNguon = $lenh['maKhoNhapNCC'];
+        } elseif (!empty($lenh['maYCXNL'])) {
             $khoNguon = $this->conn->execute_query(
                 'SELECT maKhoXuat FROM phieuyeucauxuatnguyenlieu WHERE MaYeuCau = ?', [$lenh['maYCXNL']]
             )->fetch_column();
@@ -430,6 +432,16 @@ class PhieuNhapXuat
                 }
             }
             foreach ($duLieu as $stt => [$maBienThe, $sl, $maViTri]) {
+                if ($xacNhan && !empty($lenh['maDonNCC']) && $phieu['loaiPhieu'] === 'NHAP' && $maViTri) {
+                    $viTriHopLe = $this->conn->execute_query("SELECT maViTri FROM vitrikho
+                        WHERE maViTri = ? AND maKho = ? AND trangThai IN ('Hoạt động', 'HOAT_DONG') FOR UPDATE",
+                        [$maViTri, $phieu['maKho']])->fetch_column();
+                    if (!$viTriHopLe) {
+                        throw new DomainException('Vị trí nhập không còn hoạt động trong kho đã chọn.');
+                    }
+                    $this->conn->execute_query('INSERT INTO vitribienthe (maViTri, maBienThe) VALUES (?, ?)
+                        ON DUPLICATE KEY UPDATE maBienThe = vitribienthe.maBienThe', [$maViTri, $maBienThe]);
+                }
                 $this->conn->execute_query(
                     'UPDATE chitietnhapxuat SET maBienThe = ?, soLuongThucTe = ?, maViTri = ? WHERE maPhieu = ? AND sttDong = ?',
                     [$maBienThe, $sl, $maViTri, $phieu['maPhieu'], $stt]

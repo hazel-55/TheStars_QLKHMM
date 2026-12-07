@@ -1,4 +1,3 @@
-```php
 <?php
 
 require_once __DIR__ . '/../../class/common/pagination.php';
@@ -62,13 +61,18 @@ try {
    4. TÌM KIẾM VÀ LỌC
 ===================================== */
 
-$tukhoa = isset($_GET['tukhoa'])
-    ? trim($_GET['tukhoa'])
-    : '';
-
-$loaiNghiepVu = isset($_GET['loai'])
-    ? trim($_GET['loai'])
-    : '';
+$cacNghiepVu = [
+    'Xuất thành phẩm',
+    'Xuất nguyên liệu',
+    'Nhập thành phẩm',
+    DieuPhoiKho::NHAP_NCC,
+    DieuPhoiKho::XU_LY_HANG_LOI,
+];
+$tukhoa = is_string($_GET['tukhoa'] ?? null) ? trim($_GET['tukhoa']) : '';
+$loaiNghiepVu = is_string($_GET['loai'] ?? null) ? trim($_GET['loai']) : '';
+if (!in_array($loaiNghiepVu, $cacNghiepVu, true)) {
+    $loaiNghiepVu = '';
+}
 
 if ($loi === '') {
 
@@ -128,10 +132,9 @@ if ($soPhieuNhapThanhPham > 0) {
     $tongLoaiNghiepVu++;
 }
 
-foreach ($danhSachYeuCau as $yeuCau) {
-    if (($yeuCau['loaiNghiepVu'] ?? '') === 'Xử lý hàng lỗi') {
+foreach (['Xử lý hàng lỗi', DieuPhoiKho::NHAP_NCC] as $loaiBoSung) {
+    if (in_array($loaiBoSung, array_column($danhSachYeuCau, 'loaiNghiepVu'), true)) {
         $tongLoaiNghiepVu++;
-        break;
     }
 }
 
@@ -326,52 +329,14 @@ renderSidebar(
                                 ) ?>"
                         placeholder="Nhập mã phiếu yêu cầu">
 
-                    <select name="loai">
-
-                        <option value="">
-                            Tất cả nghiệp vụ
-                        </option>
-
-                        <option
-                            value="Xuất thành phẩm"
-                            <?= $loaiNghiepVu === 'Xuất thành phẩm'
-                                ? 'selected'
-                                : '' ?>>
-
-                            Xuất thành phẩm
-
-                        </option>
-
-                        <option
-                            value="Xuất nguyên liệu"
-                            <?= $loaiNghiepVu === 'Xuất nguyên liệu'
-                                ? 'selected'
-                                : '' ?>>
-
-                            Xuất nguyên liệu
-
-                        </option>
-
-                        <option
-                            value="Nhập thành phẩm"
-                            <?= $loaiNghiepVu === 'Nhập thành phẩm'
-                                ? 'selected'
-                                : '' ?>>
-
-                            Nhập thành phẩm
-
-                        </option>
-
-                        <option
-                            value="Xử lý hàng lỗi"
-                            <?= $loaiNghiepVu === 'Xử lý hàng lỗi'
-                                ? 'selected'
-                                : '' ?>>
-
-                            Xử lý hàng lỗi
-
-                        </option>
-
+                    <select name="loai" aria-label="Loại nghiệp vụ" onchange="this.form.requestSubmit()">
+                        <option value="">Tất cả nghiệp vụ</option>
+                        <?php foreach ($cacNghiepVu as $nghiepVu): ?>
+                            <option value="<?= htmlspecialchars($nghiepVu, ENT_QUOTES, 'UTF-8') ?>"
+                                <?= $loaiNghiepVu === $nghiepVu ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($nghiepVu, ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
                     </select>
 
                     <button
@@ -544,4 +509,3 @@ renderSidebar(
 </div>
 
 <?php renderFooter(); ?>
-```

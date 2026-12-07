@@ -403,6 +403,7 @@ LIMIT 1
                     ld.maYCXTP,
                     ld.maYCXNL,
                     ld.maYCNhapTP,
+                    ld.maDonNCC,
                     ld.maBBHangLoi
 
                 FROM LenhDieuPhoi ld
@@ -454,13 +455,13 @@ LIMIT 1
 
             $laXuatThanhPham = !empty($lenh['maYCXTP']);
             $laXuatNguyenLieu = !empty($lenh['maYCXNL']);
-            $laNhapThanhPham = !empty($lenh['maYCNhapTP']);
+            $laNhapKho = !empty($lenh['maYCNhapTP']) || !empty($lenh['maDonNCC']);
             $laXuLyHangLoi = !empty($lenh['maBBHangLoi']);
 
             if (
                 !$laXuatThanhPham &&
                 !$laXuatNguyenLieu &&
-                !$laNhapThanhPham &&
+                !$laNhapKho &&
                 !$laXuLyHangLoi
             ) {
                 throw new RuntimeException(
@@ -540,9 +541,9 @@ LIMIT 1
                     );
                 }
 
-                if ($laNhapThanhPham && $maHang === '') {
+                if ($laNhapKho && $maHang === '') {
                     throw new RuntimeException(
-                        'Chi tiết nhập thành phẩm chưa có mã hàng.'
+                        'Chi tiết nhập kho chưa có mã hàng.'
                     );
                 }
 

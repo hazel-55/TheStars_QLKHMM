@@ -9,7 +9,7 @@ if (!is_string($id) || !is_string($ncc) || $id === '' || $ncc === '' || strlen($
     http_response_code(400); exit('Mã phiếu hoặc nhà cung cấp không hợp lệ.');
 }
 try {
-    $p = $db->one("SELECT * FROM phieudathang WHERE MaPhieu=? AND TrangThai IN ('Chờ gửi','Đã gửi')", [$id]);
+    $p = $db->one("SELECT * FROM phieudathang WHERE MaPhieu=? AND TrangThai IN ('Chờ gửi','Chờ nhận hàng','Đã nhận hàng')", [$id]);
     $n = $db->one('SELECT * FROM nhacungcap WHERE MaNhaCungCap=?', [$ncc]);
     $items = $db->rows('SELECT c.*,h.TenHang AS TenNguyenLieu,h.DonViTinh AS DonViTinh FROM chitietdathang c LEFT JOIN hanghoa h ON h.MaHang=c.MaNguyenLieu WHERE c.MaPhieu=? AND c.MaNhaCungCap=? ORDER BY c.MaNguyenLieu', [$id,$ncc]);
     if (!$p || !$n || !$items) {http_response_code(404);exit('Không tìm thấy phiếu đặt hàng cho nhà cung cấp này.');}

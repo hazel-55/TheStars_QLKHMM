@@ -1,3 +1,3 @@
 <?php
-$buyScreen='approval';
-require __DIR__.'/yeu-cau.php';
+header('Location: ../quan-ly-danh-muc/index.php?loai=hanghoa', true, 303);
+exit;

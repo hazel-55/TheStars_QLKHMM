@@ -10,6 +10,27 @@ class DieuPhoiKho
        LoaiBienBan = 'HANG_LOI', TrangThai = 'DA_DUYET') chờ quản lý kho điều phối xuất khỏi kho lỗi.
        Biên bản được coi là "Chờ xử lý" khi chưa có lệnh điều phối nào (trừ lệnh đã hủy). */
     public const XU_LY_HANG_LOI = 'Xử lý hàng lỗi';
+    public const NHAP_NCC = 'Nhập hàng nhà cung cấp';
+
+    private const DON_NCC_CHO_DIEU_PHOI = "EXISTS (
+        SELECT 1 FROM phieuyeucaukiemdinh kd
+        WHERE kd.MaDonNCC = n.MaDon AND kd.TrangThai = 'Hoàn tất kiểm định'
+          AND NOT EXISTS (
+              SELECT 1 FROM chitietdonhangncc ct
+              WHERE ct.MaDon = n.MaDon AND NOT EXISTS (
+                  SELECT 1 FROM chitietyeucaukiemdinh k
+                  WHERE k.MaYCKD = kd.MaPhieu AND k.MaCTDon = ct.MaCTDon
+                    AND k.MaHang = ct.MaHang AND k.SoLuongYeuCauKiemDinh = ct.SoLuong
+                    AND k.SoLuongDat = ct.SoLuong AND k.SoLuongKhongDat = 0
+              )
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM chitietyeucaukiemdinh k WHERE k.MaYCKD = kd.MaPhieu
+                AND (k.SoLuongDat <> k.SoLuongYeuCauKiemDinh OR k.SoLuongKhongDat <> 0)
+          )
+    ) AND NOT EXISTS (
+        SELECT 1 FROM lenhdieuphoi ld WHERE ld.maDonNCC = n.MaDon AND ld.trangThai <> 'Đã hủy'
+    )";
 
     private const BB_CHO_DIEU_PHOI = "bb.LoaiBienBan = 'HANG_LOI' AND bb.TrangThai = 'DA_DUYET'
         AND NOT EXISTS (SELECT 1 FROM LenhDieuPhoi l
@@ -139,7 +160,7 @@ class DieuPhoiKho
 
     public function layDanhSachKho($loaiNghiepVu)
     {
-        if ($loaiNghiepVu === 'Xuất nguyên liệu') {
+        if (in_array($loaiNghiepVu, ['Xuất nguyên liệu', self::NHAP_NCC], true)) {
             $loaiKho = 'Nguyên liệu';
         } elseif ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
             $loaiKho = 'Hàng lỗi';
@@ -164,6 +185,29 @@ class DieuPhoiKho
             's',
             [$loaiKho]
         );
+    }
+
+    public function layViTriNhapNCC(): array
+    {
+        return $this->layNhieuDong("SELECT v.maViTri, v.maKho, v.day, v.ke, v.tang
+            FROM vitrikho v JOIN kho k ON k.MaKho = v.maKho
+            WHERE k.LoaiKho = 'Nguyên liệu' AND v.trangThai IN ('Hoạt động', 'HOAT_DONG')
+            ORDER BY v.maKho, v.tang, v.day, v.ke, v.maViTri");
+    }
+
+    public function layBienTheNhapNCC(array $maHang): array
+    {
+        if (!$maHang) {
+            return [];
+        }
+        $thamSo = implode(',', array_fill(0, count($maHang), '?'));
+        $luaChon = [];
+        foreach ($this->layNhieuDong("SELECT maHangHoa, maBienThe, mauSac, kichThuoc
+            FROM bienthehanghoa WHERE maHangHoa IN ($thamSo) AND trangThai IN ('HOAT_DONG', 'Hoạt động')
+            ORDER BY maBienThe", str_repeat('s', count($maHang)), $maHang) as $dong) {
+            $luaChon[$dong['maHangHoa']][$dong['maBienThe']] = $dong;
+        }
+        return $luaChon;
     }
     /* =========================================
        5. DANH SÁCH YÊU CẦU CHỜ XỬ LÝ
@@ -276,6 +320,18 @@ class DieuPhoiKho
         ";
 
         foreach ($this->layNhieuDong($sqlHangLoi) as $dong) {
+            $danhSach[] = $dong;
+        }
+
+        foreach ($this->layNhieuDong("
+            SELECT n.MaDon AS maYeuCau, '" . self::NHAP_NCC . "' AS loaiNghiepVu,
+                   p.NgayGui AS ngayLap, 'Chờ xử lý' AS trangThai, n.MoTa AS ghiChu,
+                   COUNT(*) AS soMatHang, SUM(c.SoLuong) AS tongSoLuong
+            FROM donhangncc n JOIN phieudathang p ON p.MaPhieu = n.MaDon
+            JOIN chitietdonhangncc c ON c.MaDon = n.MaDon
+            WHERE p.TrangThai = 'Đã nhận hàng' AND " . self::DON_NCC_CHO_DIEU_PHOI . "
+            GROUP BY n.MaDon, p.NgayGui, n.MoTa
+        ") as $dong) {
             $danhSach[] = $dong;
         }
 
@@ -441,6 +497,22 @@ class DieuPhoiKho
                 's',
                 [$maYeuCau]
             );
+        } elseif ($loaiNghiepVu === self::NHAP_NCC) {
+            $thongTin = $this->layMotDong("
+                SELECT n.MaDon AS maYeuCau, p.NgayGui AS ngayLap, n.MoTa AS ghiChu,
+                       'Hoàn tất kiểm định, toàn bộ hàng đạt' AS thongTinGiaoNhan,
+                       IF(p.TrangThai = 'Đã nhận hàng' AND " . self::DON_NCC_CHO_DIEU_PHOI . ",
+                          'Chờ xử lý', 'Chưa đủ điều kiện') AS trangThai
+                FROM donhangncc n JOIN phieudathang p ON p.MaPhieu = n.MaDon
+                WHERE n.MaDon = ?", 's', [$maYeuCau]);
+            if (!$thongTin || $thongTin['trangThai'] !== 'Chờ xử lý') {
+                return null;
+            }
+            $chiTiet = $this->layNhieuDong("
+                SELECT c.MaCTDon, c.MaHang AS maHang, h.TenHang AS tenHang, c.SoLuong AS soLuongYeuCau,
+                       h.DonViTinh AS donVi
+                FROM chitietdonhangncc c JOIN hanghoa h ON h.MaHang = c.MaHang
+                WHERE c.MaDon = ? ORDER BY c.MaCTDon", 's', [$maYeuCau]);
         } elseif ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
 
             $thongTin = $this->layMotDong(
@@ -549,6 +621,7 @@ class DieuPhoiKho
                 'Xuất thành phẩm',
                 'Xuất nguyên liệu',
                 'Nhập thành phẩm',
+                self::NHAP_NCC,
                 self::XU_LY_HANG_LOI
             ];
 
@@ -585,7 +658,7 @@ class DieuPhoiKho
             }
 
             if (
-                $loaiNghiepVu === 'Xuất nguyên liệu'
+                in_array($loaiNghiepVu, ['Xuất nguyên liệu', self::NHAP_NCC], true)
                 && $khoDuocChon['LoaiKho'] !== 'Nguyên liệu'
             ) {
                 throw new RuntimeException('Vui lòng chọn kho nguyên liệu.');
@@ -643,6 +716,9 @@ class DieuPhoiKho
             $maYCXNL = null;
             $maYCNhapTP = null;
             $maBBHangLoi = null;
+            $maDonNCC = null;
+            $maKhoNhapNCC = null;
+            $maViTriNhap = null;
 
             if ($loaiNghiepVu === 'Xuất thành phẩm') {
                 $loaiNghiepVuDB = 'XUAT';
@@ -654,12 +730,33 @@ class DieuPhoiKho
                 // Hàng lỗi xuất khỏi kho lỗi để đem đi xử lý.
                 $loaiNghiepVuDB = 'XUAT';
                 $maBBHangLoi = $maYeuCau;
+            } elseif ($loaiNghiepVu === self::NHAP_NCC) {
+                $loaiNghiepVuDB = 'NHAP';
+                $maDonNCC = $maYeuCau;
+                $maKhoNhapNCC = $maKhoChon;
             } else {
                 $loaiNghiepVuDB = 'NHAP';
                 $maYCNhapTP = $maYeuCau;
             }
 
             $this->conn->begin_transaction();
+
+            if ($maDonNCC !== null) {
+                $this->layMotDong('SELECT MaDon FROM donhangncc WHERE MaDon = ? FOR UPDATE', 's', [$maDonNCC]);
+                $this->layNhieuDong('SELECT MaPhieu FROM phieuyeucaukiemdinh WHERE MaDonNCC = ? FOR UPDATE', 's', [$maDonNCC]);
+                $yeuCau = $this->layChiTietYeuCau($maDonNCC, self::NHAP_NCC);
+                if (empty($yeuCau['chiTiet'])) {
+                    throw new RuntimeException('Đơn đã được điều phối hoặc kết quả kiểm định không còn hợp lệ.');
+                }
+                $chiTietNguon = $yeuCau['chiTiet'];
+                $maViTriNhap = is_string($duLieu['maViTriNhap'] ?? null) ? trim($duLieu['maViTriNhap']) : '';
+                if (!$this->layMotDong("SELECT maViTri FROM vitrikho WHERE maViTri = ? AND maKho = ?
+                    AND trangThai IN ('Hoạt động', 'HOAT_DONG') FOR UPDATE", 'ss', [$maViTriNhap, $maKhoNhapNCC])) {
+                    throw new RuntimeException('Chọn vị trí nhập đang hoạt động trong kho đã chọn.');
+                }
+                $bienTheNhap = $this->layBienTheNhapNCC(array_values(array_unique(array_column($chiTietNguon, 'maHang'))));
+                $bienTheChon = is_array($duLieu['bienTheNhap'] ?? null) ? $duLieu['bienTheNhap'] : [];
+            }
 
             if ($maBBHangLoi !== null) {
                 // Khóa biên bản và kiểm tra lại để không lập 2 lệnh cho cùng một biên bản.
@@ -689,11 +786,13 @@ class DieuPhoiKho
         maYCXNL,
         maYCNhapTP,
         maBBHangLoi,
+        maDonNCC,
+        maKhoNhapNCC,
         trangThai,
         ghiChu
     )
     VALUES (
-        ?, NOW(), ?, ?, ?, ?, ?, ?, ?,
+        ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?,
         'Chờ tiếp nhận', ?
     )
 ";
@@ -707,7 +806,7 @@ class DieuPhoiKho
             }
 
             $stmtLenh->bind_param(
-                'sssssssss',
+                'sssssssssss',
                 $maLenh,
                 $loaiNghiepVuDB,
                 $maNguoiLap,
@@ -716,6 +815,8 @@ class DieuPhoiKho
                 $maYCXNL,
                 $maYCNhapTP,
                 $maBBHangLoi,
+                $maDonNCC,
+                $maKhoNhapNCC,
                 $ghiChu
             );
 
@@ -733,7 +834,7 @@ class DieuPhoiKho
                 ghiChu,
                 maNguyenLieu
             )
-            VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)
+            VALUES (?, ?, ?, ?, NULL, ?, ?, ?)
         ";
 
             $stmtChiTiet = $this->conn->prepare($sqlChiTiet);
@@ -770,6 +871,13 @@ class DieuPhoiKho
                     $soLuong = (float)(
                         $dong['soLuong'] ?? $dong['soLuongYeuCau'] ?? 0
                     );
+                    if ($maDonNCC !== null) {
+                        $luaChon = $bienTheNhap[$maNguyenLieu] ?? [];
+                        $maBienThe = $bienTheChon[$dong['MaCTDon']] ?? (count($luaChon) === 1 ? array_key_first($luaChon) : '');
+                        if (!is_string($maBienThe) || !isset($luaChon[$maBienThe])) {
+                            throw new RuntimeException('Chọn biến thể đang hoạt động của hàng ' . $maNguyenLieu . '.');
+                        }
+                    }
                 }
 
                 if ($soLuong <= 0) {
@@ -797,7 +905,7 @@ class DieuPhoiKho
                 }
 
                 if (
-                    $loaiNghiepVu === 'Nhập thành phẩm'
+                    in_array($loaiNghiepVu, ['Nhập thành phẩm', self::NHAP_NCC], true)
                     && $maNguyenLieu === ''
                 ) {
                     throw new RuntimeException(
@@ -806,11 +914,12 @@ class DieuPhoiKho
                 }
 
                 $stmtChiTiet->bind_param(
-                    'sisdss',
+                    'sisdsss',
                     $maLenh,
                     $stt,
                     $maBienThe,
                     $soLuong,
+                    $maViTriNhap,
                     $ghiChuDong,
                     $maNguyenLieu
                 );
@@ -823,7 +932,7 @@ class DieuPhoiKho
             // Cập nhật trạng thái phiếu yêu cầu.
             // Biên bản hàng lỗi giữ trạng thái DA_DUYET (của UC Phê duyệt); việc đã điều phối
             // được xác định qua lenhdieuphoi.maBBHangLoi nên không cần cập nhật.
-            if ($loaiNghiepVu === self::XU_LY_HANG_LOI) {
+            if (in_array($loaiNghiepVu, [self::XU_LY_HANG_LOI, self::NHAP_NCC], true)) {
                 $this->conn->commit();
 
                 return [
@@ -919,6 +1028,7 @@ class DieuPhoiKho
                 SELECT k.MaKho
                 FROM Kho k
                 WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                  AND k.MaKho = COALESCE(ld.maKhoNhapNCC, k.MaKho)
                 ORDER BY k.MaKho ASC
                 LIMIT 1
             ) AS maKho,
@@ -927,6 +1037,7 @@ class DieuPhoiKho
                 SELECT k.TenKho
                 FROM Kho k
                 WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                  AND k.MaKho = COALESCE(ld.maKhoNhapNCC, k.MaKho)
                 ORDER BY k.MaKho ASC
                 LIMIT 1
             ) AS tenKho,
@@ -935,6 +1046,7 @@ class DieuPhoiKho
                 SELECT k.LoaiKho
                 FROM Kho k
                 WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                  AND k.MaKho = COALESCE(ld.maKhoNhapNCC, k.MaKho)
                 ORDER BY k.MaKho ASC
                 LIMIT 1
             ) AS loaiKho,
@@ -943,6 +1055,7 @@ class DieuPhoiKho
                 SELECT k.SucChua
                 FROM Kho k
                 WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                  AND k.MaKho = COALESCE(ld.maKhoNhapNCC, k.MaKho)
                 ORDER BY k.MaKho ASC
                 LIMIT 1
             ) AS sucChua,
@@ -951,6 +1064,7 @@ class DieuPhoiKho
                 SELECT k.DiaChi
                 FROM Kho k
                 WHERE k.MaNhanVienKho = ld.maNhanVienKho
+                  AND k.MaKho = COALESCE(ld.maKhoNhapNCC, k.MaKho)
                 ORDER BY k.MaKho ASC
                 LIMIT 1
             ) AS diaChi

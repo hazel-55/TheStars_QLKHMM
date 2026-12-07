@@ -1,6 +1,8 @@
 <?php
 /** Tinh nhu cau mua tu ke hoach da duyet; khong cap nhat ton kho. */
 class YeuCauDatHang {
+    private const DEFAULT_INSPECTOR = 'NVKD001';
+
     public function __construct(private PhieuDatHang $db, private mysqli $conn) {}
 
     // Cac dong phai duoc sap theo thu tu uu tien ke hoach, bien the cu the truoc.
@@ -50,7 +52,7 @@ class YeuCauDatHang {
         foreach($result as &$p)$p['TongSLNguyenLieu']=0;unset($p);
         foreach($lines as $r)if(isset($result[$r['MaKeHoach']]))$result[$r['MaKeHoach']]['TongSLNguyenLieu']+=(int)$r['SoLuongCanXuat'];
         $requests=[];foreach($this->db->rows('SELECT * FROM yeucaudathang') as $r)$requests[$r['MaKeHoach']]=$r;
-        $orders=[];foreach($this->db->rows("SELECT d.MaKeHoach,p.MaPhieu,p.TrangThai FROM dathang_kehoach d JOIN phieudathang p USING(MaPhieu) WHERE p.TrangThai IN ('Đã gửi','Chờ gửi') ORDER BY p.NgayLap DESC,p.MaPhieu DESC") as $r)$orders[$r['MaKeHoach']]??=$r;
+        $orders=[];foreach($this->db->rows("SELECT d.MaKeHoach,p.MaPhieu,p.TrangThai FROM dathang_kehoach d JOIN phieudathang p USING(MaPhieu) WHERE p.TrangThai IN ('Chờ nhận hàng','Chờ gửi','Đã nhận hàng') ORDER BY p.NgayLap DESC,p.MaPhieu DESC") as $r)$orders[$r['MaKeHoach']]??=$r;
         foreach($result as $id=>&$p){$p['request']=$requests[$id]??null;$p['order']=$orders[$id]??null;$p['shortages']=array_values(array_filter($p['lines'],fn($r)=>$r['SoLuongThieu']>0));}unset($p);
         return $result;
     }
@@ -89,7 +91,7 @@ class YeuCauDatHang {
         return $this->db->one('SELECT p.* FROM phieudathang p JOIN dathang_kehoach d USING(MaPhieu) JOIN yeucaudathang r ON r.MaYeuCau=p.MaPhieu AND r.MaKeHoach=d.MaKeHoach WHERE r.MaYeuCau=?',[$id]);
     }
     public static function pending(array $r): bool {
-        return in_array($r['TrangThai'],['Chờ lập phiếu','Chờ duyệt','Đã gửi danh mục','Đã tiếp nhận'],true);
+        return in_array($r['TrangThai'],['Chờ lập phiếu','Đã gửi danh mục','Đã tiếp nhận'],true);
     }
     public function mayConfirm(array $r): bool {return self::pending($r)&&!$this->confirmed($r['MaYeuCau']);}
     public function suppliers(): array {return $this->db->rows('SELECT MaNhaCungCap,TenNhaCungCap FROM nhacungcap ORDER BY TenNhaCungCap,MaNhaCungCap');}
@@ -118,7 +120,7 @@ class YeuCauDatHang {
             $ds=$this->details($id);$keys=[];foreach($ds as $d)$keys[]=$d['MaHang'].'|'.($d['MaBienThe']??'');$current=array_map([self::class,'lineKey'],$p['shortages']);sort($keys);sort($current);
             $this->db->check($keys===$current,'Danh sách nguyên liệu thiếu đã thay đổi; cần kiểm tra lại yêu cầu trước khi lập phiếu.');
             $lines=self::orderLines($ds);$this->db->check($lines&&count($supplier)===count($lines),'Chọn nhà cung cấp cho tất cả nguyên liệu.');
-            $this->db->query("INSERT INTO phieudathang(MaPhieu,TrangThai) VALUES(?,'Chờ duyệt')",[$id]);
+            $this->db->query("INSERT INTO phieudathang(MaPhieu,TrangThai,NgayGui) VALUES(?,'Chờ nhận hàng',NOW())",[$id]);
             $this->db->query('INSERT INTO dathang_kehoach(MaPhieu,MaKeHoach) VALUES(?,?)',[$id,$r['MaKeHoach']]);
             foreach($lines as $h=>$d){
                 $n=$supplier[$h]??null;$this->db->check(is_string($n)&&$n!==''&&$this->db->one('SELECT MaNhaCungCap FROM nhacungcap WHERE MaNhaCungCap=?',[$n]),'Chọn nhà cung cấp hợp lệ cho '.$h);
@@ -127,33 +129,81 @@ class YeuCauDatHang {
                 $this->db->query('INSERT INTO chitietdathang(MaPhieu,MaNguyenLieu,MaNhaCungCap,SoLuong,DonGia) VALUES(?,?,?,?,?)',[$id,$h,$n,$d['SoLuong'],$v]);
             }
             $this->db->query('UPDATE phieudathang SET TongGiaTri=(SELECT SUM(ThanhTien) FROM chitietdathang WHERE MaPhieu=?) WHERE MaPhieu=?',[$id,$id]);
-            $this->db->query("UPDATE yeucaudathang SET TrangThai='Chờ duyệt',NgayGui=NOW() WHERE MaYeuCau=?",[$id]);
+            $this->db->query("UPDATE yeucaudathang r JOIN phieudathang p ON p.MaPhieu = r.MaYeuCau
+                SET r.TrangThai = 'Chờ nhận hàng', r.NgayGui = p.NgayGui WHERE r.MaYeuCau = ?", [$id]);
             $this->conn->commit();
         }catch(Throwable $e){$this->conn->rollback();throw $e;}finally{$this->db->one("SELECT RELEASE_LOCK('thestars_duy_ma_phieu')");}
     }
     public function orderDetails(string $id): array {return $this->db->rows('SELECT c.*,n.TenNhaCungCap,h.TenHang FROM chitietdathang c LEFT JOIN nhacungcap n USING(MaNhaCungCap) LEFT JOIN hanghoa h ON h.MaHang=c.MaNguyenLieu WHERE c.MaPhieu=? ORDER BY c.MaNguyenLieu',[$id]);}
-    public function approve(string $id,array $user): void {
-        $this->db->check(($user['VaiTro']??'')==='BGD','Không có quyền duyệt phiếu');
-        try{$this->conn->begin_transaction();
-            $r=$this->db->one('SELECT * FROM yeucaudathang WHERE MaYeuCau=? FOR UPDATE',[$id]);
-            $o=$this->confirmed($id);$this->db->check($r&&$o&&$r['TrangThai']==='Chờ duyệt'&&$o['TrangThai']==='Chờ duyệt','Phiếu chưa xác nhận lập hoặc đã được xử lý.');
-            $this->db->query("UPDATE phieudathang SET TrangThai='Chờ gửi' WHERE MaPhieu=? AND TrangThai='Chờ duyệt'",[$id]);
-            $this->db->query("UPDATE yeucaudathang SET TrangThai='Đã duyệt' WHERE MaYeuCau=?",[$id]);$this->conn->commit();
-        }catch(Throwable $e){$this->conn->rollback();throw $e;}
+
+    public function warehouseAction(string $id, array $user, string $action): string
+    {
+        $this->db->check(($user['VaiTro'] ?? '') === 'QUAN_LY_KHO', 'Chỉ quản lý kho được xử lý nhận hàng.');
+        $this->db->check(in_array($action, ['receive_order', 'send_inspection'], true), 'Thao tác không hợp lệ.');
+        $this->conn->begin_transaction();
+        try {
+            $order = $this->db->one('SELECT p.TrangThai FROM phieudathang p
+                JOIN dathang_kehoach d USING (MaPhieu)
+                JOIN yeucaudathang r ON r.MaYeuCau = p.MaPhieu AND r.MaKeHoach = d.MaKeHoach
+                WHERE p.MaPhieu = ? FOR UPDATE', [$id]);
+            if ($action === 'receive_order') {
+                $this->db->check(($order['TrangThai'] ?? null) === 'Chờ nhận hàng', 'Chỉ xác nhận nhận hàng sau khi đơn đã gửi nhà cung cấp.');
+                $this->db->query("UPDATE phieudathang SET TrangThai = 'Đã nhận hàng' WHERE MaPhieu = ?", [$id]);
+                $this->conn->commit();
+                return $id;
+            }
+
+            $this->db->check(($order['TrangThai'] ?? null) === 'Đã nhận hàng', 'Cần xác nhận nhận hàng trước khi gửi kiểm định.');
+            $this->db->check(!$this->db->one('SELECT MaPhieu FROM phieuyeucaukiemdinh WHERE MaDonNCC = ? LIMIT 1', [$id]),
+                'Đơn hàng đã có phiếu yêu cầu kiểm định.');
+            $this->db->check($this->db->one("SELECT MaNguoiDung FROM nguoidung
+                WHERE MaNguoiDung = ? AND VaiTro = 'KIEM_DINH' AND HoatDong = 1 FOR UPDATE", [self::DEFAULT_INSPECTOR]),
+                'Nhân viên kiểm định mặc định ' . self::DEFAULT_INSPECTOR . ' hiện không hoạt động.');
+            $lines = $this->db->rows('SELECT c.MaNguyenLieu, c.SoLuong, h.DanhMuc,
+                COALESCE(h.MaBoTieuChi, dm.MaBoTieuChi) AS MaBoTieuChi
+                FROM chitietdathang c JOIN hanghoa h ON h.MaHang = c.MaNguyenLieu
+                LEFT JOIN danhmuchanghoa dm ON dm.maDanhMuc = h.maDanhMuc
+                WHERE c.MaPhieu = ? ORDER BY c.MaChiTiet', [$id]);
+            $this->db->check($lines, 'Đơn hàng chưa có hàng hóa để kiểm định.');
+            $this->db->query('INSERT INTO donhangncc (MaDon, MoTa) VALUES (?, ?)', [$id, 'Đơn đặt hàng ' . $id]);
+            $inspection = 'YCKD' . strtoupper(bin2hex(random_bytes(8)));
+            $this->db->query("INSERT INTO phieuyeucaukiemdinh (MaPhieu, NguoiGui, NguoiThucHien, MaDonNCC, MucDichKD)
+                VALUES (?, ?, ?, ?, 'Kiểm định hàng nhận từ nhà cung cấp')",
+                [$inspection, $user['MaNguoiDung'], self::DEFAULT_INSPECTOR, $id]);
+            foreach ($lines as $line) {
+                $stockLine = $this->db->query('INSERT INTO chitietdonhangncc (MaDon, MaHang, SoLuong) VALUES (?, ?, ?)',
+                    [$id, $line['MaNguyenLieu'], $line['SoLuong']])->insert_id;
+                $inspectionLine = $this->db->query('INSERT INTO chitietyeucaukiemdinh
+                    (MaYCKD, MaHang, MaCTDon, SoLuongYeuCauKiemDinh) VALUES (?, ?, ?, ?)',
+                    [$inspection, $line['MaNguyenLieu'], $stockLine, $line['SoLuong']])->insert_id;
+                $criteria = $line['MaBoTieuChi'];
+                $this->db->query('INSERT INTO tieuchiyeucaukiemdinh (MaCTKD, MaTieuChi, TenTieuChi, YeuCau, ThuTu)
+                    SELECT ?, MaTieuChi, TenTieuChi, YeuCau, ThuTu FROM tieuchikiemdinh
+                    WHERE MaBoTieuChi = ? OR (DanhMuc = ? AND NOT EXISTS
+                        (SELECT 1 FROM tieuchikiemdinh WHERE MaBoTieuChi = ?))',
+                    [$inspectionLine, $criteria, $line['DanhMuc'], $criteria]);
+            }
+            $this->conn->commit();
+            return $inspection;
+        } catch (Throwable $e) {
+            $this->conn->rollback();
+            throw $e;
+        }
     }
-    public function requests(bool $confirmedOnly = false): array {
-        $filter = $confirmedOnly
-            ? ' WHERE EXISTS (
-                SELECT 1 FROM phieudathang p
-                JOIN dathang_kehoach d ON d.MaPhieu = p.MaPhieu
-                WHERE p.MaPhieu = r.MaYeuCau AND d.MaKeHoach = r.MaKeHoach
-            )'
+    public function requests(bool $warehouseOnly = false): array {
+        $filter = $warehouseOnly
+            ? " WHERE p.TrangThai IN ('Chờ gửi', 'Chờ nhận hàng', 'Đã nhận hàng')"
             : '';
 
         return $this->db->rows(
-            'SELECT r.*, x.TenXuong FROM yeucaudathang r
+            'SELECT r.*, x.TenXuong, p.TrangThai AS TrangThaiDonHang,
+             (SELECT kd.MaPhieu FROM phieuyeucaukiemdinh kd WHERE kd.MaDonNCC = p.MaPhieu
+              ORDER BY kd.NgayLap DESC, kd.MaPhieu DESC LIMIT 1) AS MaPhieuKiemDinh
+             FROM yeucaudathang r
              LEFT JOIN kehoachsanxuat k ON k.MaKeHoach = r.MaKeHoach
-             LEFT JOIN xuongsanxuat x ON x.MaXuong = k.MaXuong'
+             LEFT JOIN xuongsanxuat x ON x.MaXuong = k.MaXuong
+             LEFT JOIN dathang_kehoach d ON d.MaPhieu = r.MaYeuCau AND d.MaKeHoach = r.MaKeHoach
+             LEFT JOIN phieudathang p ON p.MaPhieu = d.MaPhieu'
             . $filter . ' ORDER BY r.NgayGui DESC, r.MaYeuCau DESC'
         );
     }

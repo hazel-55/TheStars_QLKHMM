@@ -95,6 +95,9 @@ if ($laNguyenLieu) {
 } elseif ($laNhapThanhPham) {
     $loaiNghiepVu = 'Nhập thành phẩm';
     $tenLoaiPhieu = 'Yêu cầu nhập thành phẩm';
+} elseif (!empty($lenh['maDonNCC'])) {
+    $loaiNghiepVu = DieuPhoiKho::NHAP_NCC;
+    $tenLoaiPhieu = 'Đơn hàng nhà cung cấp';
 } elseif ($laXuLyHangLoi) {
     $loaiNghiepVu = 'Xử lý hàng lỗi';
     $tenLoaiPhieu = 'Biên bản xử lý hàng lỗi';

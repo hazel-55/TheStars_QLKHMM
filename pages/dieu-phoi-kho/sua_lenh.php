@@ -4,6 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . '/../../class/common/connect.php';
+require_once __DIR__ . '/../../class/leHoangYen/dieuPhoiKho/clsDieuPhoiKho.php';
 require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
@@ -51,7 +52,7 @@ try {
     $sqlLenh = "
         SELECT
             ld.*,
-            COALESCE(ld.maYCXTP, ld.maYCXNL, ld.maYCNhapTP, ld.maBBHangLoi) AS maPhieu,
+            COALESCE(ld.maYCXTP, ld.maYCXNL, ld.maYCNhapTP, ld.maBBHangLoi, ld.maDonNCC) AS maPhieu,
             nv.HoTen AS tenNhanVienKho
         FROM LenhDieuPhoi ld
         LEFT JOIN NguoiDung nv
@@ -94,7 +95,7 @@ try {
         }
     } elseif ($lenh['loaiNghiepVu'] === 'NHAP') {
 
-        $loaiKhoCanChon = 'thành phẩm';
+        $loaiKhoCanChon = empty($lenh['maDonNCC']) ? 'thành phẩm' : 'nguyên liệu';
     } else {
         throw new RuntimeException('Loại nghiệp vụ không hợp lệ.');
     }
@@ -133,11 +134,19 @@ try {
 
     $stmtKho->close();
 
+    $viTriNhapNCC = [];
+    $maViTriHienTai = '';
+    if (!empty($lenh['maDonNCC'])) {
+        $viTriNhapNCC = (new DieuPhoiKho($conn))->layViTriNhapNCC();
+        $maViTriHienTai = $conn->execute_query('SELECT maViTriNhap FROM chitietdieuphoi
+            WHERE maLenh = ? ORDER BY sttDong LIMIT 1', [$maLenh])->fetch_column() ?? '';
+    }
+
     // 4. Lấy kho hiện tại dựa trên nhân viên đang được giao.
-    $maKhoHienTai = '';
+    $maKhoHienTai = $lenh['maKhoNhapNCC'] ?? '';
 
     foreach ($danhSachKho as $maKho => $kho) {
-        if ($kho['MaNhanVienKho'] === $lenh['maNhanVienKho']) {
+        if ($maKhoHienTai === '' && $kho['MaNhanVienKho'] === $lenh['maNhanVienKho']) {
             $maKhoHienTai = $maKho;
             break;
         }
@@ -204,11 +213,20 @@ try {
             throw new RuntimeException('Lệnh điều phối chưa có chi tiết.');
         }
 
-        // Chỉ cập nhật nhân viên phụ trách và ghi chú.
+        $maKhoNhapNCC = empty($lenh['maDonNCC']) ? null : $maKhoMoi;
+        if ($maKhoNhapNCC !== null) {
+            $maViTriNhap = is_string($_POST['maViTriNhap'] ?? null) ? $_POST['maViTriNhap'] : '';
+            if (!$conn->execute_query("SELECT maViTri FROM vitrikho WHERE maViTri = ? AND maKho = ?
+                AND trangThai IN ('Hoạt động', 'HOAT_DONG') FOR UPDATE", [$maViTriNhap, $maKhoNhapNCC])->fetch_column()) {
+                throw new RuntimeException('Chọn vị trí nhập đang hoạt động trong kho đã chọn.');
+            }
+            $conn->execute_query('UPDATE chitietdieuphoi SET maViTriNhap = ? WHERE maLenh = ?', [$maViTriNhap, $maLenh]);
+        }
         $sqlCapNhat = "
             UPDATE LenhDieuPhoi
             SET
                 maNhanVienKho = ?,
+                maKhoNhapNCC = ?,
                 ghiChu = ?
             WHERE maLenh = ?
                 AND trangThai = 'Chờ tiếp nhận'
@@ -216,8 +234,9 @@ try {
 
         $stmtCapNhat = $conn->prepare($sqlCapNhat);
         $stmtCapNhat->bind_param(
-            'sss',
+            'ssss',
             $maNhanVienKhoMoi,
+            $maKhoNhapNCC,
             $ghiChuMoi,
             $maLenh
         );
@@ -322,7 +341,7 @@ renderSidebar(
                                     ? 'Xuất thành phẩm'
                                     : 'Xuất nguyên liệu';
                             } else {
-                                echo 'Nhập thành phẩm';
+                                echo empty($lenh['maDonNCC']) ? 'Nhập thành phẩm' : 'Nhập hàng nhà cung cấp';
                             }
                             ?>
                         </strong>
@@ -358,6 +377,22 @@ renderSidebar(
                                 <?php endforeach; ?>
                             </select>
                         </div>
+
+                        <?php if (!empty($lenh['maDonNCC'])): ?>
+                            <div class="dpk-form-group">
+                                <label for="maViTriNhap">Vị trí nhập *</label>
+                                <select name="maViTriNhap" id="maViTriNhap" required>
+                                    <option value="">Chọn vị trí nhập</option>
+                                    <?php foreach ($viTriNhapNCC as $viTri): ?>
+                                        <option value="<?= htmlspecialchars($viTri['maViTri'], ENT_QUOTES, 'UTF-8') ?>"
+                                            data-kho="<?= htmlspecialchars($viTri['maKho'], ENT_QUOTES, 'UTF-8') ?>"
+                                            <?= ($_POST['maViTriNhap'] ?? $maViTriHienTai) === $viTri['maViTri'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($viTri['maViTri'], ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="dpk-form-group dpk-full">
                             <label>Thông tin kho</label>
@@ -450,6 +485,15 @@ renderSidebar(
     function hienThiThongTinKho(maKho) {
 
         var kho = danhSachKho[maKho];
+        var viTriNhap = document.getElementById('maViTriNhap');
+        if (viTriNhap) {
+            for (var option of viTriNhap.options) {
+                option.disabled = option.hidden = Boolean(option.value && option.dataset.kho !== maKho);
+                if (option.disabled && option.selected) {
+                    viTriNhap.value = '';
+                }
+            }
+        }
 
         if (!kho) {
             thongTinKho.innerHTML = '<p>Vui lòng chọn kho.</p>';

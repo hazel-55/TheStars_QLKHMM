@@ -50,6 +50,7 @@ $danhSachLoai = [
     'Xuất thành phẩm',
     'Xuất nguyên liệu',
     'Nhập thành phẩm',
+    DieuPhoiKho::NHAP_NCC,
     DieuPhoiKho::XU_LY_HANG_LOI
 ];
 
@@ -78,6 +79,11 @@ $laXuatNguyenLieu =
 
 $laNhapThanhPham =
     $loaiNghiepVu === 'Nhập thành phẩm';
+
+$laNhapNCC = $loaiNghiepVu === DieuPhoiKho::NHAP_NCC;
+if ($laNhapNCC) {
+    $_SESSION['csrf_dieu_phoi_ncc'] ??= bin2hex(random_bytes(32));
+}
 
 $laXuLyHangLoi =
     $loaiNghiepVu === DieuPhoiKho::XU_LY_HANG_LOI;
@@ -153,6 +159,14 @@ try {
             'coNhanVien' => !empty($nhanVien)
         ];
     }
+    if ($laNhapNCC) {
+        $bienTheNhap = $dieuPhoi->layBienTheNhapNCC(array_values(array_unique(array_column($chiTietYeuCau, 'maHang'))));
+        foreach ($dieuPhoi->layViTriNhapNCC() as $viTri) {
+            if (isset($danhSachKhoJS[$viTri['maKho']])) {
+                $danhSachKhoJS[$viTri['maKho']]['viTriNhap'][] = $viTri;
+            }
+        }
+    }
 
     $nhuCau = [];
     foreach ($chiTietYeuCau as $dong) {
@@ -199,7 +213,7 @@ try {
         $danhSachKhoJS[$maKho]['chiTietTon'] = $chiTietTon;
     }
 
-    if ($laXuatNguyenLieu) {
+    if ($laXuatNguyenLieu || $laNhapNCC) {
         $loaiKhoCanChon = 'Nguyên liệu';
     } elseif ($laXuLyHangLoi) {
         $loaiKhoCanChon = 'Hàng lỗi';
@@ -375,7 +389,7 @@ renderSidebar(
                                 $soLuong = $item['soLuongYeuCau'] ?? 0;
                                 $donVi = $item['donVi'] ?? '';
 
-                            } elseif ($laNhapThanhPham) {
+                            } elseif ($laNhapThanhPham || $laNhapNCC) {
 
                                 $maHang = $item['maHang'] ?? '';
                                 $tenHang = $item['tenHang'] ?? '';
@@ -452,6 +466,9 @@ renderSidebar(
                     type="hidden"
                     name="loaiNghiepVu"
                     value="<?= dpkEscape($loaiNghiepVu) ?>">
+                <?php if ($laNhapNCC): ?>
+                    <input type="hidden" name="csrf" value="<?= dpkEscape($_SESSION['csrf_dieu_phoi_ncc']) ?>">
+                <?php endif; ?>
 
                 <div class="dpk-section-heading">
                     <h2>Thông tin phân công</h2>
@@ -468,7 +485,7 @@ renderSidebar(
                     <div class="dpk-form-group">
 
                         <label for="maKho">
-                            <?= $laXuatNguyenLieu
+                            <?= $laXuatNguyenLieu || $laNhapNCC
                                 ? 'Chọn kho nguyên liệu'
                                 : 'Chọn kho thành phẩm' ?>
                             <span>*</span>
@@ -506,6 +523,32 @@ renderSidebar(
                         </select>
 
                     </div>
+
+                    <?php if ($laNhapNCC): ?>
+                        <div class="dpk-form-group">
+                            <label for="maViTriNhap">Vị trí nhập *</label>
+                            <select name="maViTriNhap" id="maViTriNhap" required>
+                                <option value="">Chọn kho trước</option>
+                            </select>
+                        </div>
+                        <?php foreach ($chiTietYeuCau as $dong): ?>
+                            <?php $luaChon = $bienTheNhap[$dong['maHang']] ?? []; ?>
+                            <div class="dpk-form-group">
+                                <label for="bt-<?= dpkEscape($dong['MaCTDon']) ?>">
+                                    Biến thể · <?= dpkEscape($dong['tenHang']) ?> · <?= dpkEscape($dong['soLuongYeuCau']) ?> <?= dpkEscape($dong['donVi']) ?>
+                                </label>
+                                <select id="bt-<?= dpkEscape($dong['MaCTDon']) ?>"
+                                    name="bienTheNhap[<?= dpkEscape($dong['MaCTDon']) ?>]" required>
+                                    <option value=""><?= $luaChon ? 'Chọn biến thể' : 'Hàng chưa có biến thể đang hoạt động' ?></option>
+                                    <?php foreach ($luaChon as $bt): ?>
+                                        <option value="<?= dpkEscape($bt['maBienThe']) ?>" <?= count($luaChon) === 1 ? 'selected' : '' ?>>
+                                            <?= dpkEscape($bt['maBienThe'] . ' · ' . $bt['mauSac'] . ' / ' . $bt['kichThuoc']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
 
                     <!-- THÔNG TIN KHO -->
 
@@ -653,6 +696,18 @@ renderSidebar(
 
         var maKho = maKhoSelect.value;
         var kho = danhSachKho[maKho];
+        var viTriNhap = document.getElementById('maViTriNhap');
+        if (viTriNhap) {
+            var viTriCu = viTriNhap.value;
+            var viTriCuaKho = kho?.viTriNhap ?? [];
+            viTriNhap.replaceChildren(new Option(kho ? (viTriCuaKho.length ? 'Chọn vị trí nhập' : 'Kho chưa có vị trí hoạt động') : 'Chọn kho trước', ''));
+            for (var tri of viTriCuaKho) {
+                viTriNhap.add(new Option(tri.maViTri + ' · Dãy ' + tri.day + ' / Kệ ' + tri.ke + ' / Tầng ' + tri.tang, tri.maViTri));
+            }
+            if (viTriCuaKho.some(function(tri) { return tri.maViTri === viTriCu; })) {
+                viTriNhap.value = viTriCu;
+            }
+        }
 
         btnLapLenh.disabled = true;
         thongTinKho.hidden = Boolean(kho);
@@ -671,7 +726,9 @@ renderSidebar(
         document.getElementById('maKhoHienThi').textContent = kho.maKho;
         document.getElementById('tenKhoHienThi').textContent = kho.tenKho;
         document.getElementById('tieuDeTonKho').textContent = 'Tồn kho ' + kho.maKho + ' · ' + kho.tenKho;
-        document.getElementById('khaNangDapUng').textContent = kho.duHang ? 'Đủ hàng' : 'Thiếu hàng';
+        document.getElementById('khaNangDapUng').textContent = <?= $laNhapNCC ? 'true' : 'false' ?>
+            ? (kho.coNhanVien ? 'Có nhân viên phụ trách' : 'Chưa có nhân viên phụ trách')
+            : (kho.duHang ? 'Đủ hàng' : 'Thiếu hàng');
         for (var dong of kho.chiTietTon) {
             var hangTon = dongTonKho.insertRow();
             for (var giaTri of [

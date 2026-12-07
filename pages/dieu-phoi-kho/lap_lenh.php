@@ -52,6 +52,15 @@ $maYeuCau = trim(
 );
 
 $loaiNghiepVu = trim($_POST['loaiNghiepVu'] ?? '');
+if ($loaiNghiepVu === DieuPhoiKho::NHAP_NCC) {
+    $token = $_POST['csrf'] ?? null;
+    if (empty($_SESSION['daDangNhap']) || ($_SESSION['vaiTro'] ?? '') !== 'QUAN_LY_KHO'
+        || !is_string($token) || empty($_SESSION['csrf_dieu_phoi_ncc'])
+        || !hash_equals($_SESSION['csrf_dieu_phoi_ncc'], $token)) {
+        http_response_code(403);
+        exit('Bạn không có quyền lập lệnh hoặc phiên biểu mẫu đã hết hạn.');
+    }
+}
 $maKho = trim($_POST['maKho'] ?? '');
 $ghiChu = trim($_POST['ghiChu'] ?? '');
 
@@ -71,6 +80,7 @@ $danhSachLoai = [
     'Xuất thành phẩm',
     'Xuất nguyên liệu',
     'Nhập thành phẩm',
+    DieuPhoiKho::NHAP_NCC,
     DieuPhoiKho::XU_LY_HANG_LOI
 ];
 
@@ -86,6 +96,8 @@ $duLieu = [
     'maYeuCau' => $maYeuCau,
     'loaiNghiepVu' => $loaiNghiepVu,
     'maKho' => $maKho,
+    'maViTriNhap' => $_POST['maViTriNhap'] ?? null,
+    'bienTheNhap' => $_POST['bienTheNhap'] ?? [],
     'ghiChu' => $ghiChu
 ];
 

@@ -47,7 +47,7 @@ class PhieuDatHang {
                 $this->check(($p['sent_confirmed']??'')==='1','Cần xác nhận đã gửi cho tất cả nhà cung cấp');
                 $r=$this->one('SELECT TrangThai FROM phieudathang WHERE MaPhieu=? FOR UPDATE',[$id]);
                 $this->check($r && $r['TrangThai']==='Chờ gửi','Phiếu không ở trạng thái chờ gửi');
-                $this->query("UPDATE phieudathang SET TrangThai='Đã gửi',NgayGui=NOW() WHERE MaPhieu=?",[$id]);
+                $this->query("UPDATE phieudathang SET TrangThai='Chờ nhận hàng',NgayGui=COALESCE(NgayGui,NgayLap) WHERE MaPhieu=?",[$id]);
                 $this->conn->commit();return $id;
             }
 
@@ -58,7 +58,7 @@ class PhieuDatHang {
                 else {
                     $this->check(in_array($action,['draft','send']),'Thao tác không hợp lệ'); $new=$id===''; if($new)$id=$this->id($prefix);
 
-                        $this->check(is_array($p['plans']??null),'Chọn kế hoạch sản xuất'); $this->check(is_array($p['supplier']??[]),'Danh sách nhà cung cấp không hợp lệ'); $ids=array_unique($p['plans']); sort($ids); foreach($ids as $k){$this->one('SELECT MaKeHoach FROM kehoachsanxuat WHERE MaKeHoach=? FOR UPDATE',[$k]); $this->check(!$this->one("SELECT d.MaPhieu FROM dathang_kehoach d JOIN phieudathang p ON p.MaPhieu=d.MaPhieu WHERE d.MaKeHoach=? AND p.TrangThai IN ('Đã gửi','Chờ gửi') AND d.MaPhieu<>?",[$k,$id]),'Kế hoạch đã đặt hàng');} $needs=$this->needs($ids);$this->check($needs,'Chọn kế hoạch có nguyên liệu');$st=$draft?'Nháp':'Chờ gửi';
+                        $this->check(is_array($p['plans']??null),'Chọn kế hoạch sản xuất'); $this->check(is_array($p['supplier']??[]),'Danh sách nhà cung cấp không hợp lệ'); $ids=array_unique($p['plans']); sort($ids); foreach($ids as $k){$this->one('SELECT MaKeHoach FROM kehoachsanxuat WHERE MaKeHoach=? FOR UPDATE',[$k]); $this->check(!$this->one("SELECT d.MaPhieu FROM dathang_kehoach d JOIN phieudathang p ON p.MaPhieu=d.MaPhieu WHERE d.MaKeHoach=? AND p.TrangThai IN ('Chờ nhận hàng','Chờ gửi','Đã nhận hàng') AND d.MaPhieu<>?",[$k,$id]),'Kế hoạch đã đặt hàng');} $needs=$this->needs($ids);$this->check($needs,'Chọn kế hoạch có nguyên liệu');$st=$draft?'Nháp':'Chờ gửi';
                         if($new)$this->query('INSERT INTO phieudathang(MaPhieu,TrangThai) VALUES(?,?)',[$id,$st]); else $this->query('UPDATE phieudathang SET TrangThai=? WHERE MaPhieu=?',[$st,$id]);
                         foreach($ids as $k)$this->query('INSERT INTO dathang_kehoach VALUES(?,?)',[$id,$k]);
 
