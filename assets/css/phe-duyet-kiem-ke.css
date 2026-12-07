@@ -54,11 +54,17 @@
 
 .bgd-filters {
     display: grid;
-    grid-template-columns: minmax(165px, 2fr) minmax(145px, 1.2fr)
-                           repeat(2, minmax(135px, 1fr)) auto;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
     align-items: end;
     gap: 12px;
     padding: 22px 24px;
+}
+
+.bgd-filters :is(input, select, button) {
+    box-sizing: border-box;
+    width: 100%;
+    height: 42px;
+    font-size: 14px;
 }
 
 .bgd-page label {
@@ -118,6 +124,11 @@
     outline: 3px solid #358f88;
     outline-offset: 2px;
 }
+
+.bgd-scroll.bgd-paged { height:clamp(260px,55vh,560px); max-height:none; overflow:auto; scrollbar-gutter:stable; }
+.bgd-paged thead th { position:sticky; top:0; z-index:1; }
+.bgd-paged + .common-pagination { margin-top:12px; }
+#kien-phan-trang, #kien-phan-trang-hang { scroll-margin-top:60vh; }
 
 .bgd-scroll {
     overflow-x: auto;

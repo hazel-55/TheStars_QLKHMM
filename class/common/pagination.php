@@ -38,7 +38,7 @@ function hienThiPhanTrangDong(string $id, string $baseUrl, string $chonDong = ''
     echo ' hidden></nav>';
 }
 
-function hienThiPhanTrang(array $phanTrang, array $thamSo = [], string $khoaTrang = 'page'): void
+function hienThiPhanTrang(array $phanTrang, array $thamSo = [], string $khoaTrang = 'page', string $viTri = ''): void
 {
     $trang = $phanTrang['trang'];
     $tongTrang = $phanTrang['tongTrang'];
@@ -47,7 +47,7 @@ function hienThiPhanTrang(array $phanTrang, array $thamSo = [], string $khoaTran
     }
 
     $url = static fn (int $soTrang): string => htmlspecialchars(
-        '?' . http_build_query(array_replace($thamSo, [$khoaTrang => $soTrang])),
+        '?' . http_build_query(array_replace($thamSo, [$khoaTrang => $soTrang])) . ($viTri === '' ? '' : '#' . rawurlencode($viTri)),
         ENT_QUOTES,
         'UTF-8'
     );
@@ -57,7 +57,7 @@ function hienThiPhanTrang(array $phanTrang, array $thamSo = [], string $khoaTran
         [$tongTrang]
     ));
     ?>
-    <nav class="common-pagination" aria-label="Phân trang">
+    <nav class="common-pagination" aria-label="Phân trang"<?= $viTri === '' ? '' : ' id="' . htmlspecialchars($viTri, ENT_QUOTES, 'UTF-8') . '"' ?>>
         <?php if ($trang > 1): ?>
             <a class="common-pagination-prev" href="<?= $url($trang - 1) ?>" rel="prev" aria-label="Trang trước" title="Trang trước">‹</a>
         <?php endif; ?>

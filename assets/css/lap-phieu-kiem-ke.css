@@ -20,24 +20,49 @@
 
 /* Bảng nhập phiếu và hộp giải trình từng biến thể */
 #kiemke-form [hidden]{display:none!important}
-#kiemke-form .kk-toolbar{gap:12px;flex-wrap:wrap;justify-content:flex-start}
+#kiemke-form .kk-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:end;gap:12px}
+#kiemke-form .kk-toolbar label{display:grid;gap:6px;font-size:13px}
+#kiemke-form .kk-toolbar :is(input,select){box-sizing:border-box;width:100%;min-width:0;max-width:none;height:42px;font-size:14px}
 #kiemke-form .kk-toolbar select,#kiemke-form .kk-condition{padding:8px;border:1px solid #cbd6e4;border-radius:6px;background:white;font:inherit}
 .kk-progress{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .kk-progress{padding:0 20px 12px;color:#425b77}
 .kk-progress span{padding:4px 9px;border-radius:6px;background:#edf4fa}
+.kk-goods-viewport:has(~ #kk-pagination:not([hidden])){height:clamp(260px,55vh,560px);overflow:auto;overflow-anchor:none;scrollbar-gutter:stable}
+.kk-goods-viewport:has(~ #kk-pagination:not([hidden])) thead th{position:sticky;top:0;z-index:1}
+#kk-pagination:not([hidden]){margin-top:12px}
+.kk-summary-wrap{padding:14px 20px}
+.kk-summary-table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d6e2ee;border-radius:10px;overflow:hidden;table-layout:fixed}
+.kk-summary-table th,.kk-summary-table td{text-align:center;padding:10px 6px}
+.kk-summary-table th{background:#eaf2fa;color:#23466e;font-size:13px}
+.kk-summary-table td{background:#f8fbff;color:#23466e;font-size:24px;font-weight:700}
+.kk-summary-table td:first-child{color:#14713c}
+.kk-summary-table td:last-child{color:#a61d36}
 #kiemke-form .kk-goods{min-width:1030px}
 #kiemke-form .kk-goods td,#kiemke-form .kk-goods th{padding:8px 10px}
 #kiemke-form .kk-goods .kk-number{width:82px;min-width:0}
 #kiemke-form .kk-condition{width:150px}
 .kk-condition-editor{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 .kk-normal-choice{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer}
-.kk-normal-choice .kk-select{margin:0}
+.kk-fields .kk-normal-choice .kk-select{display:grid;width:20px;height:20px;padding:0;margin:0}
+.kk-fields .kk-normal-choice .kk-select:checked{background:#14713c;border-color:#14713c}
 .kk-condition-editor .kk-field-error{order:1;flex-basis:100%}
 #kiemke-form .kk-missing{color:#9f2139;font-weight:700;white-space:nowrap}
 .kk-line-dialog{box-sizing:border-box;width:min(740px,calc(100% - 24px));max-height:calc(100% - 32px);padding:20px;border:1px solid #cbd6e4;border-radius:12px;color:#24344f;overflow:auto}
 .kk-line-dialog::backdrop{background:#12264080}
 .kk-dialog-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;margin:0 -8px 12px 0}
 .kk-dialog-head h2{font-size:18px;margin:0;align-self:center;overflow-wrap:anywhere}
+.kk-dialog-meta{margin:4px 0 10px;color:#51657e;font-size:13px}
+.kk-line-dialog .kk-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;align-items:start}
+.kk-line-dialog .kk-field-wide{grid-column:1 / -1}
+.kk-line-dialog .kk-fields label{font-size:13px}
+.kk-line-dialog .kk-fields textarea{resize:vertical}
+.kk-line-dialog .kk-fields input:not([type="checkbox"]),.kk-line-dialog .kk-fields textarea{box-sizing:border-box;max-width:100%}
+.kk-line-dialog .kk-condition-editor{align-items:center;gap:4px 10px}
+.kk-line-dialog .kk-condition-editor .kk-condition{width:100%;margin-top:0}
+.kk-line-dialog .kk-evidence{margin-top:16px;padding:14px;border:1px solid #dce5ef;border-radius:10px;background:#f7fafc}
+.kk-line-dialog .kk-evidence h3{margin:0 0 10px;font-size:14px}
+.kk-line-dialog .kk-evidence select,.kk-line-dialog .kk-file{box-sizing:border-box;max-width:100%}
+@media(max-width:580px){.kk-line-dialog .kk-fields{grid-template-columns:minmax(0,1fr)}}
 #kiemke-form .kk-dialog-head [data-close]{display:grid;place-items:center;width:36px;height:36px;padding:0;background:#a61d36;border-color:#a61d36;color:#fff;font-size:22px;line-height:1}
 #kiemke-form .kk-dialog-head [data-close]:hover{background:#85152a}
 .kk-line-summary{padding:8px 12px;border-radius:6px;background:#edf4fa}

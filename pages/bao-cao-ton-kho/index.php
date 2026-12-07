@@ -72,7 +72,7 @@ foreach ($rows as $row) {
 
 kienRenderLayout('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'QUAN_LY_KHO', 'bao-cao-ton-kho', $menuConfig);
 ?>
-<link rel="stylesheet" href="<?=kienH($baseUrl)?>/assets/css/bao-cao-ton-kho.css">
+<link rel="stylesheet" href="<?=kienH($baseUrl)?>/assets/css/bao-cao-ton-kho.css?v=<?=filemtime(__DIR__ . '/../../assets/css/bao-cao-ton-kho.css')?>">
 <main class="app-main"><div class="bc-kho">
 <h1>Báo cáo tồn kho và nhập/xuất</h1>
 <form method="get">
@@ -91,21 +91,22 @@ kienRenderLayout('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'QUAN_
 <?php elseif (!$rows): ?><p>Không có dữ liệu phù hợp với điều kiện báo cáo.</p>
 <?php else: ?>
 <section><h2>Tổng hợp theo đơn vị tính</h2>
-<p>Tồn hiện tại lấy từ sổ tồn kho. Nhập, xuất và điều chỉnh là phát sinh đã ghi sổ từ <?=kienH($dau->format('d/m/Y'))?> đến <?=kienH($cuoi->format('d/m/Y'))?>.</p>
-<div class="bc-scroll"><table><thead><tr><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh kiểm kê</th></tr></thead>
+<p>Tồn hiện tại lấy từ sổ tồn kho. Nhập, xuất và điều chỉnh là phát sinh đã ghi sổ từ <?=kienH($dau->format('d/m/Y'))?> đến <?=kienH($cuoi->format('d/m/Y'))?>. Điều chỉnh kiểm kê = tồn sau duyệt − tồn trước duyệt.</p>
+<div class="bc-scroll"><table><thead><tr><th>Đơn vị</th><th class="num">Tồn hiện tại</th><th class="num">Thực nhập</th><th class="num">Thực xuất</th><th class="num">Điều chỉnh kiểm kê</th></tr></thead>
 <tbody><?php foreach ($tong as $unit => $r): ?><tr><th><?=kienH($unit)?></th>
 <td class="num"><?=kienH(soBaoCao($r['tongTon']))?><?php if ($r['tongTon'] !== null && $r['soDongThieuTon'] > 0): ?><small>Thiếu tồn của <?=(int)$r['soDongThieuTon']?> dòng</small><?php endif ?></td>
 <?php foreach (['tongNhap','tongXuat','tongDieuChinh'] as $col): ?><td class="num"><?=kienH(soBaoCao($r[$col]))?></td><?php endforeach ?>
 </tr><?php endforeach ?></tbody></table></div></section>
 <section><h2>Chi tiết theo kho và biến thể</h2>
-<div class="bc-scroll"><?php $phanTrang = phanTrang($rows, $_GET['page'] ?? null); ?>
-<table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh</th></tr></thead>
+<?php $phanTrang = phanTrang($rows, $_GET['page'] ?? null); ?>
+<div class="bc-scroll<?=$phanTrang['tongTrang'] > 1 ? ' bc-paged' : ''?>">
+<table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th class="num">Tồn hiện tại</th><th class="num">Thực nhập</th><th class="num">Thực xuất</th><th class="num">Điều chỉnh kiểm kê</th></tr></thead>
 <tbody><?php foreach ($phanTrang['duLieu'] as $r): ?><tr>
 <td><?=kienH($r['TenKho'])?><small><?=kienH($r['MaKho'])?></small></td>
 <td><strong><?=kienH($r['TenHang'])?></strong><small><?=kienH(implode(' · ', [$r['MaHang'],$r['maBienThe'],$r['mauSac'],$r['kichThuoc']]))?></small></td>
 <td><?=kienH($r['nhomHang'])?></td><td><?=kienH($r['DonViTinh'])?></td>
 <?php foreach (['ton','nhap','xuat','dieuChinh'] as $col): ?><td class="num"><?=kienH(soBaoCao($r[$col]))?></td><?php endforeach ?>
 </tr><?php endforeach ?></tbody></table></div>
-<?php hienThiPhanTrang($phanTrang, $_GET); ?></section>
+<?php hienThiPhanTrang($phanTrang, $_GET, viTri: 'kien-phan-trang'); ?></section>
 <?php endif ?>
 </div></main><?php renderFooter(); ?>

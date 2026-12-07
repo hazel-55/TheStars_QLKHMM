@@ -57,7 +57,7 @@ try {
             }
             $form['items'] = $items;
         }
-        $id = $model->luu($user['maNguoiDung'], $form);
+        $id = $model->luu($user['maNguoiDung'], $form, demHangTot: true);
         $status = ($_POST['hanhDong'] ?? '') === 'gui' ? 'gui' : 'nhap';
         $redirect = 'index.php?ok=' . $status . '&ma=' . rawurlencode($id);
         if ($packedPost) {
@@ -128,7 +128,7 @@ $cssVersion = filemtime(__DIR__ . '/../../assets/css/lap-phieu-kiem-ke.css');
     <input type="hidden" name="phienBan" value="<?= (int)($phieu['phienBan']??0) ?>">
     <section class="kk-card">
       <div class="kk-card-head"><h2>2. Hàng hóa và kết quả kiểm kê</h2><span><?=count($goods)?> dòng tồn kho</span></div>
-      <div class="kk-help">Nhập số nguyên từ 0 đến 2.147.483.647 (ví dụ 1250). Mỗi biến thể là một dòng trong kho. <strong>Số thực tế</strong> là số kiểm đếm trước tiêu hủy. Chênh lệch = (thực tế − tiêu hủy) − tồn hệ thống.</div>
+      <div class="kk-help">Nhập số nguyên từ 0 đến 2.147.483.647 (ví dụ 1250). <strong>Thực đếm</strong> là số hàng tốt đếm được. <strong>Tiêu hủy</strong> là số hàng hỏng cần tiêu hủy. Chênh lệch = Số lượng tồn kho − Thực đếm.</div>
       <div class="kk-toolbar">
         <label class="kk-search-label">Tìm hàng <input id="kk-search" type="search" placeholder="Tên, mã hàng, biến thể hoặc vị trí" autocomplete="off"></label>
         <label>Bộ lọc <select id="kk-filter"><option value="">Tất cả</option><option value="unchecked">Chưa kiểm</option><option value="delta">Có chênh lệch</option><option value="destroyed">Có tiêu hủy</option><option value="missing">Thiếu giải trình</option></select></label>
@@ -139,12 +139,14 @@ $cssVersion = filemtime(__DIR__ . '/../../assets/css/lap-phieu-kiem-ke.css');
         <span>Thiếu giải trình <b id="metric-missing">0</b></span>
       </div>
       <noscript><p class="kk-alert error">Bật JavaScript để phân trang và lưu phiếu kiểm kê.</p></noscript>
-      <div class="kk-scroll"><table class="kk-table kk-goods"><thead><tr><th>Chọn</th><th>Hàng hóa / Biến thể</th><th>Tồn đã chốt</th><th>Thực đếm</th><th>Tiêu hủy</th><th>Ảnh đính kèm</th><th>Tình trạng hàng hóa</th><th>Còn lại</th><th>Chênh lệch</th><th>Giải trình</th></tr></thead>
+      <div class="kk-scroll kk-goods-viewport"><table class="kk-table kk-goods"><thead><tr><th>Chọn</th><th>Hàng hóa / Biến thể</th><th>Số lượng tồn kho</th><th>Thực đếm</th><th>Tiêu hủy</th><th>Ảnh đính kèm</th><th>Chênh lệch</th><th>Giải trình</th></tr></thead>
       <tbody>
       <?php foreach ($goods as $key=>$g):
         $v = $postedItems[$key] ?? ($previous[$key] ?? []);
         $isSelected = isset($submitted['items']) ? !empty($v['selected']) : isset($previous[$key]);
-        $actual = (string)($v['soLuongThucTe']??'');
+        $actual = isset($postedItems[$key])
+            ? (string)($v['soLuongThucTe'] ?? '')
+            : (string)($v['soLuongThucTeConLai'] ?? '');
         $destroyed = (string)($v['soLuongHangLoiTieuHuy']??'0');
         $oldEvidence = $phieu['minhChung'][(string)($previous[$key]['maChiTiet']??'')] ?? [];
         $rowVersion = (string)($previous[$key]['phienBanTonLucChot']??$g['phienBanTon']);
@@ -161,32 +163,33 @@ $cssVersion = filemtime(__DIR__ . '/../../assets/css/lap-phieu-kiem-ke.css');
           <td><input class="kk-number kk-actual" type="text" inputmode="numeric" maxlength="23" data-field="soLuongThucTe" value="<?=kienH($actual)?>" <?=$attrs?> aria-label="Số lượng thực đếm <?=kienH($key)?>"></td>
           <td><input class="kk-number kk-destroyed" type="text" inputmode="numeric" maxlength="23" data-field="soLuongHangLoiTieuHuy" value="<?=kienH($destroyed)?>" <?=$attrs?> aria-label="Số lượng tiêu hủy <?=kienH($key)?>"></td>
           <td><button class="kk-btn kk-small kk-evidence-button" type="button" data-open="files">Ảnh <span class="kk-file-count"><?=count($oldEvidence)?></span></button></td>
-          <td>
-            <div class="kk-condition-editor">
-              <input class="kk-condition" type="text" maxlength="255" data-field="tinhTrangHangHoa" value="<?=kienH($v['tinhTrangHangHoa']??'')?>" <?=$attrs?> aria-label="Tình trạng hàng hóa <?=kienH($key)?>">
-              <?php if (!$readonly): ?>
-                <label class="kk-normal-choice"><input class="kk-select" type="checkbox" data-condition-normal
-                  <?=trim((string)($v['tinhTrangHangHoa'] ?? '')) === 'Bình thường' ? 'checked' : ''?>
-                  aria-label="Bình thường cho biến thể <?=kienH($key)?>"> Bình thường</label>
-              <?php endif; ?>
-            </div>
-          </td>
-          <td class="kk-num kk-remaining">—</td>
           <td class="kk-num kk-difference">—</td>
           <td>
             <button class="kk-btn kk-small" type="button" data-open="explain">Giải trình</button>
             <small class="kk-missing" hidden>Thiếu giải trình</small>
             <dialog class="kk-line-dialog" aria-label="Biên bản giải trình <?=kienH($key)?>">
-              <div class="kk-dialog-head"><h2>Biên bản giải trình · <?=kienH($key)?></h2><button class="kk-btn kk-small" type="button" data-close aria-label="Đóng biên bản giải trình">×</button></div>
-              <p><?=kienH($g['tenHangHoa'])?></p>
+              <div class="kk-dialog-head">
+                <div><h2><?=kienH($g['tenHangHoa'])?></h2><p class="kk-dialog-meta">Biên bản giải trình · <?=kienH($g['maHangHoa'])?></p></div>
+                <button class="kk-btn kk-small" type="button" data-close aria-label="Đóng biên bản giải trình">×</button>
+              </div>
+              <p class="kk-dialog-meta">Biến thể <?=kienH($key)?></p>
               <p class="kk-line-summary"></p>
               <div class="kk-fields">
-                <label>Lý do chênh lệch<textarea maxlength="500" data-field="lyDoChenhLech" rows="2" <?=$attrs?>><?=kienH($v['lyDoChenhLech']??'')?></textarea></label>
-                <label>Lý do tiêu hủy<textarea maxlength="500" data-field="lyDoTieuHuy" rows="2" <?=$attrs?>><?=kienH($v['lyDoTieuHuy']??'')?></textarea></label>
-                <label>Hình thức tiêu hủy<input maxlength="255" data-field="hinhThucTieuHuy" value="<?=kienH($v['hinhThucTieuHuy']??'')?>" <?=$attrs?>></label>
-                <label class="kk-field-wide">Nội dung giải trình<textarea maxlength="2000" rows="3" data-field="noiDungGiaiTrinh" <?=$attrs?>><?=kienH($v['noiDungGiaiTrinh']??'')?></textarea></label>
+                <div class="kk-condition-editor">
+                  <label for="kk-condition-<?=kienH($key)?>">Tình trạng hàng hóa</label>
+                  <?php if (!$readonly): ?>
+                    <label class="kk-normal-choice"><input class="kk-select" type="checkbox" data-condition-normal
+                      <?=trim((string)($v['tinhTrangHangHoa'] ?? '')) === 'Hư hỏng' ? 'checked' : ''?>
+                      aria-label="Hư hỏng cho biến thể <?=kienH($key)?>"> Hư hỏng</label>
+                  <?php endif; ?>
+                  <input id="kk-condition-<?=kienH($key)?>" class="kk-condition" type="text" maxlength="255" data-field="tinhTrangHangHoa" value="<?=kienH($v['tinhTrangHangHoa']??'')?>" <?=$attrs?>>
+                </div>
+                <label>Hình thức tiêu hủy<input type="text" maxlength="255" data-field="hinhThucTieuHuy" value="<?=kienH($v['hinhThucTieuHuy']??'')?>" <?=$attrs?>></label>
+                <label class="kk-field-wide">Lý do chênh lệch<textarea maxlength="500" data-field="lyDoChenhLech" rows="2" <?=$attrs?>><?=kienH($v['lyDoChenhLech']??'')?></textarea></label>
+                <label class="kk-field-wide">Ghi chú thêm<textarea maxlength="2000" rows="3" data-field="noiDungGiaiTrinh" <?=$attrs?>><?=kienH($v['noiDungGiaiTrinh']??'')?></textarea></label>
               </div>
               <section class="kk-evidence" aria-label="Ảnh và tệp minh chứng" data-saved="<?=count($oldEvidence)?>">
+                <h3>Minh chứng</h3>
                 <?php if (!$readonly): ?>
                 <label>Loại minh chứng <select data-field="loaiMinhChung"><option>Ảnh</option><option>Biên bản</option><option>Tài liệu khác</option></select></label>
                 <label>Tệp JPG, PNG hoặc PDF
@@ -211,14 +214,17 @@ $cssVersion = filemtime(__DIR__ . '/../../assets/css/lap-phieu-kiem-ke.css');
           </td>
         </tr>
       <?php endforeach; ?>
-      <tr id="kk-empty" hidden><td class="kk-empty" colspan="10">Không có dòng khớp bộ lọc.</td></tr>
+      <tr id="kk-empty" hidden><td class="kk-empty" colspan="8">Không có dòng khớp bộ lọc.</td></tr>
       </tbody></table></div>
       <?php hienThiPhanTrangDong('kk-pagination', $baseUrl); ?>
     </section>
     <section class="kk-card"><div class="kk-card-head"><h2>3. Tổng hợp kiểm kê</h2></div>
-      <label class="kk-label">Biên bản giải trình tổng thể <span class="kk-muted">(bắt buộc khi có chênh lệch hoặc tiêu hủy)</span>
-        <textarea name="giaiTrinhTongThe" maxlength="2000" rows="4" placeholder="Tổng hợp nguyên nhân kiểm kê thừa/thiếu và cách xử lý hàng lỗi" <?=$readonly?'disabled':''?>><?=kienH($submitted['giaiTrinhTongThe']??($phieu['bienBan']['noiDungGiaiTrinh']??''))?></textarea>
-      </label>
+      <div class="kk-summary-wrap">
+        <table class="kk-summary-table" aria-label="Tiến độ kiểm kê toàn phiếu">
+          <thead><tr><th scope="col">Đã kiểm</th><th scope="col">Chưa kiểm</th><th scope="col">Thiếu giải trình</th></tr></thead>
+          <tbody><tr><td id="summary-count">0</td><td id="summary-unchecked"><?=count($goods)?></td><td id="summary-missing">0</td></tr></tbody>
+        </table>
+      </div>
       <label class="kk-label">Ghi chú chung<textarea name="ghiChu" maxlength="500" rows="3" placeholder="Ghi chú thêm cho phiếu kiểm kê" <?=$readonly?'disabled':''?>><?=kienH($submitted['ghiChu']??($phieu['ghiChu']??''))?></textarea></label>
     </section>
     <?php if (!$readonly): ?>
@@ -232,5 +238,5 @@ $cssVersion = filemtime(__DIR__ . '/../../assets/css/lap-phieu-kiem-ke.css');
   <?php elseif ($chosenKho !== ''): ?><div class="kk-alert info">Kho này chưa có tồn kho hoạt động để kiểm kê. Vui lòng chọn kho khác.</div>
   <?php else: ?><div class="kk-alert info">Bắt đầu bằng việc chọn một kho hoạt động để tải danh sách hàng hóa.</div><?php endif; ?>
 </div></main>
-<script src="<?=kienH($baseUrl.'/assets/js/lap-phieu-kiem-ke.js?v=10')?>" defer></script>
+<script src="<?=kienH($baseUrl.'/assets/js/lap-phieu-kiem-ke.js?v=26')?>" defer></script>
 <?php renderFooter(); ?>

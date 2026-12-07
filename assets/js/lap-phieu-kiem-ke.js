@@ -30,7 +30,7 @@
       dialog: tr.querySelector('dialog'), file: tr.querySelector('.kk-file'),
       evidence: tr.querySelector('.kk-evidence'), evidenceButton: tr.querySelector('.kk-evidence-button'),
       explainButton: tr.querySelector('[data-open="explain"]'), missingBadge: tr.querySelector('.kk-missing'),
-      fileCount: tr.querySelector('.kk-file-count'), remaining: tr.querySelector('.kk-remaining'),
+      fileCount: tr.querySelector('.kk-file-count'),
       difference: tr.querySelector('.kk-difference'), summary: tr.querySelector('.kk-line-summary'),
       pendingFiles: tr.querySelector('.kk-pending-files'), pendingUrls: [],
       clearFiles: tr.querySelector('[data-clear-files]'),
@@ -47,37 +47,38 @@
   let errorId = 0;
   let validateForSend = false;
   let busy = false;
-  const explanationFields = ['lyDoChenhLech', 'lyDoTieuHuy', 'hinhThucTieuHuy', 'noiDungGiaiTrinh'];
+  const explanationFields = ['lyDoChenhLech', 'hinhThucTieuHuy', 'noiDungGiaiTrinh'];
 
   function updateRow(row) {
     const { fields } = row;
     const readQuantity = row.actual.readOnly ? read : readWhole;
     row.a = readQuantity(row.actual.value);
-    row.d = readQuantity(row.destroyed.value);
+    row.d = readQuantity(row.destroyed.value.trim() || '0');
     row.checked = row.selection.checked && row.a !== null;
-    const valid = row.checked && row.d !== null && row.d <= row.a && row.stock !== null;
-    row.delta = valid ? row.a - row.d - row.stock : null;
-    row.missingField = valid && (
+    const valid = row.checked && row.d !== null && row.a + row.d <= 2147483647000n && row.stock !== null;
+    row.delta = valid ? row.stock - row.a : null;
+    row.missingField = valid && (row.delta !== 0n || row.d > 0n) && (
       (row.delta !== 0n && !fields.lyDoChenhLech.value.trim() && 'lyDoChenhLech')
-      || (row.d > 0n && !fields.lyDoTieuHuy.value.trim() && 'lyDoTieuHuy')
+      || (!fields.tinhTrangHangHoa.value.trim() && 'tinhTrangHangHoa')
       || (row.d > 0n && !fields.hinhThucTieuHuy.value.trim() && 'hinhThucTieuHuy')
-      || ((row.delta !== 0n || row.d > 0n) && !fields.noiDungGiaiTrinh.value.trim() && 'noiDungGiaiTrinh')
     );
     row.tr.classList.toggle('is-selected', row.selection.checked);
     row.missingBadge.hidden = !row.missingField || row.actual.readOnly;
-    row.remaining.textContent = valid ? format(row.a - row.d) : '—';
     row.difference.textContent = valid ? format(row.delta) : '—';
-    row.difference.classList.toggle('kk-pos', valid && row.delta > 0n);
-    row.difference.classList.toggle('kk-neg', valid && row.delta < 0n);
-    row.summary.textContent = 'Tồn chốt: ' + (row.stock === null ? '—' : format(row.stock)) + ' · Thực đếm: ' + (row.a === null ? '—' : format(row.a))
+    row.difference.classList.toggle('kk-pos', valid && row.delta < 0n);
+    row.difference.classList.toggle('kk-neg', valid && row.delta > 0n);
+    row.summary.textContent = 'Số lượng tồn kho: ' + (row.stock === null ? '—' : format(row.stock)) + ' · Thực đếm: ' + (row.a === null ? '—' : format(row.a))
       + ' · Tiêu hủy: ' + (row.d === null ? '—' : format(row.d)) + ' · Chênh lệch: ' + row.difference.textContent;
   }
 
   function updateProgress() {
     const checked = rows.filter(row => row.checked).length;
-    byId('metric-count').textContent = checked;
-    byId('metric-unchecked').textContent = rows.length - checked;
-    byId('metric-missing').textContent = rows.filter(row => row.missingField && !row.actual.readOnly).length;
+    const missing = rows.filter(row => row.missingField && !row.actual.readOnly).length;
+    for (const prefix of ['metric', 'summary']) {
+      byId(prefix + '-count').textContent = checked;
+      byId(prefix + '-unchecked').textContent = rows.length - checked;
+      byId(prefix + '-missing').textContent = missing;
+    }
   }
 
   function filteredRows() {
@@ -151,11 +152,11 @@
     const normalChoice = row.tr.querySelector('[data-condition-normal]');
     const condition = row.fields.tinhTrangHangHoa;
     normalChoice?.addEventListener('change', () => {
-      condition.value = normalChoice.checked ? 'Bình thường' : '';
+      condition.value = normalChoice.checked ? 'Hư hỏng' : '';
       condition.dispatchEvent(new Event('input', { bubbles: true }));
     });
     condition.addEventListener('input', () => {
-      if (normalChoice) normalChoice.checked = condition.value.trim() === 'Bình thường';
+      if (normalChoice) normalChoice.checked = condition.value.trim() === 'Hư hỏng';
     });
     row.tr.addEventListener('input', event => {
       if (event.target.matches('[data-field]') && !row.dialog.contains(event.target) && !event.target.readOnly) {
@@ -174,7 +175,7 @@
       row.file.focus();
     });
     row.evidenceButton.addEventListener('click', () => showDialog(row, row.evidenceButton, row.file ?? row.evidence.querySelector('a')));
-    row.explainButton.addEventListener('click', () => showDialog(row, row.explainButton, row.fields.lyDoChenhLech));
+    row.explainButton.addEventListener('click', () => showDialog(row, row.explainButton, condition));
     const finishDialog = confirm => {
       if (!row.snapshot) return;
       const { fields, files } = row.snapshot;
@@ -198,6 +199,7 @@
         row.file.value = '';
         updateFiles(row);
       }
+      if (normalChoice) normalChoice.checked = condition.value.trim() === 'Hư hỏng';
       row.dialog.close();
       refresh();
       row.opener?.focus();
@@ -219,7 +221,7 @@
       const initialValue = readWhole(input.value);
       if (initialValue !== null) input.value = format(initialValue);
       input.addEventListener('blur', () => {
-        const value = readWhole(input.value);
+        const value = readWhole(input === row.destroyed && !input.value.trim() ? '0' : input.value);
         if (!input.readOnly && value !== null) input.value = format(value);
       });
     }
@@ -227,6 +229,7 @@
       if (event.key !== 'Enter' || event.isComposing) return;
       event.preventDefault();
       if (row.actual.readOnly) return;
+      if (event.currentTarget === normalChoice) finishDialog(true);
       const index = matches.indexOf(row);
       const next = index >= 0 ? matches[index + 1] : null;
       if (next) {
@@ -300,21 +303,15 @@
       issues.set(actual, actual.value.trim() ? 'Nhập số thực đếm nguyên từ 0 đến 2.147.483.647.' : 'Nhập số lượng thực đếm.');
     }
     if (d === null) issues.set(destroyed, 'Nhập số tiêu hủy nguyên từ 0 đến 2.147.483.647.');
-    else if (d > 0n && (a === null || d > a)) issues.set(destroyed, 'Số tiêu hủy không được vượt số thực đếm.');
-    if (!send) return issues;
+    else if (d > 0n && a === null && !issues.has(actual)) issues.set(actual, 'Nhập số hàng tốt, kể cả khi bằng 0.');
+    else if (a !== null && a + d > 2147483647000n) issues.set(destroyed, 'Tổng hàng tốt và hàng tiêu hủy không được vượt 2.147.483.647.');
+    if (!send || delta === null || (delta === 0n && d === 0n)) return issues;
     if (!fields.tinhTrangHangHoa.value.trim()) issues.set(fields.tinhTrangHangHoa, 'Nhập tình trạng hàng hóa.');
-    if (delta === null) return issues;
     if (delta !== 0n && !fields.lyDoChenhLech.value.trim()) issues.set(fields.lyDoChenhLech, 'Nhập lý do chênh lệch.');
-    if (d > 0n && !fields.lyDoTieuHuy.value.trim()) issues.set(fields.lyDoTieuHuy, 'Nhập lý do tiêu hủy.');
     if (d > 0n && !fields.hinhThucTieuHuy.value.trim()) issues.set(fields.hinhThucTieuHuy, 'Nhập hình thức tiêu hủy.');
-    if ((delta !== 0n || d > 0n) && !fields.noiDungGiaiTrinh.value.trim()) {
-      issues.set(fields.noiDungGiaiTrinh, 'Nhập nội dung giải trình.');
-    }
     return issues;
   }
 
-  const explanation = form.elements.giaiTrinhTongThe;
-  const needsExplanation = () => rows.some(row => row.delta !== null && (row.delta !== 0n || row.d > 0n));
   function refreshErrors(row, changedField = null) {
     const issues = rowProblems(row, validateForSend);
     for (const field of [...Object.values(row.fields), row.file, row.selection]) {
@@ -328,12 +325,10 @@
         removeError(field);
       }
     }
-    if (explanation.value.trim() || !needsExplanation()) removeError(explanation);
   }
 
   form.addEventListener('input', event => {
-    if (event.target === explanation || event.target === form.elements.ghiChu) {
-      if (event.target === explanation && !event.target.value.trim()) return;
+    if (event.target === form.elements.ghiChu) {
       removeError(event.target);
     }
   });
@@ -350,9 +345,6 @@
     if (send && !selected.length) return showError('Chọn ít nhất một mặt hàng để gửi duyệt.');
     for (const row of selected) {
       for (const [field, message] of rowProblems(row, send)) showError(message, row, field);
-    }
-    if (send && needsExplanation() && !explanation.value.trim()) {
-      showError('Nhập biên bản giải trình tổng thể.', null, explanation);
     }
     if (errors.size) return;
 
@@ -410,7 +402,7 @@
       const row = rowsByKey.get(result.sku);
       const field = row
         ? (result.field === 'file' ? row.file : result.field === 'selection' ? row.selection : row.fields[result.field])
-        : (!result.sku && ['giaiTrinhTongThe', 'ghiChu'].includes(result.field) ? form.elements[result.field] : null);
+        : (!result.sku && result.field === 'ghiChu' ? form.elements.ghiChu : null);
       showError(message, row, field, true);
     } catch (error) {
       showError(error.message + ' Dữ liệu và tệp vẫn còn trên trang này.');

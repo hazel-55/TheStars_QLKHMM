@@ -48,7 +48,7 @@ function phanTrangDong(id, rows, hienDong = (row, visible) => { row.hidden = !vi
         }
         nav.append(pages);
         if (page < total) nav.append(button('Trang sau', '›', page + 1, 'common-pagination-next'));
-        if (focusPage) nav.querySelector('[aria-current="page"]').focus();
+        if (focusPage) nav.querySelector('[aria-current="page"]').focus({ preventScroll: true });
     }
 
     render();

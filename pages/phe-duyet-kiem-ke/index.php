@@ -96,10 +96,9 @@ $boLoc = [
 ];
 
 $cotSoLuong = [
-    'soLuongTonHeThong' => 'Tồn đã chốt',
-    'soLuongThucTe' => 'Thực tế',
+    'soLuongTonHeThong' => 'Số lượng tồn kho',
+    'soLuongThucTeConLai' => 'Thực đếm',
     'soLuongHangLoiTieuHuy' => 'Tiêu hủy',
-    'soLuongThucTeConLai' => 'Còn lại',
     'soLuongChenhLech' => 'Chênh lệch'
 ];
 
@@ -108,7 +107,7 @@ $cotGiaiTrinh = [
     'lyDoChenhLech' => 'Lý do chênh lệch',
     'lyDoTieuHuy' => 'Lý do tiêu hủy',
     'hinhThucTieuHuy' => 'Hình thức tiêu hủy',
-    'noiDungGiaiTrinh' => 'Nội dung giải trình'
+    'noiDungGiaiTrinh' => 'Ghi chú thêm'
 ];
 
 $roleConfig = $menuConfig['roles']['BGD'];
@@ -116,7 +115,7 @@ $roleConfig = $menuConfig['roles']['BGD'];
 renderHeader(
     'Phê duyệt phiếu kiểm kê',
     $giamDoc['HoTen'] ?? 'Người xem',
-    $coQuyenDuyet ? $roleConfig['roleName'] : 'Xem phiếu kiểm kê',
+    $roleConfig['roleName'],
     $baseUrl
 );
 renderSidebar(
@@ -177,8 +176,8 @@ renderSidebar(
             <button class="bgd-primary" type="submit">Lọc phiếu</button>
         </form>
 
-        <div class="bgd-scroll">
-            <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
+        <?php $phanTrang = phanTrang($danhSach, $_GET['page'] ?? null); ?>
+        <div class="bgd-scroll<?= $phanTrang['tongTrang'] > 1 ? ' bgd-paged' : '' ?>">
             <table aria-label="Danh sách phiếu kiểm kê">
                 <thead>
                     <tr>
@@ -215,7 +214,7 @@ renderSidebar(
                 </tbody>
             </table>
         </div>
-        <?php hienThiPhanTrang($phanTrang, $_GET); ?>
+        <?php hienThiPhanTrang($phanTrang, $_GET, viTri: 'kien-phan-trang'); ?>
     </section>
 
     <?php if ($phieu): ?>
@@ -246,8 +245,9 @@ renderSidebar(
             <?php endif; ?>
 
             <h3>Đối chiếu hàng hóa</h3>
-            <div class="bgd-scroll bgd-items">
-                <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
+            <p>Chênh lệch = Số lượng tồn kho lúc chốt − Thực đếm hàng tốt.</p>
+            <?php $phanTrangHang = phanTrang($chiTiet, $_GET['pageHang'] ?? null); ?>
+            <div class="bgd-scroll bgd-items<?= $phanTrangHang['tongTrang'] > 1 ? ' bgd-paged' : '' ?>">
                 <table aria-label="Đối chiếu số lượng kiểm kê">
                     <thead>
                         <tr>
@@ -265,15 +265,17 @@ renderSidebar(
                                 <small><?= kienH($hang['maBienThe']) ?></small>
                             </td>
                             <?php foreach ($cotSoLuong as $cot => $nhan): ?>
-                                <td class="bgd-number"><?= kienH($hang[$cot] ?? '—') ?></td>
+                                <?php $soLuong = $hang[$cot] ?? null; ?>
+                                <td class="bgd-number"><?= kienH($soLuong === null ? '—' : ($cot === 'soLuongChenhLech' ? -$soLuong : $soLuong)) ?></td>
                             <?php endforeach; ?>
                         </tr>
                         <tr>
-                            <td colspan="6">
+                            <td colspan="<?= count($cotSoLuong) + 1 ?>">
                                 <details>
                                     <summary>Tình trạng và giải trình · <?= kienH($hang['maBienThe']) ?></summary>
                                     <dl class="bgd-meta bgd-notes">
                                         <?php foreach ($cotGiaiTrinh as $cot => $nhan): ?>
+                                            <?php if ($cot === 'lyDoTieuHuy' && trim((string) ($hang[$cot] ?? '')) === '') continue; ?>
                                             <div>
                                                 <dt><?= kienH($nhan) ?></dt>
                                                 <dd><?= kienH($hang[$cot] ?? '—') ?></dd>
@@ -287,7 +289,7 @@ renderSidebar(
                     </tbody>
                 </table>
             </div>
-            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang'); ?>
+            <?php hienThiPhanTrang($phanTrangHang, $_GET, 'pageHang', 'kien-phan-trang-hang'); ?>
 
             <?php if ($giaiTrinh): ?>
                 <h3>Giải trình tổng thể</h3>
