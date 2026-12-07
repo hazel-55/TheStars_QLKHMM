@@ -22,7 +22,10 @@ $role = $_SESSION['vaiTro'] ?? '';
 
 $roleConfig = $menuConfig['roles'][$role];
 
-$maxuong = 'XUONG001';
+$coQuyenThaoTac = !empty($_SESSION['daDangNhap']) && $role === 'QUAN_LY_XUONG';
+if ($coQuyenThaoTac) {
+    $_SESSION['csrfXuatNguyenLieu'] ??= bin2hex(random_bytes(32));
+}
 
 $xuatNguyenLieu = new XuatNguyenLieu($conn);
 
@@ -35,7 +38,7 @@ $loi = '';
 
 try {
     $dsPhieu = $xuatNguyenLieu->layDanhSachPhieu(
-        $maxuong,
+        null,
         $tukhoa
     );
 } catch (Throwable $e) {
@@ -76,7 +79,7 @@ renderSidebar(
                     </h1>
 
                     <p class="xnl-muted">
-                        Theo dõi các phiếu yêu cầu xuất nguyên liệu của xưởng.
+                        Theo dõi các phiếu yêu cầu xuất nguyên liệu của các xưởng.
                     </p>
                 </div>
             </div>
@@ -215,6 +218,7 @@ renderSidebar(
                                                     Xem
                                                 </a>
 
+                                                <?php if ($coQuyenThaoTac): ?>
                                                 <a
                                                     class="xnl-button xnl-primary"
                                                     href="suaphieu.php?mayeucau=<?= urlencode((string) $phieu['mayeucau']) ?>">
@@ -227,6 +231,8 @@ renderSidebar(
                                                     action="xoaphieu.php"
                                                     onsubmit="return confirm('Bạn có chắc chắn muốn xóa phiếu này không?');">
 
+                                                    <input type="hidden" name="csrf"
+                                                           value="<?= htmlspecialchars($_SESSION['csrfXuatNguyenLieu'], ENT_QUOTES, 'UTF-8') ?>">
                                                     <input
                                                         type="hidden"
                                                         name="mayeucau"
@@ -240,6 +246,7 @@ renderSidebar(
                                                         Xóa
                                                     </button>
                                                 </form>
+                                                <?php endif; ?>
                                                 <?php endif; ?>
                                             </div>
                                         </td>

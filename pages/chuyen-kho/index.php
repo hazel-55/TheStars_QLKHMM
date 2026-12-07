@@ -10,16 +10,7 @@ require_once __DIR__ . '/../../components/layout/header.php';
 require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
-// Chỉ điều chỉnh đường dẫn tại trang chuyển kho; không thay đổi menu chung.
-$menuConfig['baseUrl'] = '/' . basename(dirname(__DIR__, 2));
 $roleConfig = $menuConfig['roles']['QUAN_LY_KHO'];
-// Thêm menu cục bộ, KHÔNG sửa menuconfig.php của main.
-$roleConfig['items'][] = [
-    'key' => 'chuyen-kho',
-    'label' => 'Lập yêu cầu chuyển kho',
-    'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/chuyen-kho/index.php',
-    'icon' => '⇄'
-];
 renderHeader(
     'Lập yêu cầu chuyển kho',
     $user['hoTen'] ?? 'Quản lý kho',

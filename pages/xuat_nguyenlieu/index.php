@@ -12,7 +12,6 @@ require_once __DIR__ . '/../../components/layout/footer.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 
 $baseUrl = $menuConfig['baseUrl'];
-$maxuong = 'XUONG001';
 $username = 'Quản lý xưởng';
 
 // Thông tin người dùng từ session
@@ -21,7 +20,6 @@ $role = $_SESSION['vaiTro'] ?? '';
 
 $roleConfig = $menuConfig['roles'][$role];
 
-$maxuong = 'XUONG001';
 
 
 
@@ -216,7 +214,7 @@ renderSidebar(
                                                     Chưa được duyệt
                                                 </span>
 
-                                            <?php elseif ($daCoPhieu || $keHoach['maxuong'] !== $maxuong): ?>
+                                            <?php elseif ($daCoPhieu || empty($_SESSION['daDangNhap']) || $role !== 'QUAN_LY_XUONG'): ?>
 
                                                 <a
                                                     class="xnl-button"

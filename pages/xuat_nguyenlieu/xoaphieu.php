@@ -6,7 +6,6 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/leHoangYen/yeuCauXuatNguyenLieu/clsxuatnguyenlieu.php';
 
-$maxuong = 'XUONG001';
 $xuatNguyenLieu = new XuatNguyenLieu($conn);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -14,7 +13,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$mayeucau = trim($_POST['mayeucau'] ?? '');
+if (empty($_SESSION['daDangNhap']) || ($_SESSION['vaiTro'] ?? '') !== 'QUAN_LY_XUONG'
+    || !is_string($_POST['csrf'] ?? null) || !isset($_SESSION['csrfXuatNguyenLieu'])
+    || !hash_equals($_SESSION['csrfXuatNguyenLieu'], $_POST['csrf'])) {
+    http_response_code(403);
+    exit('Phiên gửi yêu cầu không hợp lệ.');
+}
+
+$mayeucau = is_string($_POST['mayeucau'] ?? null) ? trim($_POST['mayeucau']) : '';
 
 if ($mayeucau === '') {
     $_SESSION['thongbao_xuat'] = 'Không tìm thấy mã phiếu cần xóa.';
@@ -28,12 +34,12 @@ try {
     // Lấy mã kế hoạch để quay lại đúng trang sau khi xóa.
     $phieu = $xuatNguyenLieu->layThongTinPhieu(
         $mayeucau,
-        $maxuong
+        null
     );
 
     if (!$phieu) {
         throw new Exception(
-            'Không tìm thấy phiếu hoặc phiếu không thuộc xưởng của bạn.'
+            'Không tìm thấy phiếu yêu cầu.'
         );
     }
 
@@ -42,7 +48,7 @@ try {
     // Hàm này xóa chi tiết trước, sau đó xóa phiếu chính.
     $ketQua = $xuatNguyenLieu->xoaYeuCauXuat(
         $mayeucau,
-        $maxuong
+        null
     );
 
     $_SESSION['thongbao_xuat'] = $ketQua['message'];
