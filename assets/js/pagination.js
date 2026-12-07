@@ -52,9 +52,10 @@ function phanTrangDong(id, rows, hienDong = (row, visible) => { row.hidden = !vi
     }
 
     render();
-    return predicate => {
+    return (predicate, targetRow = null) => {
         filtered = rows.filter(predicate);
-        page = 1;
+        const targetIndex = targetRow ? filtered.indexOf(targetRow) : -1;
+        page = targetIndex < 0 ? 1 : Math.floor(targetIndex / pageSize) + 1;
         render();
         return filtered.length;
     };

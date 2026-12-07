@@ -1,6 +1,14 @@
 <?php
 require_once __DIR__ . '/tinhToan.php';
 
+final class KienFieldError extends InvalidArgumentException
+{
+    public function __construct(string $message, public readonly string $field, public readonly ?string $sku = null)
+    {
+        parent::__construct($message . ($sku === null ? '' : ': ' . $sku));
+    }
+}
+
 /** XL_LapPhieuKiemKe va cac Entity: PHP/MySQL, dung rieng tai may local. */
 class clsLapPhieuKiemKe
 {
@@ -58,6 +66,18 @@ class clsLapPhieuKiemKe
         $q->bind_param('s', $nguoi);
         return $this->rows($q);
     }
+    public function viTriHang(string $maKho): array
+    {
+        $q = $this->db->prepare('SELECT DISTINCT b.maBienThe, v.maViTri
+            FROM vitribienthe b JOIN vitrikho v ON v.maViTri = b.maViTri
+            WHERE v.maKho = ? ORDER BY b.maBienThe, v.maViTri');
+        $q->bind_param('s', $maKho);
+        $positions = [];
+        foreach ($this->rows($q) as $row) {
+            $positions[$row['maBienThe']][] = $row['maViTri'];
+        }
+        return array_map(static fn(array $codes): string => implode(', ', $codes), $positions);
+    }
     public function layPhieu(string $ma, string $nguoi): ?array
     {
         $q = $this->db->prepare("SELECT p.*,k.TenKho AS tenKho FROM phieukiemke p JOIN kho k ON k.maKho=p.maKho WHERE p.maPhieuKiemKe=? AND p.maNguoiLap=?");
@@ -91,15 +111,20 @@ class clsLapPhieuKiemKe
         $p['bienBan'] = $this->rows($q)[0] ?? null;
         return $p;
     }
-    private function soLuong($v, bool $allowBlank): ?int
+    private function soLuong($v, bool $allowBlank, string $field, string $label, string $sku): ?int
     {
-        return kienDocSoLuong($v, $allowBlank);
+        try {
+            $quantity = kienDocSoLuongNguyen($v, $allowBlank);
+            return $quantity === null ? null : $quantity * 1000;
+        } catch (InvalidArgumentException $e) {
+            throw new KienFieldError($label . ' · ' . $e->getMessage(), $field, $sku);
+        }
     }
-    private function text($v, int $limit, string $name): string
+    private function text($v, int $limit, string $name, ?string $field = null, ?string $sku = null): string
     {
         $s = trim((string)($v ?? ''));
         if (mb_strlen($s, 'UTF-8') > $limit) {
-            throw new InvalidArgumentException($name . ' vượt quá ' . $limit . ' ký tự.');
+            throw new KienFieldError($name . ' vượt quá ' . $limit . ' ký tự.', $field ?? 'ghiChu', $sku);
         }
         return $s;
     }
@@ -131,23 +156,23 @@ class clsLapPhieuKiemKe
             foreach ((array)$errors as $n => $err) {
                 $err = (int)$err;
                 if ($err === UPLOAD_ERR_NO_FILE) continue;
-                if ($err !== UPLOAD_ERR_OK) throw new InvalidArgumentException('Tải tệp thất bại, mã lỗi: '.$err);
+                if ($err !== UPLOAD_ERR_OK) throw new KienFieldError('Tải tệp minh chứng thất bại (mã '.$err.').', 'file', $key);
                 $size = (int)$f['size'][$key][$n];
                 $tmp = $f['tmp_name'][$key][$n];
                 $name = basename((string)$f['name'][$key][$n]);
-                if ($size <= 0 || $size > 5*1024*1024) throw new InvalidArgumentException('Mỗi tệp minh chứng phải từ 1 byte đến 5 MB.');
-                if (!is_uploaded_file($tmp)) throw new InvalidArgumentException('Tệp tải lên không hợp lệ.');
+                if ($size <= 0 || $size > 5*1024*1024) throw new KienFieldError('Tệp minh chứng phải từ 1 byte đến 5 MB.', 'file', $key);
+                if (!is_uploaded_file($tmp)) throw new KienFieldError('Tệp minh chứng tải lên không hợp lệ.', 'file', $key);
                 $mime = $fi->file($tmp);
-                if (!isset($allowed[$mime])) throw new InvalidArgumentException('Chỉ cho phép JPG, PNG, PDF.');
+                if (!isset($allowed[$mime])) throw new KienFieldError('Minh chứng chỉ chấp nhận JPG, PNG hoặc PDF.', 'file', $key);
                 $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
                 if (!in_array($ext, ['jpg','jpeg','png','pdf'], true) ||
                     ($mime === 'image/jpeg' && !in_array($ext, ['jpg','jpeg'],true)) ||
                     ($mime === 'image/png' && $ext !== 'png') ||
                     ($mime === 'application/pdf' && $ext !== 'pdf')) {
-                    throw new InvalidArgumentException('Định dạng tệp và phần mở rộng không khớp.');
+                    throw new KienFieldError('Định dạng và phần mở rộng của minh chứng không khớp.', 'file', $key);
                 }
                 $type = ($rows[$key]['loaiMinhChung'] ?? 'Ảnh');
-                if (!in_array($type, ['Ảnh','Biên bản','Tài liệu khác'], true)) throw new InvalidArgumentException('Loại minh chứng không hợp lệ.');
+                if (!in_array($type, ['Ảnh','Biên bản','Tài liệu khác'], true)) throw new KienFieldError('Loại minh chứng không hợp lệ.', 'loaiMinhChung', $key);
                 $uploaded[$key][] = compact('tmp','name','size','type','mime') + ['ext'=>$allowed[$mime]];
             }
         }
@@ -161,7 +186,7 @@ class clsLapPhieuKiemKe
         $ma = trim((string)($form['maPhieu'] ?? ''));
         $maKho = trim((string)($form['maKho'] ?? ''));
         $ghichu = $this->text($form['ghiChu'] ?? '', 500, 'Ghi chú');
-        $giaiTrinhTongThe = $this->text($form['giaiTrinhTongThe'] ?? '', 2000, 'Biên bản giải trình tổng thể');
+        $giaiTrinhTongThe = $this->text($form['giaiTrinhTongThe'] ?? '', 2000, 'Biên bản giải trình tổng thể', 'giaiTrinhTongThe');
         if ($maKho === '') throw new InvalidArgumentException('Vui lòng chọn kho.');
         $posted = is_array($form['items'] ?? null) ? $form['items'] : [];
         $selected = [];
@@ -193,35 +218,36 @@ class clsLapPhieuKiemKe
             $checked = [];
             $canGiaiTrinh = false;
             foreach ($selected as $key=>$r) {
-                if (!isset($inventory[$key])) throw new InvalidArgumentException('Biến thể không có tồn kho trong kho đã chọn: '.$key);
+                if (!isset($inventory[$key])) throw new KienFieldError('Biến thể không có tồn kho trong kho đã chọn.', 'selection', $key);
                 $item = $inventory[$key];
                 $oldR = $oldDetails[$key] ?? null;
                 $ver = (int)($oldR['phienBanTonLucChot'] ?? ($r['phienBanTonLucChot'] ?? -1));
-                if ($ver < 0) throw new InvalidArgumentException('Thiếu phiên bản tồn kho, vui lòng tải lại trang.');
-                if (!$oldR && $ver !== (int)$item['phienBanTon']) throw new InvalidArgumentException('Tồn kho đã thay đổi, hãy tải lại trang và kiểm kê lại: '.$key);
-                if ($send && $ver !== (int)$item['phienBanTon']) throw new InvalidArgumentException('Tồn kho thay đổi sau khi chốt; không thể gửi phiếu: '.$key);
+                if ($ver < 0) throw new KienFieldError('Thiếu phiên bản tồn kho, vui lòng tải lại trang.', 'selection', $key);
+                if (!$oldR && $ver !== (int)$item['phienBanTon']) throw new KienFieldError('Tồn kho đã thay đổi, hãy tải lại trang và kiểm kê lại.', 'selection', $key);
+                if ($send && $ver !== (int)$item['phienBanTon']) throw new KienFieldError('Tồn kho thay đổi sau khi chốt; không thể gửi phiếu.', 'selection', $key);
                 $currentStock = kienDocSoLuong($item['soLuongTon']);
                 $expectedStock = kienDocSoLuong($oldR ? $oldR['soLuongTonHeThong'] : ($r['tonLucHienThi'] ?? null));
                 if ((!$oldR || $send) && $currentStock !== $expectedStock) {
-                    throw new InvalidArgumentException('Số tồn đã thay đổi; cần tải lại và kiểm kê lại. Với phiếu nháp cũ, hãy lập phiếu mới: '.$key);
+                    throw new KienFieldError('Số tồn đã thay đổi; cần tải lại và kiểm kê lại. Với phiếu nháp cũ, hãy lập phiếu mới.', 'selection', $key);
                 }
-                $actual = $this->soLuong($r['soLuongThucTe'] ?? null, !$send);
-                $destroyed = $this->soLuong($r['soLuongHangLoiTieuHuy'] ?? '0', false);
+                $actual = $this->soLuong($r['soLuongThucTe'] ?? null, !$send, 'soLuongThucTe', 'Số lượng thực đếm', $key);
+                $destroyed = $this->soLuong($r['soLuongHangLoiTieuHuy'] ?? '0', false, 'soLuongHangLoiTieuHuy', 'Số lượng tiêu hủy', $key);
                 $destroyed = $destroyed ?? 0;
-                if (($actual === null && $destroyed > 0) || ($actual !== null && $destroyed > $actual)) throw new InvalidArgumentException('Số hàng tiêu hủy không được lớn hơn số thực tế: '.$key);
-                $condition = $this->text($r['tinhTrangHangHoa'] ?? '',255,'Tình trạng hàng hóa');
-                $why = $this->text($r['lyDoChenhLech'] ?? '',500,'Lý do chênh lệch');
-                $whyDestroy = $this->text($r['lyDoTieuHuy'] ?? '',500,'Lý do tiêu hủy');
-                $howDestroy = $this->text($r['hinhThucTieuHuy'] ?? '',255,'Hình thức tiêu hủy');
-                $explain = $this->text($r['noiDungGiaiTrinh'] ?? '',2000,'Giải trình');
+                if (($actual === null && $destroyed > 0) || ($actual !== null && $destroyed > $actual)) throw new KienFieldError('Số tiêu hủy không được vượt số thực đếm.', 'soLuongHangLoiTieuHuy', $key);
+                $condition = $this->text($r['tinhTrangHangHoa'] ?? '',255,'Tình trạng hàng hóa', 'tinhTrangHangHoa', $key);
+                $why = $this->text($r['lyDoChenhLech'] ?? '',500,'Lý do chênh lệch', 'lyDoChenhLech', $key);
+                $whyDestroy = $this->text($r['lyDoTieuHuy'] ?? '',500,'Lý do tiêu hủy', 'lyDoTieuHuy', $key);
+                $howDestroy = $this->text($r['hinhThucTieuHuy'] ?? '',255,'Hình thức tiêu hủy', 'hinhThucTieuHuy', $key);
+                $explain = $this->text($r['noiDungGiaiTrinh'] ?? '',2000,'Giải trình', 'noiDungGiaiTrinh', $key);
                 $snapshot = kienDocSoLuong($oldR ? $oldR['soLuongTonHeThong'] : $item['soLuongTon']);
                 $total = ($actual === null) ? null : kienTinhTon($snapshot, $actual, $destroyed);
                 if ($total !== null && ($total['chenhLech'] !== 0 || $destroyed > 0)) $canGiaiTrinh = true;
                 if ($send) {
-                    if ($condition === '') throw new InvalidArgumentException('Nhập tình trạng hàng hóa: '.$key);
-                    if ($total['chenhLech'] != 0 && $why === '') throw new InvalidArgumentException('Phải nhập lý do chênh lệch: '.$key);
-                    if ($destroyed > 0 && ($whyDestroy === '' || $howDestroy === '')) throw new InvalidArgumentException('Phải nhập lý do và hình thức tiêu hủy: '.$key);
-                    if (($total['chenhLech'] != 0 || $destroyed > 0) && $explain === '') throw new InvalidArgumentException('Phải nhập nội dung giải trình: '.$key);
+                    if ($condition === '') throw new KienFieldError('Nhập tình trạng hàng hóa.', 'tinhTrangHangHoa', $key);
+                    if ($total['chenhLech'] != 0 && $why === '') throw new KienFieldError('Nhập lý do chênh lệch.', 'lyDoChenhLech', $key);
+                    if ($destroyed > 0 && $whyDestroy === '') throw new KienFieldError('Nhập lý do tiêu hủy.', 'lyDoTieuHuy', $key);
+                    if ($destroyed > 0 && $howDestroy === '') throw new KienFieldError('Nhập hình thức tiêu hủy.', 'hinhThucTieuHuy', $key);
+                    if (($total['chenhLech'] != 0 || $destroyed > 0) && $explain === '') throw new KienFieldError('Nhập nội dung giải trình.', 'noiDungGiaiTrinh', $key);
                 }
                 $checked[$key] = [
                     'maBienThe'=>$item['maBienThe'],
@@ -234,7 +260,7 @@ class clsLapPhieuKiemKe
                     'oldId'=>$oldR['maChiTiet'] ?? null
                 ];
             }
-            if ($send && $canGiaiTrinh && $giaiTrinhTongThe === '') throw new InvalidArgumentException('Cần nhập biên bản giải trình tổng thể khi phiếu có thừa, thiếu hoặc tiêu hủy.');
+            if ($send && $canGiaiTrinh && $giaiTrinhTongThe === '') throw new KienFieldError('Cần nhập biên bản giải trình tổng thể khi phiếu có thừa, thiếu hoặc tiêu hủy.', 'giaiTrinhTongThe');
             if ($ma === '') {
                 $ma=$this->taoMaPhieu();
                 $q=$this->db->prepare("INSERT INTO phieukiemke(maPhieuKiemKe,maKho,maNguoiLap,ghiChu,trangThai) VALUES(?,?,?,?,'Nháp')");

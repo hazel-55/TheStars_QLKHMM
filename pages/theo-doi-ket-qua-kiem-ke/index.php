@@ -11,19 +11,7 @@ require_once __DIR__ . '/../../class/tranTrungKien/theoDoiKetQuaKiemKe/clsTheoDo
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-$maNguoiDung = (string) (
-    $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? ''
-);
-
-if ($maNguoiDung === '' && PHP_SAPI === 'cli-server'
-    && kienLocal() && getenv('KIEN_TEST_BAO_CAO') === '1') {
-    $maNguoiDung = 'NVQL001';
-}
-
-if ($maNguoiDung === '') {
-    http_response_code(403);
-    exit('Vui lòng đăng nhập bằng tài khoản Quản lý kho.');
-}
+$maNguoiDung = kienRequireSession('QUAN_LY_KHO');
 
 $maKho = trim((string) ($_GET['kho'] ?? ''));
 $maPhieu = trim((string) ($_GET['ma'] ?? ''));
@@ -36,14 +24,13 @@ if (!in_array($trangThai, $cacTrangThai, true)) {
 
 try {
     $model = new clsTheoDoiKetQuaKiemKe(kienDb());
-    $user = $model->quanLyKho($maNguoiDung);
-
-    if (!$user) {
-        http_response_code(403);
-        exit('Tài khoản hiện tại chưa có quyền Quản lý kho.');
-    }
+    $user = kienConfirmUser($model->quanLyKho($maNguoiDung));
 
     $cacKho = $model->khoPhuTrach($maNguoiDung);
+    if ($maKho !== '' && !in_array($maKho, array_column($cacKho, 'MaKho'), true)) {
+        http_response_code(403);
+        exit('Kho này nằm ngoài phạm vi phụ trách.');
+    }
     $danhSach = $model->danhSach($maNguoiDung, $maKho, $trangThai);
 
     $phieu = null;
@@ -82,29 +69,7 @@ $cotGiaiTrinh = [
     'noiDungGiaiTrinh' => 'Giải trình'
 ];
 
-$menuChung = $menuConfig['roles']['QUAN_LY_KHO']['items'] ?? [];
-$urlQLK = $baseUrl . '/pages/bao-cao-ton-kho/index.php';
-
-$mucQLK = [
-    [
-        'key' => 'kiem-ke',
-        'label' => 'Theo dõi kết quả kiểm kê',
-        'url' => $urlQLK . '?tab=kiem-ke',
-        'icon' => '▤'
-    ],
-    [
-        'key' => 'bao-cao',
-        'label' => 'Báo cáo tồn kho và nhập/xuất',
-        'url' => $urlQLK . '?tab=bao-cao',
-        'icon' => '▤'
-    ]
-];
-
-$viTriTrangChu = array_search('trang-chu', array_column($menuChung, 'key'), true);
-array_splice($menuChung, $viTriTrangChu === false ? 0 : $viTriTrangChu + 1, 0, $mucQLK);
-
-renderHeader('Theo dõi kết quả kiểm kê', $user['HoTen'], 'Quản lý kho', $baseUrl);
-renderSidebar($menuChung, 'kiem-ke', 'Quản lý kho', $menuConfig['bottomItems'] ?? []);
+kienRenderLayout('Theo dõi kết quả kiểm kê', $user['HoTen'], 'QUAN_LY_KHO', 'theo-doi-ket-qua-kiem-ke', $menuConfig);
 ?>
 
 <link rel="stylesheet" href="<?= kienH($baseUrl) ?>/assets/css/phe-duyet-kiem-ke.css">

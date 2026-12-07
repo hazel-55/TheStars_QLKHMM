@@ -20,9 +20,8 @@ final class clsTheoDoiKetQuaKiemKe
     public function khoPhuTrach(string $maNguoiDung): array
     {
         $sql = "SELECT k.MaKho, k.TenKho
-                FROM phancongquanlykho pc
-                JOIN kho k ON k.MaKho = pc.maKho
-                WHERE pc.maNguoiDung = ?
+                FROM kho k
+                WHERE k.maQuanLy = ?
                 ORDER BY k.TenKho, k.MaKho";
 
         return $this->db->execute_query($sql, [$maNguoiDung])
@@ -37,10 +36,9 @@ final class clsTheoDoiKetQuaKiemKe
         $sql = "SELECT p.maPhieuKiemKe, k.TenKho, p.trangThai,
                        p.thoiGianXuLy, xl.HoTen AS nguoiXuLy
                 FROM phieukiemke p
-                JOIN phancongquanlykho pc ON pc.maKho = p.maKho
                 JOIN kho k ON k.MaKho = p.maKho
                 LEFT JOIN nguoidung xl ON xl.MaNguoiDung = p.maNguoiXuLy
-                WHERE pc.maNguoiDung = ?
+                WHERE k.maQuanLy = ?
                   AND p.trangThai IN ('Đã phê duyệt', 'Từ chối')";
 
         $thamSo = [$maNguoiDung];
@@ -67,11 +65,10 @@ final class clsTheoDoiKetQuaKiemKe
                        p.thoiGianLap, p.thoiGianXuLy, p.lyDoTuChoi,
                        lap.HoTen AS nguoiLap, xl.HoTen AS nguoiXuLy
                 FROM phieukiemke p
-                JOIN phancongquanlykho pc ON pc.maKho = p.maKho
                 JOIN kho k ON k.MaKho = p.maKho
                 LEFT JOIN nguoidung lap ON lap.MaNguoiDung = p.maNguoiLap
                 LEFT JOIN nguoidung xl ON xl.MaNguoiDung = p.maNguoiXuLy
-                WHERE pc.maNguoiDung = ?
+                WHERE k.maQuanLy = ?
                   AND p.maPhieuKiemKe = ?
                   AND p.trangThai IN ('Đã phê duyệt', 'Từ chối')";
 
@@ -90,7 +87,7 @@ final class clsTheoDoiKetQuaKiemKe
                        ls.soLuongSau AS tonSauDieuChinh
                 FROM chitietphieukiemke c
                 JOIN phieukiemke p ON p.maPhieuKiemKe = c.maPhieuKiemKe
-                JOIN phancongquanlykho pc ON pc.maKho = p.maKho
+                JOIN kho k ON k.MaKho = p.maKho
                 JOIN bienthehanghoa b ON b.maBienThe = c.maBienThe
                 JOIN hanghoa h ON h.MaHang = b.maHangHoa
                 LEFT JOIN lichsubiendongtonkho ls
@@ -98,7 +95,7 @@ final class clsTheoDoiKetQuaKiemKe
                       AND ls.maKho = p.maKho
                       AND ls.maBienThe = c.maBienThe
                       AND ls.loaiBienDong = 'DIEU_CHINH_KIEM_KE'
-                WHERE pc.maNguoiDung = ?
+                WHERE k.maQuanLy = ?
                   AND p.maPhieuKiemKe = ?
                   AND p.trangThai IN ('Đã phê duyệt', 'Từ chối')
                 ORDER BY c.maChiTiet";
@@ -112,8 +109,8 @@ final class clsTheoDoiKetQuaKiemKe
         $sql = "SELECT g.noiDungGiaiTrinh
                 FROM bienbangiaitrinh g
                 JOIN phieukiemke p ON p.maPhieuKiemKe = g.maPhieuKiemKe
-                JOIN phancongquanlykho pc ON pc.maKho = p.maKho
-                WHERE pc.maNguoiDung = ?
+                JOIN kho k ON k.MaKho = p.maKho
+                WHERE k.maQuanLy = ?
                   AND p.maPhieuKiemKe = ?
                   AND p.trangThai IN ('Đã phê duyệt', 'Từ chối')";
 

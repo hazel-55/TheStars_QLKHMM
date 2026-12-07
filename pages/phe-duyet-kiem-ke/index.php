@@ -5,46 +5,15 @@ require_once __DIR__ . '/../../class/tranTrungKien/pheDuyetPhieuKiemKe/clsPheDuy
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-$maNguoiDung = (string) (
-    $_SESSION['MaNguoiDung'] ?? $_SESSION['maNguoiDung'] ?? ''
-);
-
-// Bật demo riêng trên máy WAMP có file đánh dấu nằm ngoài thư mục www.
-$demoWamp = kienLocal()
-    && is_file(dirname(__DIR__, 4) . '/kiem-ke-bgd-demo.local');
-
-$demoCli = kienLocal()
-    && PHP_SAPI === 'cli-server'
-    && getenv('KIEN_BGD_DEMO') === '1';
-
-if ($demoWamp || ($demoCli && $maNguoiDung === '')) {
-    $maNguoiDung = 'BGD001';
-}
+$maNguoiDung = kienRequireSession('BGD');
 
 try {
     $model = new clsPheDuyetPhieuKiemKe(kienDb());
-    $giamDoc = $model->giamDoc($maNguoiDung);
+    $giamDoc = kienConfirmUser($model->giamDoc($maNguoiDung));
 } catch (mysqli_sql_exception $e) {
     error_log($e->getMessage());
     http_response_code(500);
     exit('Lỗi kết nối dữ liệu. Vui lòng thử lại sau.');
-}
-
-$coQuyenDuyet = (bool) $giamDoc;
-
-if (!$coQuyenDuyet && !kienLocal()) {
-    http_response_code(403);
-    exit('Vui lòng đăng nhập để mở trang phê duyệt.');
-}
-
-if (!$coQuyenDuyet && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    http_response_code(403);
-    exit('Chỉ Ban Giám đốc được duyệt hoặc từ chối phiếu.');
-}
-
-if (!$coQuyenDuyet && isset($_GET['tep'])) {
-    http_response_code(403);
-    exit('Cần quyền Ban Giám đốc để tải minh chứng.');
 }
 
 $loi = '';
@@ -325,7 +294,7 @@ renderSidebar(
                 <p><?= kienH($giaiTrinh) ?></p>
             <?php endif; ?>
 
-            <?php if ($coQuyenDuyet && $minhChung): ?>
+            <?php if ($minhChung): ?>
                 <h3>Minh chứng đính kèm</h3>
                 <ul>
                 <?php foreach ($minhChung as $tep): ?>
@@ -340,7 +309,7 @@ renderSidebar(
             <?php endif; ?>
         </div>
 
-        <?php if ($coQuyenDuyet && $phieu['trangThai'] === 'Chờ phê duyệt'): ?>
+        <?php if ($phieu['trangThai'] === 'Chờ phê duyệt'): ?>
             <form class="bgd-decision" method="post">
                 <input type="hidden" name="csrf" value="<?= kienH(kienCsrf()) ?>">
                 <input type="hidden" name="ma" value="<?= kienH($maPhieu) ?>">
