@@ -244,7 +244,7 @@ renderSidebar(
                                     $tenHang = $item['tenNguyenLieu'] ?? '';
                                     $donVi = $item['donViNguyenLieu'] ?? '';
                                 } else {
-                                    $maHang = $item['maBienThe'] ?? '';
+                                    $maHang = $item['maHangHienThi'] ?? '';
                                     $tenHang = $item['tenHang'] ?? '';
                                     $donVi = $item['donVi'] ?? '';
                                 }

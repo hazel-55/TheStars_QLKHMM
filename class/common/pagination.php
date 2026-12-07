@@ -1,5 +1,5 @@
 <?php
-const SO_DONG_MOI_TRANG = 10;
+const SO_DONG_MOI_TRANG = 8;
 
 function phanTrang(array $duLieu, mixed $trangYeuCau = null): array
 {

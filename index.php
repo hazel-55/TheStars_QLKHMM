@@ -43,6 +43,8 @@ $danhSachChucNang = [
     'QUAN_LY_KHO' => [
         'Quản lý hàng hóa' =>
             'pages/quan-ly-hang-hoa/index.php',
+        'Quản lý phiếu xuất/nhập/chuyển kho' =>
+            'pages/quan-ly-phieu-kho/index.php',
         'Điều phối nhập kho' => '',
         'Điều phối xuất kho' => '',
         'Xử lý hàng hoàn trả' => '',

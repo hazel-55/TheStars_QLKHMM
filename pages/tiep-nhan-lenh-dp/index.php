@@ -109,7 +109,7 @@ renderSidebar(
 
 <link rel="stylesheet"
     href="<?= htmlspecialchars(
-                rtrim($baseUrl, '/') . '/assets/css/tiepnhanlenhdp.css?v=4',
+                rtrim($baseUrl, '/') . '/assets/css/tiepnhanlenhdp.css?v=5',
                 ENT_QUOTES,
                 'UTF-8'
             ) ?>">
@@ -197,7 +197,7 @@ renderSidebar(
                 </form>
 
                 <!-- BẢNG DANH SÁCH -->
-                <div class="tnldp-scroll">
+                <div class="tnldp-orders">
 
                     <?php $phanTrang = phanTrang($danhSachLenh, $_GET['page'] ?? null); ?>
                     <table class="tnldp-list-table">
@@ -268,39 +268,39 @@ renderSidebar(
 
                                     <tr>
 
-                                        <td><?= $index + 1 ?></td>
+                                        <td data-label="STT"><?= $index + 1 ?></td>
 
-                                        <td>
+                                        <td data-label="Mã lệnh">
                                             <strong>
                                                 <?= htmlspecialchars($maLenh, ENT_QUOTES, 'UTF-8') ?>
                                             </strong>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Mã yêu cầu">
                                             <?= htmlspecialchars($maPhieu, ENT_QUOTES, 'UTF-8') ?>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Loại nghiệp vụ">
                                             <?= htmlspecialchars($loaiHienThi, ENT_QUOTES, 'UTF-8') ?>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Kho thực hiện">
                                             <?= htmlspecialchars($tenKho ?: 'Chưa xác định', ENT_QUOTES, 'UTF-8') ?>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Ngày lập">
                                             <?= !empty($ngayLap)
                                                 ? htmlspecialchars(date('d/m/Y H:i', strtotime($ngayLap)), ENT_QUOTES, 'UTF-8')
                                                 : '--' ?>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Trạng thái">
                                             <span class="tnldp-badge <?= $classTrangThai ?>">
                                                 <?= htmlspecialchars($trangThai, ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Thao tác">
                                             <a
                                                 class="tnldp-button tnldp-primary"
                                                 href="chitiet_lenh.php?malenh=<?= urlencode($maLenh) ?>">

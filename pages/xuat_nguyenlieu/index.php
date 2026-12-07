@@ -159,7 +159,7 @@ renderSidebar(
                                         true
                                     );
 
-                                    $daCoPhieu = !empty($keHoach['mayeucau']);
+                                    $daCoPhieu = (bool) $keHoach['dacophieu'];
                                     ?>
 
                                     <tr>
