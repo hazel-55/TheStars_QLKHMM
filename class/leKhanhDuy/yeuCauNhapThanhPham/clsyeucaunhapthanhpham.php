@@ -39,15 +39,27 @@ class YeuCauNhapThanhPham {
 
                 $cfg=['plan'=>['kehoachsanxuat','MaKeHoach','TrangThaiPheDuyet','chitietkehoachsanxuat','MaKeHoach','KHSX'],'order'=>['phieudathang','MaPhieu','TrangThai','chitietdathang','MaPhieu','PDH'],'receive'=>['phieuyeucaunhapthanhpham','MaPhieu','TrangThai','chitietyeucaunhapthanhpham','MaPhieu','YCNTP']][$mode];
                 [$table,$key,$state,$detail,$fk,$prefix]=$cfg;
-                if($id!==''){ $r=$this->one("SELECT * FROM $table WHERE $key=? FOR UPDATE",[$id]); $this->check($r && in_array($r[$state],['Nháp','Bản nháp']),'Chỉ sửa hoặc xóa bản nháp'); $this->query("DELETE FROM $detail WHERE $fk=?",[$id]); if($mode==='order')$this->query('DELETE FROM dathang_kehoach WHERE MaPhieu=?',[$id]); }
+                if($id!==''){ $r=$this->one("SELECT * FROM $table WHERE $key=? FOR UPDATE",[$id]); $this->check($r && in_array($r[$state],['Nháp','Bản nháp']),'Chỉ sửa hoặc xóa bản nháp'); $this->check($r['MaNguoiLap']===null||(string)$r['MaNguoiLap']===(string)$u['MaNguoiDung'],'Không có quyền sửa phiếu của người khác'); $this->query("DELETE FROM $detail WHERE $fk=?",[$id]); if($mode==='order')$this->query('DELETE FROM dathang_kehoach WHERE MaPhieu=?',[$id]); }
                 if($action==='delete'){ $this->check($id!=='','Thiếu mã phiếu'); $this->query("DELETE FROM $table WHERE $key=?",[$id]); }
                 else {
                     $this->check(in_array($action,['draft','send']),'Thao tác không hợp lệ'); $new=$id===''; if($new)$id=$this->id($prefix);
 
-                        $h=$p['goods']??'';$this->check($this->one("SELECT h.MaHang FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$h]),'Chọn thành phẩm');$v=$this->qty($p['amount']??'');$d=$this->date($p['completed']??'');$this->check($d<=date('Y-m-d'),'Ngày hoàn thành không được ở tương lai');$st=$draft?'Nháp':'Chờ kiểm định';
-                        if($new)$this->query('INSERT INTO phieuyeucaunhapthanhpham(MaPhieu,MoTa,NgayLap,NgayHoanThanhSanXuat,GhiChu,TrangThai) VALUES(?,?,NOW(),?,?,?)',[$id,'Nhập thành phẩm',$d,$note,$st]); else $this->query('UPDATE phieuyeucaunhapthanhpham SET NgayHoanThanhSanXuat=?,GhiChu=?,TrangThai=? WHERE MaPhieu=?',[$d,$note,$st,$id]);
+                        $h=$p['goods']??'';
+                        $hang=$this->one("SELECT h.MaHang,d.maKho,COALESCE(h.MaBoTieuChi,d.MaBoTieuChi) AS BoTieuChi FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$h]);
+                        $this->check($hang,'Chọn thành phẩm hợp lệ');
+                        $kho=$hang['maKho'];$this->check($kho&&$this->one('SELECT MaKho FROM kho WHERE MaKho=?',[$kho]),'Danh mục thành phẩm chưa có kho nhập hợp lệ');
+                        $v=$this->qty($p['amount']??'');$d=$this->date($p['completed']??'');$this->check($d<=date('Y-m-d'),'Ngày hoàn thành không được ở tương lai');$st=$draft?'Nháp':'Chờ kiểm định';
+                        if($new)$this->query('INSERT INTO phieuyeucaunhapthanhpham(MaPhieu,MoTa,NgayLap,NgayHoanThanhSanXuat,GhiChu,TrangThai,maKhoNhap,MaNguoiLap) VALUES(?,?,NOW(),?,?,?,?,?)',[$id,'Nhập thành phẩm',$d,$note,$st,$kho,$u['MaNguoiDung']]);
+                        else $this->query('UPDATE phieuyeucaunhapthanhpham SET NgayHoanThanhSanXuat=?,GhiChu=?,TrangThai=?,maKhoNhap=?,MaNguoiLap=COALESCE(MaNguoiLap,?) WHERE MaPhieu=?',[$d,$note,$st,$kho,$u['MaNguoiDung'],$id]);
                         $s=$this->query('INSERT INTO chitietyeucaunhapthanhpham(MaPhieu,MaHang,SoLuong) VALUES(?,?,?)',[$id,$h,$v]);$ct=$s->insert_id;
-                        if(!$draft){$kd=$this->one("SELECT MaNguoiDung FROM nguoidung WHERE VaiTro='KIEM_DINH' AND HoatDong=1 ORDER BY (tenDangNhap='kiemdinh') DESC,MaNguoiDung LIMIT 1");$this->check($kd,'Không có nhân viên kiểm định');$kid=$this->id('YCKD');$this->query('INSERT INTO phieuyeucaukiemdinh(MaPhieu,NguoiGui,NguoiThucHien,MaYCNhapTP,MucDichKD) VALUES(?,?,?,?,?)',[$kid,$u['MaNguoiDung'],$kd['MaNguoiDung'],$id,'Kiểm định thành phẩm nhập kho']);$this->query('INSERT INTO chitietyeucaukiemdinh(MaYCKD,MaHang,MaCTYCNhapTP,SoLuongYeuCauKiemDinh) VALUES(?,?,?,?)',[$kid,$h,$ct,$v]);}
+                        if(!$draft){
+                            $kd=$this->one("SELECT MaNguoiDung FROM nguoidung WHERE VaiTro='KIEM_DINH' AND HoatDong=1 ORDER BY (tenDangNhap='kiemdinh') DESC,MaNguoiDung LIMIT 1");$this->check($kd,'Không có nhân viên kiểm định');
+                            $criteria=$this->rows('SELECT MaTieuChi,TenTieuChi,YeuCau,ThuTu FROM tieuchikiemdinh WHERE MaBoTieuChi=? ORDER BY ThuTu,MaTieuChi',[$hang['BoTieuChi']]);
+                            $this->check($criteria,'Thành phẩm chưa được thiết lập bộ tiêu chí kiểm định');
+                            $kid=$this->id('YCKD');$this->query('INSERT INTO phieuyeucaukiemdinh(MaPhieu,NguoiGui,NguoiThucHien,MaYCNhapTP,MucDichKD) VALUES(?,?,?,?,?)',[$kid,$u['MaNguoiDung'],$kd['MaNguoiDung'],$id,'Kiểm định thành phẩm nhập kho']);
+                            $qc=$this->query('INSERT INTO chitietyeucaukiemdinh(MaYCKD,MaHang,MaCTYCNhapTP,SoLuongYeuCauKiemDinh) VALUES(?,?,?,?)',[$kid,$h,$ct,$v]);$qcId=$qc->insert_id;
+                            foreach($criteria as $t)$this->query('INSERT INTO tieuchiyeucaukiemdinh(MaCTKD,MaTieuChi,TenTieuChi,YeuCau,ThuTu) VALUES(?,?,?,?,?)',[$qcId,$t['MaTieuChi'],$t['TenTieuChi'],$t['YeuCau'],$t['ThuTu']]);
+                        }
                 }
             $this->conn->commit(); return $id;
         } catch(Throwable $e){$this->conn->rollback();throw $e;} finally { $this->one("SELECT RELEASE_LOCK('thestars_duy_ma_phieu')"); }

@@ -33,7 +33,7 @@ class PhieuDatHang {
         $r=$this->one('SELECT h.MaHang FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=1',[$hh]);
         return $r['MaHang']??null;
     }
-    public function needs($ids){ $out=[]; foreach(array_unique($ids) as $id){ $p=$this->one('SELECT MaKeHoach FROM kehoachsanxuat WHERE MaKeHoach=? AND TrangThaiPheDuyet IN (\'Da duyet\',\'Đã duyệt\')',[$id]); $this->check($p,'Kế hoạch chưa được duyệt'); foreach($this->rows('SELECT * FROM chitietkehoachsanxuat WHERE MaKeHoach=?',[$id]) as $r){ $k=$r['MaHangHoa']; $out[$k]=($out[$k]??0)+(int)$r['SoLuongCanXuat']; $this->check($out[$k]>0 && $out[$k]<=2147483647,'Tổng số lượng không hợp lệ: '.$k); }} return $out; }
+    public function needs($ids){ $out=[]; foreach(array_unique($ids) as $id){ $p=$this->one('SELECT MaKeHoach FROM kehoachsanxuat WHERE MaKeHoach=? AND TrangThaiPheDuyet IN (\'Da duyet\',\'Đã duyệt\')',[$id]); $this->check($p,'Kế hoạch chưa được duyệt'); foreach($this->rows('SELECT * FROM chitietkehoachsanxuat WHERE MaKeHoach=?',[$id]) as $r){ $k=$r['MaHangHoa']; $this->check((int)$r['SoLuongCanXuat']>0,'Chi tiết kế hoạch có số lượng không hợp lệ'); $out[$k]=($out[$k]??0)+(int)$r['SoLuongCanXuat']; $this->check($out[$k]>0 && $out[$k]<=2147483647,'Tổng số lượng không hợp lệ: '.$k); }} return $out; }
 
     public function save($mode,$u,$p){
         $roles=['plan'=>'KHSX','approve'=>'BGD','order'=>'MUA_HANG','receive'=>'QUAN_LY_XUONG'];
@@ -58,7 +58,7 @@ class PhieuDatHang {
                 else {
                     $this->check(in_array($action,['draft','send']),'Thao tác không hợp lệ'); $new=$id===''; if($new)$id=$this->id($prefix);
 
-                        $ids=array_unique($p['plans']??[]); sort($ids); foreach($ids as $k){$this->one('SELECT MaKeHoach FROM kehoachsanxuat WHERE MaKeHoach=? FOR UPDATE',[$k]); $this->check(!$this->one("SELECT d.MaPhieu FROM dathang_kehoach d JOIN phieudathang p ON p.MaPhieu=d.MaPhieu WHERE d.MaKeHoach=? AND p.TrangThai IN ('Đã gửi','Chờ gửi') AND d.MaPhieu<>?",[$k,$id]),'Kế hoạch đã đặt hàng');} $needs=$this->needs($ids);$this->check($needs,'Chọn kế hoạch có nguyên liệu');$st=$draft?'Nháp':'Chờ gửi';
+                        $this->check(is_array($p['plans']??null),'Chọn kế hoạch sản xuất'); $this->check(is_array($p['supplier']??[]),'Danh sách nhà cung cấp không hợp lệ'); $ids=array_unique($p['plans']); sort($ids); foreach($ids as $k){$this->one('SELECT MaKeHoach FROM kehoachsanxuat WHERE MaKeHoach=? FOR UPDATE',[$k]); $this->check(!$this->one("SELECT d.MaPhieu FROM dathang_kehoach d JOIN phieudathang p ON p.MaPhieu=d.MaPhieu WHERE d.MaKeHoach=? AND p.TrangThai IN ('Đã gửi','Chờ gửi') AND d.MaPhieu<>?",[$k,$id]),'Kế hoạch đã đặt hàng');} $needs=$this->needs($ids);$this->check($needs,'Chọn kế hoạch có nguyên liệu');$st=$draft?'Nháp':'Chờ gửi';
                         if($new)$this->query('INSERT INTO phieudathang(MaPhieu,TrangThai) VALUES(?,?)',[$id,$st]); else $this->query('UPDATE phieudathang SET TrangThai=? WHERE MaPhieu=?',[$st,$id]);
                         foreach($ids as $k)$this->query('INSERT INTO dathang_kehoach VALUES(?,?)',[$id,$k]);
 
@@ -68,11 +68,12 @@ class PhieuDatHang {
 
 
                             $n=$p['supplier'][$k]??'';
+                            if($draft && $n==='')continue;
                             $q=$this->one('SELECT b.DonGia FROM baogia b JOIN nhacungcap s USING(MaNhaCungCap) WHERE b.MaNguyenLieu=? AND b.MaNhaCungCap=? AND b.DonGia>0',[$hh,$n]);
                             $this->check($q,'Chọn nhà cung cấp có báo giá hợp lệ cho '.$k.' ('.$hh.')');
                             $this->query('INSERT INTO chitietdathang(MaPhieu,MaNguyenLieu,MaNhaCungCap,SoLuong,DonGia) VALUES(?,?,?,?,?)',[$id,$hh,$n,$v,$q['DonGia']]);
                         }
-                        $this->query('UPDATE phieudathang SET TongGiaTri=(SELECT SUM(ThanhTien) FROM chitietdathang WHERE MaPhieu=?),NgayGui=IF(?=\'Đã gửi\',NOW(),NULL) WHERE MaPhieu=?',[$id,$st,$id]);
+                        $this->query('UPDATE phieudathang SET TongGiaTri=(SELECT COALESCE(SUM(ThanhTien),0) FROM chitietdathang WHERE MaPhieu=?),NgayGui=IF(?=\'Đã gửi\',NOW(),NULL) WHERE MaPhieu=?',[$id,$st,$id]);
 
                 }
             $this->conn->commit(); return $id;
