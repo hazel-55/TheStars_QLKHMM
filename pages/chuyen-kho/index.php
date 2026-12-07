@@ -4,6 +4,12 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bắt buộc đăng nhập (không dùng tài khoản thử): chưa đăng nhập thì về trang đăng nhập.
+if (empty($_SESSION['daDangNhap'])) {
+    header('Location: /' . basename(dirname(__DIR__, 2)) . '/index.php', true, 303);
+    exit;
+}
+
 require_once __DIR__ . '/../../class/common/connect.php';
 require_once __DIR__ . '/../../class/phanDaiDuong/clsChuyenKho.php';
 require_once __DIR__ . '/../../components/layout/header.php';
@@ -11,6 +17,15 @@ require_once __DIR__ . '/../../components/layout/sidebar.php';
 require_once __DIR__ . '/../../components/layout/footer.php';
 $menuConfig = require __DIR__ . '/../../class/common/menuconfig.php';
 $roleConfig = $menuConfig['roles']['QUAN_LY_KHO'];
+// Thêm menu cục bộ nếu menuconfig.php chưa có mục này (không sửa menu chung, không bị trùng).
+if (!in_array('chuyen-kho', array_column($roleConfig['items'], 'key'), true)) {
+    $roleConfig['items'][] = [
+        'key' => 'chuyen-kho',
+        'label' => 'Lập yêu cầu chuyển kho',
+        'url' => rtrim($menuConfig['baseUrl'], '/') . '/pages/chuyen-kho/index.php',
+        'icon' => '⇄'
+    ];
+}
 renderHeader(
     'Lập yêu cầu chuyển kho',
     $user['hoTen'] ?? 'Quản lý kho',
@@ -26,7 +41,7 @@ renderSidebar(
 ?>
 <!-- CSS riêng của chức năng Lập yêu cầu chuyển kho -->
 <link rel="stylesheet"
-      href="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/style.css') ?>">
+      href="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/css/style.css') ?>?v=<?= @filemtime(__DIR__ . '/../../assets/css/style.css') ?>">
 <main class="app-main">
     <div class="ck-page">
         <div class="heading">
@@ -38,6 +53,8 @@ renderSidebar(
         </div>
         <?php if ($flash): ?>
             <div class="notice success"><?= h($flash) ?></div><?php endif ?>
+        <?php if (!empty($flash)): ?>
+            <div class="notice success" role="status"><?= h($flash) ?></div><?php endif ?>
         <?php if ($error): ?>
             <div class="notice error"><?= h($error) ?></div><?php endif ?>
         <div class="stats">
@@ -81,5 +98,5 @@ renderSidebar(
     </div>
 </main>
 <?php renderFooter(); ?>
-<script>const CK = <?= json_encode(['products' => $products, 'stock' => $stock, 'rows' => $inputRows, 'readonly' => (bool) $readonly], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
-<script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js?v=2') ?>" defer></script>
+<script>const CK = <?= json_encode(['rows' => [], 'readonly' => true], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
+<script src="<?= h(rtrim($menuConfig['baseUrl'], '/') . '/assets/js/app.js') ?>?v=<?= @filemtime(__DIR__ . '/../../assets/js/app.js') ?>" defer></script>

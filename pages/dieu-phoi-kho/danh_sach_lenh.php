@@ -275,7 +275,9 @@ renderSidebar(
                                         <?php
                                         $loaiHienThi = $lenh['loaiNghiepVu'] ?? '';
 
-                                        if ($loaiHienThi === 'XUAT') {
+                                        if (!empty($lenh['maBBHangLoi'])) {
+                                            $loaiHienThi = 'Xử lý hàng lỗi';
+                                        } elseif ($loaiHienThi === 'XUAT') {
                                             $loaiHienThi = !empty($lenh['maYCXTP'])
                                                 ? 'Xuất thành phẩm'
                                                 : 'Xuất nguyên liệu';

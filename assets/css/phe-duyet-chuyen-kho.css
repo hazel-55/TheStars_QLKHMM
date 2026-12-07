@@ -1,0 +1,43 @@
+.pdck-page .pdck-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.pdck-page .pdck-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    padding: 0 1rem;
+}
+
+.pdck-page .pdck-info dt {
+    font-weight: 600;
+}
+
+.pdck-page .pdck-info dd {
+    margin: 0.25rem 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.pdck-page .pdck-actions {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.pdck-page .pdck-actions summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.pdck-page .pdck-actions details form {
+    margin-top: 0.75rem;
+    max-width: 36rem;
+}
+
+.pdck-page .pdck-actions textarea {
+    margin-bottom: 0.75rem;
+}

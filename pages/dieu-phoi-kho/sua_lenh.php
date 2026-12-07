@@ -51,7 +51,7 @@ try {
     $sqlLenh = "
         SELECT
             ld.*,
-            COALESCE(ld.maYCXTP, ld.maYCXNL, ld.maYCNhapTP) AS maPhieu,
+            COALESCE(ld.maYCXTP, ld.maYCXNL, ld.maYCNhapTP, ld.maBBHangLoi) AS maPhieu,
             nv.HoTen AS tenNhanVienKho
         FROM LenhDieuPhoi ld
         LEFT JOIN NguoiDung nv
@@ -87,6 +87,8 @@ try {
             $loaiKhoCanChon = 'thành phẩm';
         } elseif (!empty($lenh['maYCXNL'])) {
             $loaiKhoCanChon = 'nguyên liệu';
+        } elseif (!empty($lenh['maBBHangLoi'])) {
+            $loaiKhoCanChon = 'hàng lỗi';
         } else {
             throw new RuntimeException('Không xác định được loại phiếu xuất.');
         }
@@ -313,7 +315,9 @@ renderSidebar(
                         <label>Loại nghiệp vụ</label>
                         <strong>
                             <?php
-                            if ($lenh['loaiNghiepVu'] === 'XUAT') {
+                            if (!empty($lenh['maBBHangLoi'])) {
+                                echo 'Xử lý hàng lỗi';
+                            } elseif ($lenh['loaiNghiepVu'] === 'XUAT') {
                                 echo !empty($lenh['maYCXTP'])
                                     ? 'Xuất thành phẩm'
                                     : 'Xuất nguyên liệu';
