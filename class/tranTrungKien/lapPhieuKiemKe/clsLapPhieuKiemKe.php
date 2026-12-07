@@ -114,7 +114,8 @@ class clsLapPhieuKiemKe
     private function soLuong($v, bool $allowBlank, string $field, string $label, string $sku): ?int
     {
         try {
-            return kienDocSoLuong($v, $allowBlank);
+            $quantity = kienDocSoLuongNguyen($v, $allowBlank);
+            return $quantity === null ? null : $quantity * 1000;
         } catch (InvalidArgumentException $e) {
             throw new KienFieldError($label . ' · ' . $e->getMessage(), $field, $sku);
         }

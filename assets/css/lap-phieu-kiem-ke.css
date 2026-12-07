@@ -22,8 +22,7 @@
 #kiemke-form [hidden]{display:none!important}
 #kiemke-form .kk-toolbar{gap:12px;flex-wrap:wrap;justify-content:flex-start}
 #kiemke-form .kk-toolbar select,#kiemke-form .kk-condition{padding:8px;border:1px solid #cbd6e4;border-radius:6px;background:white;font:inherit}
-.kk-pager,.kk-progress{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.kk-pager{margin-left:auto}
+.kk-progress{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .kk-progress{padding:0 20px 12px;color:#425b77}
 .kk-progress span{padding:4px 9px;border-radius:6px;background:#edf4fa}
 #kiemke-form .kk-goods{min-width:1030px}
@@ -59,6 +58,7 @@
 .kk-dialog-actions .kk-cancel{background:#a61d36;border-color:#a61d36;color:#fff}
 .kk-dialog-actions .kk-confirm{background:#14713c;border-color:#14713c;color:#fff}
 .kk-dialog-actions .kk-cancel:hover{background:#85152a}
+.kk-dialog-actions .kk-delete-explanation{margin-right:auto}
 .kk-dialog-actions .kk-confirm:hover{background:#105730}
 #kiemke-form [aria-invalid="true"]{border-color:#b42336;box-shadow:0 0 0 1px #b42336}
 .kk-field-error{display:block;margin-top:5px;color:#a61d36!important;font-size:12px;white-space:normal;min-width:90px}

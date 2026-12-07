@@ -65,7 +65,7 @@ ket_qua AS (
       AND COALESCE(dm.tenDanhMuc,h.DanhMuc) LIKE (? COLLATE utf8mb4_unicode_ci) ESCAPE '!'
 )
 SELECT ket_qua.*,
-       CASE WHEN COUNT(ton) OVER u = COUNT(*) OVER u THEN SUM(ton) OVER u END AS tongTon,
+       SUM(ton) OVER u AS tongTon, COUNT(*) OVER u - COUNT(ton) OVER u AS soDongThieuTon,
        SUM(nhap) OVER u AS tongNhap, SUM(xuat) OVER u AS tongXuat,
        SUM(dieuChinh) OVER u AS tongDieuChinh
 FROM ket_qua

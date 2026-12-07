@@ -25,7 +25,8 @@ function hienThiPhanTrangDong(string $id, string $baseUrl, string $chonDong = ''
     static $daNapScript = false;
     if (!$daNapScript) {
         $daNapScript = true;
-        $src = htmlspecialchars(rtrim($baseUrl, '/') . '/assets/js/pagination.js', ENT_QUOTES, 'UTF-8');
+        $version = filemtime(__DIR__ . '/../../assets/js/pagination.js');
+        $src = htmlspecialchars(rtrim($baseUrl, '/') . '/assets/js/pagination.js?v=' . $version, ENT_QUOTES, 'UTF-8');
         echo '<script src="', $src, '" defer></script>';
     }
     $id = htmlspecialchars($id, ENT_QUOTES, 'UTF-8');

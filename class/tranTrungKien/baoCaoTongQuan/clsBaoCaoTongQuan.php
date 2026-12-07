@@ -34,7 +34,8 @@ SELECT k.MaKho, k.TenKho, k.SucChua, k.donViSucChua,
        CASE WHEN k.SucChua > 0 AND NULLIF(k.donViSucChua,'') IS NOT NULL AND COALESCE(s.thieu,0)=0
             THEN 100.0 * COALESCE(s.daDung,0) / k.SucChua END AS phanTram,
        h.MaHang, h.TenHang, h.DonViTinh, COALESCE(d.tenDanhMuc,h.DanhMuc) AS nhom,
-       SUM(COALESCE(t.soLuongTon,0)) AS ton, SUM(COALESCE(y.nhap,0)) AS nhap,
+       SUM(t.soLuongTon) AS ton, COUNT(c.maBienThe) - COUNT(t.soLuongTon) AS soDongThieuTon,
+       SUM(COALESCE(y.nhap,0)) AS nhap,
        SUM(COALESCE(y.xuat,0)) AS xuat, SUM(COALESCE(y.dieuChinh,0)) AS dieuChinh
 FROM kho k LEFT JOIN suc s ON s.maKho=k.MaKho
 LEFT JOIN cap c ON c.maKho=k.MaKho

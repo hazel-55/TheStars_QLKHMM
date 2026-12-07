@@ -33,7 +33,7 @@ try {
 }
 $values = ['kho'=>'', 'hang'=>'', 'nhom'=>'', 'tu'=>date('Y-m-01'), 'den'=>date('Y-m-d')];
 $error = '';
-$warehouses = $totals = $rows = [];
+$warehouses = $totals = $missingStock = $rows = [];
 try {
     foreach ($values as $key => $default) {
         $input = $_GET[$key] ?? $default;
@@ -53,8 +53,11 @@ try {
         $warehouses[$row['MaKho']] = $row;
         if ($row['MaHang'] === null) continue;
         $unit = $row['DonViTinh'];
-        $totals[$unit] ??= ['ton'=>0,'nhap'=>0,'xuat'=>0,'dieuChinh'=>0];
-        foreach ($totals[$unit] as $col => $previous) $totals[$unit][$col] += (int)$row[$col];
+        $totals[$unit] ??= ['ton'=>null,'nhap'=>0,'xuat'=>0,'dieuChinh'=>0];
+        foreach ($totals[$unit] as $col => $previous) {
+            if ($row[$col] !== null) $totals[$unit][$col] = ($previous ?? 0) + (int)$row[$col];
+        }
+        $missingStock[$unit] = ($missingStock[$unit] ?? 0) + (int)$row['soDongThieuTon'];
     }
     ksort($totals);
 } catch (InvalidArgumentException $e) {
@@ -87,7 +90,10 @@ kienRenderLayout($title, $actor['HoTen'], 'BGD', 'bao-cao-tong-quan', $menuConfi
 <p>Khoảng ngày áp dụng cho thực nhập, thực xuất và điều chỉnh kiểm kê. Tồn kho và sức chứa được lấy tại thời điểm xem.</p>
 <?php if (!$totals): ?><p>Kho chưa có dữ liệu hàng hóa.</p><?php else: ?>
 <div class="bc-scroll"><table><thead><tr><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh</th></tr></thead><tbody>
-<?php foreach ($totals as $unit=>$summary): ?><tr><th><?=kienH($unit)?></th><?php foreach ($summary as $qty): ?><td class="num"><?=number_format($qty, 0, ',', '.')?></td><?php endforeach ?></tr><?php endforeach ?>
+<?php foreach ($totals as $unit=>$summary): ?><tr><th><?=kienH($unit)?></th>
+<?php foreach ($summary as $col=>$qty): ?><td class="num"><?=$qty === null ? 'Chưa có số tồn' : number_format($qty, 0, ',', '.')?>
+<?php if ($col === 'ton' && $qty !== null && $missingStock[$unit] > 0): ?><small>Thiếu tồn của <?=$missingStock[$unit]?> dòng</small><?php endif ?></td><?php endforeach ?>
+</tr><?php endforeach ?>
 </tbody></table></div><?php endif ?></section>
 <section><h2>Mức sử dụng sức chứa toàn kho</h2><div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Sức chứa thiết kế</th><th>Mức sử dụng</th></tr></thead><tbody>
 <?php foreach ($warehouses as $w): ?><tr><th><?=kienH($w['TenKho'])?><small><?=kienH($w['MaKho'])?></small></th>
@@ -97,7 +103,8 @@ kienRenderLayout($title, $actor['HoTen'], 'BGD', 'bao-cao-tong-quan', $menuConfi
 <?php if ($totals): ?>
 <?php $phanTrang = phanTrang(array_filter($rows, static fn ($r) => $r['MaHang'] !== null), $_GET['page'] ?? null); ?>
 <section><h2>Phân bố hàng hóa theo kho</h2><div class="bc-scroll"><table><thead><tr><th>Kho</th><th>Hàng hóa</th><th>Nhóm</th><th>Đơn vị</th><th>Tồn hiện tại</th></tr></thead><tbody>
-<?php foreach ($phanTrang['duLieu'] as $r): ?><tr><td><?=kienH($r['TenKho'])?><small><?=kienH($r['MaKho'])?></small></td><th><?=kienH($r['TenHang'])?><small><?=kienH($r['MaHang'])?></small></th><td><?=kienH($r['nhom'])?></td><td><?=kienH($r['DonViTinh'])?></td><td class="num"><?=number_format((int)$r['ton'], 0, ',', '.')?></td></tr><?php endforeach ?>
+<?php foreach ($phanTrang['duLieu'] as $r): ?><tr><td><?=kienH($r['TenKho'])?><small><?=kienH($r['MaKho'])?></small></td><th><?=kienH($r['TenHang'])?><small><?=kienH($r['MaHang'])?></small></th><td><?=kienH($r['nhom'])?></td><td><?=kienH($r['DonViTinh'])?></td><td class="num"><?=$r['ton'] === null ? 'Chưa có số tồn' : number_format((int)$r['ton'], 0, ',', '.')?>
+<?php if ($r['ton'] !== null && $r['soDongThieuTon'] > 0): ?><small>Thiếu tồn của <?=(int)$r['soDongThieuTon']?> dòng</small><?php endif ?></td></tr><?php endforeach ?>
 </tbody></table></div>
 <?php hienThiPhanTrang($phanTrang, $_GET); ?>
 </section><?php endif; endif ?>

@@ -94,7 +94,8 @@ kienRenderLayout('Báo cáo tồn kho và nhập/xuất', $user['HoTen'], 'QUAN_
 <p>Tồn hiện tại lấy từ sổ tồn kho. Nhập, xuất và điều chỉnh là phát sinh đã ghi sổ từ <?=kienH($dau->format('d/m/Y'))?> đến <?=kienH($cuoi->format('d/m/Y'))?>.</p>
 <div class="bc-scroll"><table><thead><tr><th>Đơn vị</th><th>Tồn hiện tại</th><th>Thực nhập</th><th>Thực xuất</th><th>Điều chỉnh kiểm kê</th></tr></thead>
 <tbody><?php foreach ($tong as $unit => $r): ?><tr><th><?=kienH($unit)?></th>
-<?php foreach (['tongTon','tongNhap','tongXuat','tongDieuChinh'] as $col): ?><td class="num"><?=kienH(soBaoCao($r[$col]))?></td><?php endforeach ?>
+<td class="num"><?=kienH(soBaoCao($r['tongTon']))?><?php if ($r['tongTon'] !== null && $r['soDongThieuTon'] > 0): ?><small>Thiếu tồn của <?=(int)$r['soDongThieuTon']?> dòng</small><?php endif ?></td>
+<?php foreach (['tongNhap','tongXuat','tongDieuChinh'] as $col): ?><td class="num"><?=kienH(soBaoCao($r[$col]))?></td><?php endforeach ?>
 </tr><?php endforeach ?></tbody></table></div></section>
 <section><h2>Chi tiết theo kho và biến thể</h2>
 <div class="bc-scroll"><?php $phanTrang = phanTrang($rows, $_GET['page'] ?? null); ?>

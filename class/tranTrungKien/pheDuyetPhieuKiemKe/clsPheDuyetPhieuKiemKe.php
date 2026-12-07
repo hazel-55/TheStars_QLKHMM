@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../lapPhieuKiemKe/tinhToan.php';
 
 final class clsPheDuyetPhieuKiemKe
 {
@@ -124,13 +125,14 @@ final class clsPheDuyetPhieuKiemKe
                 'SELECT soLuongTon, COALESCE(phienBan, 0) AS phienBan FROM tonkho
                  WHERE maKho = ? AND maBienThe = ? FOR UPDATE', [$kho, $sku]
             )->fetch_assoc();
-            if (!$stock || $stock['soLuongTon'] !== $detail['soLuongTonHeThong']
+            if (!$stock || kienDocSoLuong($stock['soLuongTon']) !== kienDocSoLuong($detail['soLuongTonHeThong'])
                 || (int)$stock['phienBan'] !== (int)$detail['phienBanTonLucChot']) {
                 throw new DomainException("Tồn kho của $sku đã thay đổi. Cần đối chiếu lại phiếu.");
             }
-            $after = $detail['soLuongThucTeConLai'];
-            if ($after === null || str_starts_with($after, '-')) {
-                throw new DomainException("Số lượng thực tế còn lại của $sku không hợp lệ.");
+            try {
+                $after = kienDocSoLuongNguyen($detail['soLuongThucTeConLai']);
+            } catch (InvalidArgumentException $e) {
+                throw new DomainException("Số lượng thực tế còn lại của $sku phải là số nguyên hợp lệ.", 0, $e);
             }
             $this->db->execute_query(
                 'UPDATE tonkho SET soLuongTon = ?, phienBan = COALESCE(phienBan, 0) + 1,
