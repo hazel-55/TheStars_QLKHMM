@@ -41,6 +41,12 @@
     margin: 0;
 }
 
+.hh-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
 /* Bộ lọc hàng hóa */
 
 .hh-filters {

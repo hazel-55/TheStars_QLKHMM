@@ -420,10 +420,15 @@ renderSidebar(
                     <h2>Danh sách hàng hóa</h2>
 
                     <?php if ($coQuyenQuanLy): ?>
-                        <a class="hh-button hh-primary"
-                           href="<?= hhEscape($pageUrl) ?>?mode=add">
-                            + Thêm hàng hóa
-                        </a>
+                        <div class="hh-toolbar-actions">
+                            <a class="hh-button hh-primary"
+                               href="<?= hhEscape($pageUrl) ?>?mode=add">
+                                + Thêm hàng hóa
+                            </a>
+                            <a class="hh-button" href="../dat-hang/index.php">
+                                Danh sách đơn đặt hàng
+                            </a>
+                        </div>
                     <?php endif; ?>
                 </div>
 
