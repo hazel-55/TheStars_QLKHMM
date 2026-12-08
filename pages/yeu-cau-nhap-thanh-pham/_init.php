@@ -98,6 +98,12 @@ try {
 
             $id = $controller->xuLy($u, $_POST);
 
+            if ($_POST['action'] === 'send') {
+                $_SESSION['duy_flash'] = 'Đã gửi yêu cầu kiểm định cho phiếu nhập thành phẩm ' . $id . '.';
+                header('Location: chi-tiet.php?id=' . rawurlencode($id), true, 303);
+                exit;
+            }
+
             $_SESSION['duy_flash'] =
                 'Đã lưu thao tác: ' . $id;
 
