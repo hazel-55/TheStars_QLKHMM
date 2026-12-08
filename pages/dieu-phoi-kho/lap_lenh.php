@@ -52,7 +52,7 @@ $maYeuCau = trim(
 );
 
 $loaiNghiepVu = trim($_POST['loaiNghiepVu'] ?? '');
-if ($loaiNghiepVu === DieuPhoiKho::NHAP_NCC) {
+if (in_array($loaiNghiepVu, [DieuPhoiKho::NHAP_NCC, 'Nhập thành phẩm'], true)) {
     $token = $_POST['csrf'] ?? null;
     if (empty($_SESSION['daDangNhap']) || ($_SESSION['vaiTro'] ?? '') !== 'QUAN_LY_KHO'
         || !is_string($token) || empty($_SESSION['csrf_dieu_phoi_ncc'])

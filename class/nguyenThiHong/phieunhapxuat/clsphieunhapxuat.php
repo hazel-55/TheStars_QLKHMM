@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../leHoangYen/tiepnhanlenhdp/clstiepnhanlenhdp.php';
+require_once __DIR__ . '/../../nguyenTuanKiet/quanLyHangHoa/HangHoa.php';
 
 class PhieuNhapXuat
 {
@@ -215,7 +216,7 @@ class PhieuNhapXuat
         $dong = $this->layDong($phieu, $phieu['maYCXNL']);
         if ($phieu['trangThai'] === 'NHAP') {
             $luaChon = $this->layLuaChonBienThe($dong, $phieu['maYCXNL'])['theoDong'];
-            $dong = $this->ganBienTheChoDong($dong, $luaChon);
+            $dong = $this->ganBienTheChoDong($dong, $luaChon, $phieu['loaiPhieu'] === 'NHAP');
         }
         $maBienThe = array_values(array_unique(array_filter(array_column($dong, 'maBienThe'))));
         $viTriLayHang = $phieu['loaiPhieu'] === 'XUAT' ? $this->layViTriBienThe($phieu['maKho'], $maBienThe) : [];
@@ -348,17 +349,54 @@ class PhieuNhapXuat
         return ['theoDong' => $theoDong, 'gioiHan' => $gioiHan];
     }
 
-    private function ganBienTheChoDong(array $dong, array $luaChon): array
+    private function layBienTheTieuChuan(string $maHang, bool $luu): ?array
     {
+        $sql = "SELECT maBienThe, mauSac, kichThuoc, kieuDang FROM bienthehanghoa
+                WHERE maHangHoa = ? AND mauSac = '' AND kichThuoc = 'Tiêu chuẩn'";
+        if (!$luu) {
+            return $this->conn->execute_query($sql, [$maHang])->fetch_assoc();
+        }
+
+        $bienThe = $this->conn->execute_query($sql . ' FOR UPDATE', [$maHang])->fetch_assoc();
+        if ($bienThe) {
+            return $bienThe;
+        }
+
+        $maBienThe = HangHoa::dinhDangMaBienThe(HangHoa::laySoBienTheTiepTheo($this->conn));
+        $this->conn->execute_query(
+            "INSERT INTO bienthehanghoa (maBienThe, maHangHoa, mauSac, kichThuoc)
+             VALUES (?, ?, '', 'Tiêu chuẩn')
+             ON DUPLICATE KEY UPDATE maBienThe = bienthehanghoa.maBienThe",
+            [$maBienThe, $maHang]
+        );
+        $bienThe = $this->conn->execute_query($sql . ' FOR UPDATE', [$maHang])->fetch_assoc();
+        if (!$bienThe) {
+            throw new DomainException('Không thể tạo biến thể Tiêu chuẩn cho mặt hàng ' . $maHang . '.');
+        }
+        return $bienThe;
+    }
+
+    private function ganBienTheChoDong(array $dong, array $luaChon, bool $laNhap, bool $luu = false): array
+    {
+        $tieuChuan = [];
         foreach ($dong as &$hang) {
             if ($hang['maBienTheDuocGiao']) {
                 $hang['maBienThe'] = $hang['maBienTheDuocGiao'];
                 continue;
             }
 
-            $cacBienThe = array_column($luaChon[$hang['sttDong']] ?? [], null, 'maBienThe');
-            $bienThe = $cacBienThe[$hang['maBienThe'] ?? '']
-                ?? (count($cacBienThe) === 1 ? reset($cacBienThe) : null);
+            if ($laNhap && $hang['maHang']) {
+                $maHang = $hang['maHang'];
+                if (!array_key_exists($maHang, $tieuChuan)) {
+                    $tieuChuan[$maHang] = $this->layBienTheTieuChuan($maHang, $luu);
+                }
+                $bienThe = $tieuChuan[$maHang];
+                $hang['dungBienTheTieuChuan'] = true;
+            } else {
+                $cacBienThe = array_column($luaChon[$hang['sttDong']] ?? [], null, 'maBienThe');
+                $bienThe = $cacBienThe[$hang['maBienThe'] ?? '']
+                    ?? (count($cacBienThe) === 1 ? reset($cacBienThe) : null);
+            }
             $hang['maBienThe'] = $bienThe['maBienThe'] ?? null;
             foreach (['mauSac', 'kichThuoc', 'kieuDang'] as $truong) {
                 $hang[$truong] = $bienThe[$truong] ?? null;
@@ -370,6 +408,7 @@ class PhieuNhapXuat
 
     public function luuPhieu(string $maNhanVien, string $maLenh, array $soLuong, string $ghiChu, bool $xacNhan): array
     {
+        $khoaDaCap = false;
         $this->conn->begin_transaction();
         try {
             $lenh = $this->khoaLenh($maNhanVien, $maLenh);
@@ -386,8 +425,15 @@ class PhieuNhapXuat
             if (!$dong) {
                 throw new DomainException('Phiếu chưa có dòng hàng hóa.');
             }
+            $laNhap = $phieu['loaiPhieu'] === 'NHAP';
+            if ($laNhap && array_filter($dong, static fn ($hang) => !$hang['maBienTheDuocGiao'] && $hang['maHang'])) {
+                $khoaDaCap = HangHoa::khoaCapMaBienThe($this->conn);
+                if (!$khoaDaCap) {
+                    throw new DomainException('Hệ thống đang cấp mã biến thể. Vui lòng lưu lại.');
+                }
+            }
             ['theoDong' => $luaChon, 'gioiHan' => $gioiHan] = $this->layLuaChonBienThe($dong, $lenh['maYCXNL']);
-            $dong = $this->ganBienTheChoDong($dong, $luaChon);
+            $dong = $this->ganBienTheChoDong($dong, $luaChon, $laNhap, true);
             $loi = [];
             $duLieu = [];
             $tong = [];
@@ -462,6 +508,10 @@ class PhieuNhapXuat
         } catch (Throwable $e) {
             $this->conn->rollback();
             throw $e;
+        } finally {
+            if ($khoaDaCap) {
+                HangHoa::moKhoaCapMaBienThe($this->conn);
+            }
         }
     }
 

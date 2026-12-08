@@ -64,17 +64,16 @@ class YeuCauNhapThanhPham {
                     $this->check(in_array($action,['draft','send']),'Thao tác không hợp lệ'); $new=$id===''; if($new)$id=$this->id($prefix);
 
                         $h=$p['goods']??'';
-                        $hang=$this->one("SELECT h.MaHang,d.maKho,COALESCE(h.MaBoTieuChi,d.MaBoTieuChi) AS BoTieuChi FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$h]);
+                        $hang=$this->one("SELECT h.MaHang,COALESCE(h.MaBoTieuChi,d.MaBoTieuChi) AS BoTieuChi FROM hanghoa h JOIN danhmuchanghoa d ON d.maDanhMuc=h.maDanhMuc WHERE h.MaHang=? AND d.maloaihang=2 AND COALESCE(h.trangThai,'Hoạt động') IN ('Hoạt động','HOAT_DONG')",[$h]);
                         $this->check($hang,'Chọn thành phẩm hợp lệ');
                         $available = $this->one(
                             'SELECT h.MaHang FROM hanghoa h WHERE h.MaHang=? AND '.$this->chuaGuiNhapThanhPhamSql(),
                             [$h]
                         );
                         $this->check($available, 'Thành phẩm này đã có phiếu yêu cầu nhập được gửi.');
-                        $kho=$hang['maKho'];$this->check($kho&&$this->one('SELECT MaKho FROM kho WHERE MaKho=?',[$kho]),'Danh mục thành phẩm chưa có kho nhập hợp lệ');
                         $v=$this->qty($p['amount']??'');$st=$draft?'Nháp':'Chờ kiểm định';
-                        if($new)$this->query('INSERT INTO phieuyeucaunhapthanhpham(MaPhieu,MoTa,NgayLap,GhiChu,TrangThai,maKhoNhap,MaQuanLyXuong) VALUES(?,?,NOW(),?,?,?,?)',[$id,'Nhập thành phẩm',$note,$st,$kho,$maQuanLyXuong]);
-                        else $this->query('UPDATE phieuyeucaunhapthanhpham SET GhiChu=?,TrangThai=?,maKhoNhap=?,MaQuanLyXuong=COALESCE(MaQuanLyXuong,?) WHERE MaPhieu=?',[$note,$st,$kho,$maQuanLyXuong,$id]);
+                        if($new)$this->query('INSERT INTO phieuyeucaunhapthanhpham(MaPhieu,MoTa,NgayLap,GhiChu,TrangThai,maKhoNhap,MaQuanLyXuong) VALUES(?,?,NOW(),?,?,NULL,?)',[$id,'Nhập thành phẩm',$note,$st,$maQuanLyXuong]);
+                        else $this->query('UPDATE phieuyeucaunhapthanhpham SET GhiChu=?,TrangThai=?,maKhoNhap=NULL,MaQuanLyXuong=COALESCE(MaQuanLyXuong,?) WHERE MaPhieu=?',[$note,$st,$maQuanLyXuong,$id]);
                         $s=$this->query('INSERT INTO chitietyeucaunhapthanhpham(MaPhieu,MaHang,SoLuong) VALUES(?,?,?)',[$id,$h,$v]);$ct=$s->insert_id;
                         if(!$draft){
                             $kd=$this->one("SELECT MaNguoiDung FROM nguoidung WHERE VaiTro='KIEM_DINH' AND HoatDong=1 ORDER BY (tenDangNhap='kiemdinh') DESC,MaNguoiDung LIMIT 1");$this->check($kd,'Không có nhân viên kiểm định');

@@ -552,7 +552,7 @@
 }
 /* ===== TÌM KIẾM DANH SÁCH PHIẾU ===== */
 
-.xnl-page form .xnl-form-group {
+.xnl-page form[method="get"] .xnl-form-group {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -560,11 +560,11 @@
   margin-bottom: 20px;
 }
 
-.xnl-page form .xnl-form-group label {
+.xnl-page form[method="get"] .xnl-form-group label {
   display: none;
 }
 
-.xnl-page form .xnl-form-group input[type="text"] {
+.xnl-page form[method="get"] .xnl-form-group input[type="text"] {
   flex: 1;
   width: auto;
   min-width: 0;
@@ -572,22 +572,22 @@
   margin: 0;
 }
 
-.xnl-page form .xnl-form-group .xnl-button {
+.xnl-page form[method="get"] .xnl-form-group .xnl-button {
   flex-shrink: 0;
   min-width: 100px;
   white-space: nowrap;
 }
 
 @media (max-width: 768px) {
-  .xnl-page form .xnl-form-group {
+  .xnl-page form[method="get"] .xnl-form-group {
     flex-wrap: wrap;
   }
 
-  .xnl-page form .xnl-form-group input[type="text"] {
+  .xnl-page form[method="get"] .xnl-form-group input[type="text"] {
     flex-basis: 100%;
   }
 
-  .xnl-page form .xnl-form-group .xnl-button {
+  .xnl-page form[method="get"] .xnl-form-group .xnl-button {
     flex: 1;
   }
 }

@@ -278,13 +278,30 @@ class HangHoa
         return $data['tenDanhMuc'];
     }
 
-    private function laySoBienTheTiepTheo(): int
+    public static function khoaCapMaBienThe(mysqli $conn): bool
+    {
+        return (int) $conn->query(
+            "SELECT GET_LOCK(CONCAT('ma-bien-the:', LEFT(SHA2(DATABASE(), 256), 48)), 5)"
+        )->fetch_row()[0] === 1;
+    }
+
+    public static function moKhoaCapMaBienThe(mysqli $conn): void
+    {
+        $conn->query("SELECT RELEASE_LOCK(CONCAT('ma-bien-the:', LEFT(SHA2(DATABASE(), 256), 48)))");
+    }
+
+    public static function laySoBienTheTiepTheo(mysqli $conn): int
     {
         $sql = "SELECT COALESCE(MAX(CAST(SUBSTRING(maBienThe, 3) AS UNSIGNED)), 0)
                 FROM bienthehanghoa
-                WHERE maBienThe REGEXP '^BT[0-9]+$'";
+                WHERE maBienThe REGEXP '^BT[0-9]+$' FOR UPDATE";
 
-        return (int) $this->conn->query($sql)->fetch_row()[0] + 1;
+        return (int) $conn->query($sql)->fetch_row()[0] + 1;
+    }
+
+    public static function dinhDangMaBienThe(int $soThuTu): string
+    {
+        return 'BT' . str_pad((string) $soThuTu, 4, '0', STR_PAD_LEFT);
     }
 
     public function taoMaHangHoa(): string
@@ -326,13 +343,11 @@ class HangHoa
 
         try {
             if ($cacBienThe) {
-                $khoaDaCap = (int) $this->conn->query(
-                    "SELECT GET_LOCK(CONCAT('ma-bien-the:', LEFT(SHA2(DATABASE(), 256), 48)), 5)"
-                )->fetch_row()[0] === 1;
+                $khoaDaCap = self::khoaCapMaBienThe($this->conn);
                 if (!$khoaDaCap) {
                     throw new InvalidArgumentException('Hệ thống đang cấp mã biến thể. Vui lòng bấm Lưu lại.');
                 }
-                $soBienTheTiepTheo = $this->laySoBienTheTiepTheo();
+                $soBienTheTiepTheo = self::laySoBienTheTiepTheo($this->conn);
             }
 
             $sql = "INSERT INTO hanghoa (
@@ -364,7 +379,7 @@ class HangHoa
 
             $stmt = $this->conn->prepare($sql);
             foreach ($cacBienThe as $bienThe) {
-                $maBienThe = 'BT' . str_pad((string) $soBienTheTiepTheo, 4, '0', STR_PAD_LEFT);
+                $maBienThe = self::dinhDangMaBienThe($soBienTheTiepTheo);
                 $soBienTheTiepTheo++;
                 $mauSac = $bienThe['mauSac'] !== '' ? $bienThe['mauSac'] : 'Không áp dụng';
                 $kichThuoc = $bienThe['kichThuoc'] !== '' ? $bienThe['kichThuoc'] : 'Không áp dụng';
@@ -394,9 +409,7 @@ class HangHoa
             throw $e;
         } finally {
             if ($khoaDaCap) {
-                $this->conn->query(
-                    "SELECT RELEASE_LOCK(CONCAT('ma-bien-the:', LEFT(SHA2(DATABASE(), 256), 48)))"
-                );
+                self::moKhoaCapMaBienThe($this->conn);
             }
         }
     }

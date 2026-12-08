@@ -144,6 +144,12 @@ try {
 
     // 4. Lấy kho hiện tại dựa trên nhân viên đang được giao.
     $maKhoHienTai = $lenh['maKhoNhapNCC'] ?? '';
+    if (!empty($lenh['maYCNhapTP'])) {
+        $maKhoHienTai = $conn->execute_query(
+            'SELECT maKhoNhap FROM phieuyeucaunhapthanhpham WHERE MaPhieu = ?',
+            [$lenh['maYCNhapTP']]
+        )->fetch_column() ?: '';
+    }
 
     foreach ($danhSachKho as $maKho => $kho) {
         if ($maKhoHienTai === '' && $kho['MaNhanVienKho'] === $lenh['maNhanVienKho']) {
@@ -243,6 +249,13 @@ try {
 
         $stmtCapNhat->execute();
         $stmtCapNhat->close();
+
+        if (!empty($lenh['maYCNhapTP'])) {
+            $conn->execute_query(
+                'UPDATE phieuyeucaunhapthanhpham SET maKhoNhap = ? WHERE MaPhieu = ?',
+                [$maKhoMoi, $lenh['maYCNhapTP']]
+            );
+        }
 
         $conn->commit();
 

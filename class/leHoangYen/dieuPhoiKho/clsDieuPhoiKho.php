@@ -12,6 +12,20 @@ class DieuPhoiKho
     public const XU_LY_HANG_LOI = 'Xử lý hàng lỗi';
     public const NHAP_NCC = 'Nhập hàng nhà cung cấp';
 
+    private const PHIEU_KIEM_DINH_NHAP_TP = "SELECT kd.MaPhieu FROM phieuyeucaukiemdinh kd
+        WHERE kd.MaYCNhapTP = p.MaPhieu ORDER BY kd.NgayLap DESC, kd.MaPhieu DESC LIMIT 1";
+
+    private const TRANG_THAI_CHO_NHAP_TP = "(p.TrangThai IS NULL
+        OR p.TrangThai IN ('Chờ kiểm định', 'Chờ xử lý'))";
+
+    private const DONG_NHAP_TP_DAT = "FROM phieuyeucaunhapthanhpham p
+        JOIN chitietyeucaunhapthanhpham ct ON ct.MaPhieu = p.MaPhieu
+        JOIN phieuyeucaukiemdinh kd ON kd.MaPhieu = (" . self::PHIEU_KIEM_DINH_NHAP_TP . ")
+        JOIN chitietyeucaukiemdinh k ON k.MaYCKD = kd.MaPhieu
+            AND k.MaCTYCNhapTP = ct.MaCTYCNhapTP AND k.MaHang = ct.MaHang
+        LEFT JOIN hanghoa hh ON hh.MaHang = ct.MaHang
+        WHERE kd.TrangThai = 'Hoàn tất kiểm định' AND k.SoLuongDat > 0";
+
     private const DON_NCC_CHO_DIEU_PHOI = "EXISTS (
         SELECT 1 FROM phieuyeucaukiemdinh kd
         WHERE kd.MaDonNCC = n.MaDon AND kd.TrangThai = 'Hoàn tất kiểm định'
@@ -276,20 +290,14 @@ class DieuPhoiKho
             SELECT
                 p.MaPhieu AS maYeuCau,
                 'Nhập thành phẩm' AS loaiNghiepVu,
-                p.NgayLap AS ngayLap,
-                p.TrangThai AS trangThai,
+                COALESCE(p.NgayLap, MAX(kd.NgayHoanTat), MAX(kd.NgayLap)) AS ngayLap,
+                'Chờ xử lý' AS trangThai,
                 p.GhiChu AS ghiChu,
-                COUNT(ct.MaCTYCNhapTP) AS soMatHang,
-                SUM(ct.SoLuong) AS tongSoLuong
-            FROM phieuyeucaunhapthanhpham p
-            INNER JOIN chitietyeucaunhapthanhpham ct
-                ON p.MaPhieu = ct.MaPhieu
-            WHERE p.TrangThai = 'Chờ xử lý'
-            GROUP BY
-                p.MaPhieu,
-                p.NgayLap,
-                p.TrangThai,
-                p.GhiChu
+                COUNT(DISTINCT ct.MaCTYCNhapTP) AS soMatHang,
+                SUM(k.SoLuongDat) AS tongSoLuong
+            " . self::DONG_NHAP_TP_DAT . "
+              AND " . self::TRANG_THAI_CHO_NHAP_TP . "
+            GROUP BY p.MaPhieu, p.NgayLap, p.GhiChu
         ";
 
         $nhapThanhPham = $this->layNhieuDong($sqlNhapThanhPham);
@@ -466,11 +474,12 @@ class DieuPhoiKho
                     MaPhieu AS maYeuCau,
                     NgayLap AS ngayLap,
                     NgayHoanThanhSanXuat AS ngayHoanThanhSanXuat,
-                    TrangThai AS trangThai,
+                    CASE WHEN " . self::TRANG_THAI_CHO_NHAP_TP . " THEN NULL
+                         ELSE p.TrangThai END AS trangThai,
                     GhiChu AS ghiChu,
                     MoTa AS moTa
-                 FROM phieuyeucaunhapthanhpham
-                 WHERE MaPhieu = ?",
+                 FROM phieuyeucaunhapthanhpham p
+                 WHERE p.MaPhieu = ?",
                 's',
                 [$maYeuCau]
             );
@@ -483,20 +492,22 @@ class DieuPhoiKho
                 "SELECT
                     ct.MaCTYCNhapTP,
                     ct.MaHang AS maHang,
-                    ct.SoLuong AS soLuong,
-                    ct.SoLuong AS soLuongYeuCau,
+                    SUM(k.SoLuongDat) AS soLuong,
+                    SUM(k.SoLuongDat) AS soLuongYeuCau,
                     hh.TenHang AS tenHang,
                     hh.DanhMuc,
                     hh.DonViTinh AS donVi,
                     hh.MaHang
-                 FROM chitietyeucaunhapthanhpham ct
-                 LEFT JOIN HangHoa hh
-                    ON ct.MaHang = hh.MaHang
-                 WHERE ct.MaPhieu = ?
+                 " . self::DONG_NHAP_TP_DAT . "
+                   AND p.MaPhieu = ?
+                 GROUP BY ct.MaCTYCNhapTP, ct.MaHang, hh.TenHang, hh.DanhMuc, hh.DonViTinh, hh.MaHang
                  ORDER BY ct.MaCTYCNhapTP",
                 's',
                 [$maYeuCau]
             );
+            if ($thongTin['trangThai'] === null) {
+                $thongTin['trangThai'] = $chiTiet ? 'Chờ xử lý' : 'Chưa đủ điều kiện';
+            }
         } elseif ($loaiNghiepVu === self::NHAP_NCC) {
             $thongTin = $this->layMotDong("
                 SELECT n.MaDon AS maYeuCau, p.NgayGui AS ngayLap, n.MoTa AS ghiChu,
@@ -741,6 +752,25 @@ class DieuPhoiKho
 
             $this->conn->begin_transaction();
 
+            if ($maYCNhapTP !== null) {
+                $this->layMotDong(
+                    'SELECT MaPhieu FROM phieuyeucaunhapthanhpham WHERE MaPhieu = ? FOR UPDATE',
+                    's',
+                    [$maYCNhapTP]
+                );
+                $this->layMotDong(
+                    'SELECT MaPhieu FROM phieuyeucaukiemdinh WHERE MaYCNhapTP = ?
+                     ORDER BY NgayLap DESC, MaPhieu DESC LIMIT 1 FOR UPDATE',
+                    's',
+                    [$maYCNhapTP]
+                );
+                $yeuCau = $this->layChiTietYeuCau($maYCNhapTP, 'Nhập thành phẩm');
+                if (($yeuCau['thongTin']['trangThai'] ?? '') !== 'Chờ xử lý' || empty($yeuCau['chiTiet'])) {
+                    throw new RuntimeException('Phiếu đã được điều phối hoặc kết quả kiểm định không còn hợp lệ.');
+                }
+                $chiTietNguon = $yeuCau['chiTiet'];
+            }
+
             if ($maDonNCC !== null) {
                 $this->layMotDong('SELECT MaDon FROM donhangncc WHERE MaDon = ? FOR UPDATE', 's', [$maDonNCC]);
                 $this->layNhieuDong('SELECT MaPhieu FROM phieuyeucaukiemdinh WHERE MaDonNCC = ? FOR UPDATE', 's', [$maDonNCC]);
@@ -961,15 +991,18 @@ class DieuPhoiKho
             ";
             } else {
                 $sqlCapNhat = "
-                UPDATE phieuyeucaunhapthanhpham
-                SET TrangThai = 'Đã xử lý'
+                UPDATE phieuyeucaunhapthanhpham p
+                SET TrangThai = 'Đã xử lý', maKhoNhap = ?
                 WHERE MaPhieu = ?
-                  AND TrangThai = 'Chờ xử lý'
-            ";
+                  AND " . self::TRANG_THAI_CHO_NHAP_TP;
             }
 
             $stmtCapNhat = $this->conn->prepare($sqlCapNhat);
-            $stmtCapNhat->bind_param('s', $maYeuCau);
+            if ($maYCNhapTP !== null) {
+                $stmtCapNhat->bind_param('ss', $maKhoChon, $maYeuCau);
+            } else {
+                $stmtCapNhat->bind_param('s', $maYeuCau);
+            }
             $stmtCapNhat->execute();
 
             if ($stmtCapNhat->affected_rows !== 1) {

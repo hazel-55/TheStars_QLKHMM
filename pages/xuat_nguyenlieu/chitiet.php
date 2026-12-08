@@ -107,7 +107,7 @@ renderSidebar(
 ?>
 
 <link rel="stylesheet"
-    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=5', ENT_QUOTES, 'UTF-8') ?>">
+    href="<?= htmlspecialchars($baseUrl . '/assets/css/xuat_nguyen_lieu.css?v=7', ENT_QUOTES, 'UTF-8') ?>">
 
 <div class="app-main">
     <main class="xnl-page">
@@ -469,9 +469,10 @@ renderSidebar(
                                 name="ghichu"
                                 maxlength="500"
                                 rows="4"
+                                aria-describedby="ghichu-huongdan"
                                 placeholder="Nhập ghi chú nếu có..."></textarea>
 
-                            <p class="xnl-muted">
+                            <p id="ghichu-huongdan" class="xnl-muted">
                                 Ghi chú không bắt buộc, tối đa 500 ký tự.
                             </p>
                         </div>

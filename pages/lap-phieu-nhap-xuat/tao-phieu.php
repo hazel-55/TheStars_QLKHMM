@@ -163,6 +163,8 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                                 <td>
                                     <?php if ($maBienThe): ?>
                                         <?= $hienThi(trim($maBienThe . ' ' . $tenBienThe($dong))) ?>
+                                    <?php elseif (!empty($dong['dungBienTheTieuChuan'])): ?>
+                                        Tiêu chuẩn
                                     <?php else: ?>
                                         <span class="pnx-row-error">Chưa có biến thể trên lệnh</span>
                                     <?php endif; ?>
@@ -172,7 +174,9 @@ renderSidebar($roleConfig['items'], 'lap-phieu-nhap-xuat', $roleConfig['roleName
                                         ? ($dong['maViTri'] ?: 'Chưa phân vị trí')
                                         : ($maBienThe ? implode("\n", $viTriLayHang[$maBienThe] ?? [$viTriChuaGan]) : 'Chưa có biến thể')) ?>
                                 </td>
-                                <td id="pnx-ton-<?= $hienThi($stt) ?>"><?= $hienThi($maBienThe ? ($tonKho[$maBienThe] ?? 0) : '—') ?></td>
+                                <td id="pnx-ton-<?= $hienThi($stt) ?>"><?= $hienThi($maBienThe
+                                    ? ($tonKho[$maBienThe] ?? 0)
+                                    : (!empty($dong['dungBienTheTieuChuan']) ? 0 : '—')) ?></td>
                                 <td><?= $hienThi($dong['soLuongTheoLenh']) ?></td>
                                 <td>
                                     <?php if ($chiDoc): ?>

@@ -81,7 +81,8 @@ $laNhapThanhPham =
     $loaiNghiepVu === 'Nhập thành phẩm';
 
 $laNhapNCC = $loaiNghiepVu === DieuPhoiKho::NHAP_NCC;
-if ($laNhapNCC) {
+$laNhapKho = $laNhapNCC || $laNhapThanhPham;
+if ($laNhapKho) {
     $_SESSION['csrf_dieu_phoi_ncc'] ??= bin2hex(random_bytes(32));
 }
 
@@ -150,6 +151,9 @@ try {
         }
 
         $nhanVien = $dieuPhoi->layNhanVienTheoKho($maKho);
+        if ($laNhapThanhPham && !$nhanVien) {
+            continue;
+        }
 
         $danhSachKhoJS[$maKho] = [
             'maKho' => $maKho,
@@ -191,6 +195,14 @@ try {
         $duHang = true;
         $chiTietTon = [];
         foreach ($nhuCau as $maHang => $cacBienThe) {
+            if ($laNhapKho) {
+                $chiTietTon[] = [
+                    'maHang' => $maHang,
+                    'tenHang' => reset($cacBienThe)['tenHang'],
+                    'soLuongTon' => $tonTheoHang[$maKho][$maHang] ?? null,
+                ];
+                continue;
+            }
             $tongYeuCau = 0;
             $tongTon = $tonTheoHang[$maKho][$maHang] ?? 0;
             foreach ($cacBienThe as $maBienThe => $dong) {
@@ -466,7 +478,7 @@ renderSidebar(
                     type="hidden"
                     name="loaiNghiepVu"
                     value="<?= dpkEscape($loaiNghiepVu) ?>">
-                <?php if ($laNhapNCC): ?>
+                <?php if ($laNhapNCC || $laNhapThanhPham): ?>
                     <input type="hidden" name="csrf" value="<?= dpkEscape($_SESSION['csrf_dieu_phoi_ncc']) ?>">
                 <?php endif; ?>
 
@@ -556,6 +568,21 @@ renderSidebar(
                         <label>Thông tin kho</label>
                         <div class="dpk-auto-info" id="thongTinKho">Chọn kho để hiển thị thông tin.</div>
                         <div id="bangThongTinKho" hidden>
+                            <?php if ($laNhapKho): ?>
+                            <h3 id="tieuDeTonKho" aria-live="polite">Tồn kho hiện tại</h3>
+                            <div class="dpk-table-wrapper">
+                                <table class="dpk-table" aria-labelledby="tieuDeTonKho">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Mã hàng</th>
+                                            <th scope="col">Tên hàng</th>
+                                            <th scope="col">Tồn hiện tại</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dongTonKho"></tbody>
+                                </table>
+                            </div>
+                            <?php else: ?>
                             <div class="dpk-table-wrapper">
                                 <table class="dpk-table">
                                     <thead>
@@ -599,6 +626,7 @@ renderSidebar(
                                     </table>
                                 </div>
                             </dialog>
+                            <?php endif; ?>
                         </div>
                     </div>
 
@@ -682,14 +710,15 @@ renderSidebar(
     var btnXemTonKho = document.getElementById('btnXemTonKho');
     var chiTietTonKho = document.getElementById('chiTietTonKho');
     var dongTonKho = document.getElementById('dongTonKho');
+    var laNhapKho = <?= json_encode($laNhapKho) ?>;
     var dinhDangSoLuong = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 10});
 
-    btnXemTonKho.addEventListener('click', function() {
+    btnXemTonKho?.addEventListener('click', function() {
         chiTietTonKho.showModal();
     });
 
-    document.getElementById('btnDongTonKho').addEventListener('click', function() {
-        chiTietTonKho.close();
+    document.getElementById('btnDongTonKho')?.addEventListener('click', function() {
+        chiTietTonKho?.close();
     });
 
     function capNhatKhoDaChon() {
@@ -712,7 +741,7 @@ renderSidebar(
         btnLapLenh.disabled = true;
         thongTinKho.hidden = Boolean(kho);
         bangThongTinKho.hidden = !kho;
-        chiTietTonKho.close();
+        chiTietTonKho?.close();
         dongTonKho.replaceChildren();
 
         if (!kho) {
@@ -723,21 +752,23 @@ renderSidebar(
             return;
         }
 
-        document.getElementById('maKhoHienThi').textContent = kho.maKho;
-        document.getElementById('tenKhoHienThi').textContent = kho.tenKho;
-        document.getElementById('tieuDeTonKho').textContent = 'Tồn kho ' + kho.maKho + ' · ' + kho.tenKho;
-        document.getElementById('khaNangDapUng').textContent = <?= $laNhapNCC ? 'true' : 'false' ?>
-            ? (kho.coNhanVien ? 'Có nhân viên phụ trách' : 'Chưa có nhân viên phụ trách')
-            : (kho.duHang ? 'Đủ hàng' : 'Thiếu hàng');
+        document.getElementById('tieuDeTonKho').textContent = 'Tồn kho hiện tại · ' + kho.maKho + ' · ' + kho.tenKho;
+        if (!laNhapKho) {
+            document.getElementById('maKhoHienThi').textContent = kho.maKho;
+            document.getElementById('tenKhoHienThi').textContent = kho.tenKho;
+            document.getElementById('khaNangDapUng').textContent = kho.duHang ? 'Đủ hàng' : 'Thiếu hàng';
+        }
         for (var dong of kho.chiTietTon) {
             var hangTon = dongTonKho.insertRow();
-            for (var giaTri of [
-                dong.maHang, dong.tenHang, dong.maBienThe || '—',
-                dinhDangSoLuong.format(dong.soLuongYeuCau),
-                dinhDangSoLuong.format(dong.soLuongTon)
-            ]) {
-                hangTon.insertCell().textContent = giaTri;
+            hangTon.insertCell().textContent = dong.maHang;
+            hangTon.insertCell().textContent = dong.tenHang;
+            if (!laNhapKho) {
+                hangTon.insertCell().textContent = dong.maBienThe || '—';
+                hangTon.insertCell().textContent = dinhDangSoLuong.format(dong.soLuongYeuCau);
             }
+            hangTon.insertCell().textContent = dong.soLuongTon === null
+                ? 'Chưa có trong kho'
+                : dinhDangSoLuong.format(dong.soLuongTon);
         }
 
         if (kho.coNhanVien && kho.maNhanVienKho) {
